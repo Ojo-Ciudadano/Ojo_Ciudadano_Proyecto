@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -16,8 +14,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -35,9 +31,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.ui.components.CitizenHeader
-import cl.uct.ojociudadano.ui.components.LoadingContent
-import cl.uct.ojociudadano.ui.reports.IncidentLoadState
-import cl.uct.ojociudadano.ui.reports.IncidentsUiState
+import cl.uct.ojociudadano.ui.reports.IncidentListing
+import cl.uct.ojociudadano.ui.reports.IncidentSearchField
 import cl.uct.ojociudadano.ui.reports.incidentDate
 import cl.uct.ojociudadano.ui.components.IncidentCardSurface
 import cl.uct.ojociudadano.ui.components.IncidentPriorityBadge
@@ -45,9 +40,13 @@ import cl.uct.ojociudadano.ui.components.IncidentStatusBadge
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 @Composable
-fun AdminIncidentsScreen(onBack: () -> Unit, onIncidentSelected: (String) -> Unit) {
+fun AdminIncidentsScreen(
+    onBack: () -> Unit,
+    onIncidentSelected: (String) -> Unit,
+    adminIncidentsViewModel: AdminIncidentsViewModel? = null
+) {
     val application = LocalContext.current.applicationContext as OjoCiudadanoApplication
-    val model: AdminIncidentsViewModel = viewModel(factory = remember(application) {
+    val model: AdminIncidentsViewModel = adminIncidentsViewModel ?: viewModel(factory = remember(application) {
         AdminIncidentsViewModelFactory(
             incidentRepository = application.container.incidentRepository,
             categoryRepository = application.container.categoryRepository
@@ -73,11 +72,14 @@ fun AdminIncidentsScreen(onBack: () -> Unit, onIncidentSelected: (String) -> Uni
         onCategoriaSelected = model::selectCategoria,
         onClearFilters = model::clearFilters,
         onRefresh = model::refresh,
-        onRetryCategories = model::loadCategories
+        onRetryCategories = model::loadCategories,
+        onSearchChanged = model::changeSearch,
+        onClearSearch = model::clearSearch,
+        onNextPage = model::loadNextPage,
+        onRetryPage = model::retryNextPage
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminIncidentsContent(
     state: AdminIncidentsState,
@@ -90,24 +92,22 @@ fun AdminIncidentsContent(
     onCategoriaSelected: (String?) -> Unit = {},
     onClearFilters: () -> Unit = {},
     onRefresh: () -> Unit = onRetry,
-    onRetryCategories: () -> Unit = {}
+    onRetryCategories: () -> Unit = {},
+    onSearchChanged: (String) -> Unit = {},
+    onClearSearch: () -> Unit = {},
+    onNextPage: () -> Unit = {},
+    onRetryPage: () -> Unit = {}
 ) {
     Column(modifier.fillMaxSize()) {
         CitizenHeader(title = "Incidentes", subtitle = "Administrador", onBack = onBack)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                Text(
-                    "Listado de incidentes",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Consulta los incidentes disponibles para tu sesión administrativa.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                "Listado de incidentes",
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            IncidentSearchField(state.listing.searchText, onSearchChanged, onClearSearch)
             AdminIncidentFilterBar(
                 state = state,
                 onEstadoSelected = onEstadoSelected,
@@ -117,38 +117,18 @@ fun AdminIncidentsContent(
                 onRetryCategories = onRetryCategories
             )
         }
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
+        IncidentListing(
+            state = state.listing,
             onRefresh = onRefresh,
+            onRetry = onRetry,
+            onNextPage = onNextPage,
+            onRetryPage = onRetryPage,
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.medium),
+            emptyMessage = if (state.filters.isEmpty) "Aún no hay incidentes para mostrar."
+                else "No hay incidentes que coincidan con los filtros seleccionados.",
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("admin_refresh")
-        ) {
-            if (state.status == IncidentsUiState.Loading) {
-                LoadingContent(message = "Cargando incidentes…", modifier = Modifier.fillMaxSize())
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.medium)
-                ) {
-                    if (state.status != IncidentsUiState.Success) {
-                        item {
-                            IncidentLoadState(
-                                state.status,
-                                onRetry,
-                                emptyMessage = if (state.filters.isEmpty) {
-                                    "Aún no hay incidentes para mostrar."
-                                } else {
-                                    "No hay incidentes que coincidan con los filtros seleccionados."
-                                }
-                            )
-                        }
-                    }
-                    items(state.incidents, key = { it.id }) { incident ->
-                        AdminIncidentCard(incident, onIncidentSelected)
-                    }
-                }
-            }
-        }
+        ) { incident -> AdminIncidentCard(incident, onIncidentSelected) }
     }
 }
 

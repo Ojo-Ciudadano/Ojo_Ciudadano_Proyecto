@@ -17,6 +17,7 @@ import cl.uct.ojociudadano.data.repository.IncidentRepository
 import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.domain.model.Evidence
 import cl.uct.ojociudadano.ui.reports.IncidentsUiState
+import cl.uct.ojociudadano.ui.reports.SEARCH_DEBOUNCE_MS
 import cl.uct.ojociudadano.ui.reports.incidentMessage
 import java.io.File
 import java.io.IOException
@@ -26,6 +27,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.ResponseBody
@@ -41,26 +43,26 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `initial load uses general query once and preserves real ids and server order`() = runTest {
         val repository = Repository().apply { rows = listOf(incident, incident.copy(id = "other-id")) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
-        assertEquals(IncidentsUiState.Loading, model.state.value.status)
+        val model = viewModel(repository, FakeCategoryRepository())
+        assertEquals(IncidentsUiState.Loading, model.state.value.listing.status)
         runCurrent()
-        assertEquals(IncidentsUiState.Success, model.state.value.status)
-        assertEquals(repository.rows, model.state.value.incidents)
-        assertEquals(listOf("real-id", "other-id"), model.state.value.incidents.map { it.id })
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
+        assertEquals(repository.rows, model.state.value.listing.incidents)
+        assertEquals(listOf("real-id", "other-id"), model.state.value.listing.incidents.map { it.id })
         assertEquals(1, repository.calls)
     }
 
     @Test fun `successful empty response is distinct from error`() = runTest {
         val repository = Repository().apply { rows = emptyList() }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
-        assertEquals(AdminIncidentsState(IncidentsUiState.Empty), model.state.value)
+        assertEquals(IncidentsUiState.Empty, model.state.value.listing.status)
     }
 
     @Test fun `pending load ignores duplicate requests and retry recovers from network error`() = runTest {
         val pending = CompletableDeferred<List<Incident>>()
         val repository = Repository().apply { response = pending }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         repeat(3) { model.loadIncidents() }
         runCurrent()
@@ -68,12 +70,12 @@ class AdminIncidentsViewModelTest {
         assertEquals(AdminIncidentsState(), model.state.value)
         pending.completeExceptionally(ApiException.Network(IOException("private host")))
         runCurrent()
-        assertTrue(model.state.value.status is IncidentsUiState.Error)
+        assertTrue(model.state.value.listing.status is IncidentsUiState.Error)
         repository.response = null
         model.loadIncidents()
         runCurrent()
         assertEquals(2, repository.calls)
-        assertEquals(IncidentsUiState.Success, model.state.value.status)
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
     }
 
     @Test fun `failures clear old results and expose safe differentiated messages`() = runTest {
@@ -87,15 +89,15 @@ class AdminIncidentsViewModelTest {
         )
         for (failure in failures) {
             val repository = Repository()
-            val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+            val model = viewModel(repository, FakeCategoryRepository())
             runCurrent()
-            assertEquals(listOf(incident), model.state.value.incidents)
+            assertEquals(listOf(incident), model.state.value.listing.incidents)
             repository.failure = failure
             model.loadIncidents()
             runCurrent()
-            assertEquals(IncidentsUiState.Error(failure.incidentMessage()), model.state.value.status)
-            assertTrue(model.state.value.incidents.isEmpty())
-            assertFalse((model.state.value.status as IncidentsUiState.Error).message.contains("private host"))
+            assertEquals(IncidentsUiState.Error(failure.incidentMessage()), model.state.value.listing.status)
+            assertTrue(model.state.value.listing.incidents.isEmpty())
+            assertFalse((model.state.value.listing.status as IncidentsUiState.Error).message.contains("private host"))
         }
         assertEquals(failures.size, failures.map { it.incidentMessage() }.distinct().size)
     }
@@ -103,7 +105,7 @@ class AdminIncidentsViewModelTest {
     @Test fun `disposing viewmodel cancels pending request without publishing error`() = runTest {
         val pending = CompletableDeferred<List<Incident>>()
         val repository = Repository().apply { response = pending }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         val store = ViewModelStore().apply { put("admin", model) }
         runCurrent()
         store.clear()
@@ -116,19 +118,19 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `applying a filter forwards selected criteria to the repository`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         repository.requestedFilters.clear()
         model.applyFilters(IncidentFilters(estadoId = "status"))
         runCurrent()
         assertEquals(listOf(IncidentFilters(estadoId = "status")), repository.requestedFilters)
         assertEquals(IncidentFilters(estadoId = "status"), model.state.value.filters)
-        assertEquals(IncidentsUiState.Success, model.state.value.status)
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
     }
 
     @Test fun `combining filters sends all selected criteria at once`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         repository.requestedFilters.clear()
         model.applyFilters(IncidentFilters(estadoId = "status", categoriaId = "category", comuna = "Temuco"))
@@ -136,9 +138,43 @@ class AdminIncidentsViewModelTest {
         assertEquals(listOf(IncidentFilters("status", "category", "Temuco")), repository.requestedFilters)
     }
 
+    @Test fun `search and clear preserve all administrative filters and refresh starts at first page`() = runTest {
+        val matching = incident.copy(id = "sector", location = incident.location.copy(sector = "Camino al Ñielol"))
+        val initialRows = List(20) { incident.copy(id = "row-$it") }
+        val repository = Repository().apply { rows = initialRows + matching }
+        val model = viewModel(repository, FakeCategoryRepository())
+        runCurrent()
+
+        val filters = IncidentFilters("status", "category", "Temuco")
+        model.applyFilters(filters)
+        runCurrent()
+        model.changeSearch("nielol")
+        advanceTimeBy(SEARCH_DEBOUNCE_MS)
+        runCurrent()
+        assertEquals(listOf(matching), model.state.value.listing.incidents)
+        assertEquals(filters, repository.requestedFilters.last())
+        val calls = repository.calls
+
+        model.clearSearch()
+        runCurrent()
+        assertEquals("", model.state.value.listing.searchText)
+        assertEquals(initialRows, model.state.value.listing.incidents)
+        assertEquals(2, model.state.value.listing.nextPage)
+        assertEquals(calls, repository.calls)
+
+        model.changeSearch("nielol")
+        repository.rows = listOf(matching.copy(title = "Actualizado"))
+        model.refresh()
+        runCurrent()
+        assertEquals("nielol", model.state.value.listing.searchText)
+        assertEquals("Actualizado", model.state.value.listing.incidents.single().title)
+        assertEquals(filters, repository.requestedFilters.last())
+        assertNull(model.state.value.listing.nextPage)
+    }
+
     @Test fun `selecting a single dimension preserves the other active filters`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         model.applyFilters(IncidentFilters(estadoId = "status"))
         runCurrent()
@@ -150,7 +186,7 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `clearFilters reloads without restrictions`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         model.applyFilters(IncidentFilters(estadoId = "status"))
         runCurrent()
@@ -163,13 +199,13 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `filtered query with no matches maps to Empty and keeps options stable`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         repository.rows = emptyList()
         model.applyFilters(IncidentFilters(comuna = "Inexistente"))
         runCurrent()
-        assertEquals(IncidentsUiState.Empty, model.state.value.status)
-        assertTrue(model.state.value.incidents.isEmpty())
+        assertEquals(IncidentsUiState.Empty, model.state.value.listing.status)
+        assertTrue(model.state.value.listing.incidents.isEmpty())
         assertEquals(listOf(IncidentStatus("status", "Nuevo", 1)), model.state.value.availableStates)
         assertEquals(listOf("Temuco"), model.state.value.availableCommunes)
     }
@@ -178,7 +214,7 @@ class AdminIncidentsViewModelTest {
         val first = CompletableDeferred<List<Incident>>()
         val second = CompletableDeferred<List<Incident>>()
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
 
         repository.response = first
@@ -190,12 +226,12 @@ class AdminIncidentsViewModelTest {
 
         first.complete(listOf(incident))
         runCurrent()
-        assertEquals(IncidentsUiState.Loading, model.state.value.status)
+        assertEquals(IncidentsUiState.Loading, model.state.value.listing.status)
 
         second.complete(listOf(incident.copy(id = "filtered")))
         runCurrent()
-        assertEquals(IncidentsUiState.Success, model.state.value.status)
-        assertEquals(listOf("filtered"), model.state.value.incidents.map { it.id })
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
+        assertEquals(listOf("filtered"), model.state.value.listing.incidents.map { it.id })
         assertEquals(IncidentFilters(comuna = "Temuco"), model.state.value.filters)
     }
 
@@ -205,7 +241,7 @@ class AdminIncidentsViewModelTest {
         val a = incident.copy(status = resuelto, location = incident.location.copy(commune = "Villarrica"))
         val b = incident.copy(status = nuevo, location = incident.location.copy(commune = "Temuco"))
         val repository = Repository().apply { rows = listOf(a, b) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository(listOf(incident.category)))
+        val model = viewModel(repository, FakeCategoryRepository(listOf(incident.category)))
         runCurrent()
         assertEquals(listOf("s1", "s2"), model.state.value.availableStates.map { it.id })
         assertEquals(listOf("Temuco", "Villarrica"), model.state.value.availableCommunes)
@@ -214,10 +250,10 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `category catalog failure does not block incident listing`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository(failure = IOException("private host")))
+        val model = viewModel(repository, FakeCategoryRepository(failure = IOException("private host")))
         runCurrent()
-        assertEquals(IncidentsUiState.Success, model.state.value.status)
-        assertEquals(listOf(incident), model.state.value.incidents)
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
+        assertEquals(listOf(incident), model.state.value.listing.incidents)
         assertTrue(model.state.value.categories.isEmpty())
         assertTrue(model.state.value.categoriesFailed)
     }
@@ -225,7 +261,7 @@ class AdminIncidentsViewModelTest {
     @Test fun `filtering before the initial load completes still initializes selectors`() = runTest {
         val initial = CompletableDeferred<List<Incident>>()
         val repository = Repository().apply { response = initial }
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
 
         // The unfiltered request that populates the selectors is still pending…
@@ -252,7 +288,7 @@ class AdminIncidentsViewModelTest {
     @Test fun `category catalog failure can be retried without losing selected filters`() = runTest {
         val repository = Repository().apply { rows = listOf(incident) }
         val categories = FakeCategoryRepository(failure = IOException("private host"))
-        val model = AdminIncidentsViewModel(repository, categories)
+        val model = viewModel(repository, categories)
         runCurrent()
         assertTrue(model.state.value.categoriesFailed)
         assertTrue(model.state.value.categories.isEmpty())
@@ -273,25 +309,25 @@ class AdminIncidentsViewModelTest {
 
     @Test fun `refresh after a status change preserves filters and removes incidents excluded by server`() = runTest {
         val repository = Repository()
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         val filters = IncidentFilters(estadoId = "status", categoriaId = "category", comuna = "Temuco")
         model.applyFilters(filters)
         runCurrent()
-        assertEquals(listOf(incident), model.state.value.incidents)
+        assertEquals(listOf(incident), model.state.value.listing.incidents)
         // The PATCH moved this incident out of the active state filter.
         repository.rows = emptyList()
         model.loadIncidents()
         runCurrent()
         assertEquals(filters, repository.requestedFilters.last())
         assertEquals(filters, model.state.value.filters)
-        assertTrue(model.state.value.incidents.isEmpty())
-        assertEquals(IncidentsUiState.Empty, model.state.value.status)
+        assertTrue(model.state.value.listing.incidents.isEmpty())
+        assertEquals(IncidentsUiState.Empty, model.state.value.listing.status)
     }
 
     @Test fun `manual refresh preserves all filters deduplicates and recovers without losing rows`() = runTest {
         val repository = Repository()
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         val filters = IncidentFilters("status", "category", "Temuco")
         model.applyFilters(filters)
@@ -302,25 +338,25 @@ class AdminIncidentsViewModelTest {
         runCurrent()
         assertEquals(3, repository.calls)
         assertEquals(filters, repository.requestedFilters.last())
-        assertEquals(listOf(incident), model.state.value.incidents)
-        assertTrue(model.state.value.isRefreshing)
+        assertEquals(listOf(incident), model.state.value.listing.incidents)
+        assertTrue(model.state.value.listing.isRefreshing)
         pending.completeExceptionally(IOException("offline"))
         runCurrent()
-        assertFalse(model.state.value.isRefreshing)
-        assertEquals(listOf(incident), model.state.value.incidents)
-        assertTrue(model.state.value.status is IncidentsUiState.Error)
+        assertFalse(model.state.value.listing.isRefreshing)
+        assertEquals(listOf(incident), model.state.value.listing.incidents)
+        assertTrue(model.state.value.listing.status is IncidentsUiState.Error)
         repository.response = null
         repository.rows = emptyList()
         model.refresh()
         runCurrent()
         assertEquals(filters, model.state.value.filters)
-        assertEquals(IncidentsUiState.Empty, model.state.value.status)
-        assertFalse(model.state.value.isRefreshing)
+        assertEquals(IncidentsUiState.Empty, model.state.value.listing.status)
+        assertFalse(model.state.value.listing.isRefreshing)
     }
 
     @Test fun `filter change during refresh supersedes previous response and indicator`() = runTest {
         val repository = Repository()
-        val model = AdminIncidentsViewModel(repository, FakeCategoryRepository())
+        val model = viewModel(repository, FakeCategoryRepository())
         runCurrent()
         val pending = CompletableDeferred<List<Incident>>()
         repository.response = pending
@@ -332,10 +368,13 @@ class AdminIncidentsViewModelTest {
         runCurrent()
         pending.complete(listOf(incident.copy(id = "stale")))
         runCurrent()
-        assertEquals(listOf("new"), model.state.value.incidents.map { it.id })
+        assertEquals(listOf("new"), model.state.value.listing.incidents.map { it.id })
         assertEquals(IncidentFilters(comuna = "Temuco"), model.state.value.filters)
-        assertFalse(model.state.value.isRefreshing)
+        assertFalse(model.state.value.listing.isRefreshing)
     }
+
+    private fun viewModel(repository: IncidentRepository, categories: CategoryRepository) =
+        AdminIncidentsViewModel(repository, categories, worker = Dispatchers.Main.immediate)
 
     private class Repository : IncidentRepository {
         override suspend fun updateStatus(incidentId: String, status: String, observation: String): cl.uct.ojociudadano.data.model.Incident = error("Unused")

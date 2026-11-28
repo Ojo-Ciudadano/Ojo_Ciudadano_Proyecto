@@ -1,11 +1,8 @@
 package cl.uct.ojociudadano.ui.reports
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -15,8 +12,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.ui.components.CitizenHeader
-import cl.uct.ojociudadano.ui.components.CitizenMessage
-import cl.uct.ojociudadano.ui.components.LoadingContent
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,10 +22,8 @@ fun ReportsScreen(onBack: () -> Unit = {}, onCreateReportClick: () -> Unit = {},
     val model: ReportsViewModel = reportsViewModel ?: viewModel(factory = remember(application) {
         ReportsViewModelFactory(application.container.incidentRepository, application.container.categoryRepository)
     })
-    val incidents by model.incidents.collectAsState()
+    val listing by model.listing.collectAsState()
     val categories by model.categories.collectAsState()
-    val state by model.uiState.collectAsState()
-    val isRefreshing by model.isRefreshing.collectAsState()
     val scope by model.scope.collectAsState()
     var categoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var date by rememberSaveable { mutableStateOf(DateFilter.RECENT) }
@@ -52,7 +45,7 @@ fun ReportsScreen(onBack: () -> Unit = {}, onCreateReportClick: () -> Unit = {},
             TextButton(onClick = { showFilters = !showFilters }) { Text(if (showFilters) "Ocultar filtros" else "Filtrar") }
             TextButton(
                 onClick = model::refresh,
-                enabled = state != IncidentsUiState.Loading && !isRefreshing
+                enabled = listing.status != IncidentsUiState.Loading && !listing.isRefreshing
             ) { Text("Actualizar") }
             TextButton(onClick = onCreateReportClick) { Text("+ Nuevo reporte") }
         }
@@ -84,39 +77,32 @@ fun ReportsScreen(onBack: () -> Unit = {}, onCreateReportClick: () -> Unit = {},
                 }
             }
         }
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
+        IncidentSearchField(
+            text = listing.searchText,
+            onTextChanged = model::changeSearch,
+            onClear = model::clearSearch,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        IncidentListing(
+            state = listing,
             onRefresh = model::refresh,
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("reports_refresh")
-        ) {
-            if (state == IncidentsUiState.Loading) {
-                LoadingContent(message = "Cargando incidentes…", modifier = Modifier.fillMaxSize())
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    item {
-                        Text(
-                            text = if (scope == IncidentScope.MINE) {
-                                "Reportes de tu cuenta"
-                            } else {
-                                "Reportes disponibles para tu sesión"
-                            },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    if (state != IncidentsUiState.Success) {
-                        item { IncidentLoadState(state, model::loadIncidents) }
-                    } else if (incidents.isEmpty()) {
-                        item { CitizenMessage("No hay resultados para estos filtros.") }
-                    }
-                    items(incidents, key = { it.id }) { incident ->
-                        IncidentCard(incident) { onIncidentClick(incident.id) }
-                    }
-                }
+            onRetry = model::loadIncidents,
+            onNextPage = model::loadNextPage,
+            onRetryPage = model::retryNextPage,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            emptyMessage = if (listing.hasSourceIncidents) "No hay resultados para estos filtros."
+                else "No hay incidentes en esta sección.",
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("reports_refresh"),
+            header = {
+                Text(
+                    text = if (scope == IncidentScope.MINE) "Reportes de tu cuenta"
+                        else "Reportes disponibles para tu sesión",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
+        ) { incident ->
+            IncidentCard(incident) { onIncidentClick(incident.id) }
         }
     }
 }

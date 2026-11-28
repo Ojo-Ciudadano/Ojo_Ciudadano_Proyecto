@@ -9,8 +9,10 @@ import cl.uct.ojociudadano.data.model.IncidentFilters
 import cl.uct.ojociudadano.data.model.IncidentStatus
 import cl.uct.ojociudadano.data.repository.CategoryRepository
 import cl.uct.ojociudadano.data.repository.IncidentRepository
-import cl.uct.ojociudadano.ui.reports.IncidentsUiState
-import cl.uct.ojociudadano.ui.reports.incidentMessage
+import cl.uct.ojociudadano.ui.reports.IncidentListPager
+import cl.uct.ojociudadano.ui.reports.IncidentListState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,24 +23,25 @@ import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 
 data class AdminIncidentsState(
-    val status: IncidentsUiState = IncidentsUiState.Loading,
-    val incidents: List<Incident> = emptyList(),
+    val listing: IncidentListState = IncidentListState(),
     val filters: IncidentFilters = IncidentFilters(),
     val availableStates: List<IncidentStatus> = emptyList(),
     val availableCommunes: List<String> = emptyList(),
     val categories: List<Category> = emptyList(),
-    val categoriesFailed: Boolean = false,
-    val isRefreshing: Boolean = false
+    val categoriesFailed: Boolean = false
 )
 
 class AdminIncidentsViewModel(
     private val incidentRepository: IncidentRepository,
-    private val categoryRepository: CategoryRepository
+    private val categoryRepository: CategoryRepository,
+    worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val _state = MutableStateFlow(AdminIncidentsState())
     val state = _state.asStateFlow()
 
-    private var loadJob: Job? = null
+    private val pager = IncidentListPager(viewModelScope, worker) { listing ->
+        _state.update { it.copy(listing = listing) }
+    }
     private var optionsJob: Job? = null
     private var categoriesJob: Job? = null
 
@@ -51,44 +54,22 @@ class AdminIncidentsViewModel(
         loadIncidents()
     }
 
-    fun refresh() = queryIncidents(_state.value.filters, refresh = true)
+    fun refresh() = queryIncidents(refresh = true)
 
-    fun loadIncidents(filters: IncidentFilters = _state.value.filters) = queryIncidents(filters, refresh = false)
+    fun loadIncidents() = queryIncidents(refresh = false)
 
-    private fun queryIncidents(filters: IncidentFilters, refresh: Boolean) {
-        // Deduplicate an in-flight identical request; a filter change cancels and supersedes it.
-        if (loadJob?.isActive == true) return
-        _state.update {
-            if (refresh) it.copy(isRefreshing = true)
-            else it.copy(status = IncidentsUiState.Loading, incidents = emptyList(), filters = filters, isRefreshing = false)
-        }
-        loadJob = viewModelScope.launch {
-            try {
-                // General authenticated query; filters are only forwarded for the admin listing.
-                val incidents = incidentRepository.getIncidents(filters)
-                coroutineContext.ensureActive()
-                if (filters.isEmpty) optionsInitialized = true
-                _state.update { current ->
-                    current.copy(
-                        status = if (incidents.isEmpty()) IncidentsUiState.Empty else IncidentsUiState.Success,
-                        incidents = incidents,
-                        // Options are derived once from the unfiltered data set so the
-                        // selectors stay stable while a filter narrows the results.
-                        availableStates = if (filters.isEmpty) deriveStates(incidents) else current.availableStates,
-                        availableCommunes = if (filters.isEmpty) deriveCommunes(incidents) else current.availableCommunes
-                    )
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                coroutineContext.ensureActive()
-                _state.update { it.copy(status = IncidentsUiState.Error(exception.incidentMessage()),
-                    incidents = if (refresh) it.incidents else emptyList()) }
-            } finally {
-                if (coroutineContext[Job]?.isActive == true) {
-                    _state.update { it.copy(isRefreshing = false) }
+    private fun queryIncidents(refresh: Boolean, replaceQuery: Boolean = false) {
+        val filters = _state.value.filters
+        pager.load(refresh, replaceQuery) {
+            val incidents = incidentRepository.getIncidents(filters)
+            coroutineContext.ensureActive()
+            if (filters.isEmpty) {
+                optionsInitialized = true
+                _state.update {
+                    it.copy(availableStates = deriveStates(incidents), availableCommunes = deriveCommunes(incidents))
                 }
             }
+            incidents
         }
         // Selecting a filter before the first unfiltered response arrives cancels the only
         // query that populates the selectors, so the catalog is rebuilt by a separate job
@@ -98,11 +79,17 @@ class AdminIncidentsViewModel(
 
     fun applyFilters(filters: IncidentFilters) {
         if (filters == _state.value.filters) return
-        // A late response must never overwrite the result of a newer filter selection.
-        loadJob?.cancel()
-        loadJob = null
-        loadIncidents(filters)
+        _state.update { it.copy(filters = filters) }
+        queryIncidents(refresh = false, replaceQuery = true)
     }
+
+    fun changeSearch(text: String) = pager.changeSearch(text)
+
+    fun clearSearch() = pager.changeSearch("", immediately = true)
+
+    fun loadNextPage() = pager.loadNextPage()
+
+    fun retryNextPage() = pager.retryNextPage()
 
     fun clearFilters() = applyFilters(IncidentFilters())
 
