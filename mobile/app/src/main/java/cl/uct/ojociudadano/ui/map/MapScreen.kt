@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.map
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -833,8 +834,10 @@ internal fun ClusterIncidentListCard(
             .fillMaxWidth()
             .testTag(MapTestTags.CLUSTER_LIST),
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) {
         Column(
             modifier = Modifier.padding(Spacing.medium),
@@ -869,7 +872,7 @@ internal fun ClusterIncidentListCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 280.dp),
-                verticalArrangement = Arrangement.spacedBy(Spacing.small)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(markers, key = { it.incidentId }) { marker ->
                     ClusterIncidentRow(
@@ -898,7 +901,12 @@ private fun ClusterIncidentRow(
             )
             .testTag(MapTestTags.CLUSTER_LIST_ITEM_PREFIX + marker.incidentId),
         shape = MaterialTheme.shapes.small,
-        tonalElevation = 1.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+        )
     ) {
         Column(
             modifier = Modifier.padding(Spacing.small),
