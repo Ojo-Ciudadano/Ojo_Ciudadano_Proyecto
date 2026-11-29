@@ -14,8 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
@@ -35,6 +42,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -724,8 +732,10 @@ internal fun IncidentSummaryCard(
             .fillMaxWidth()
             .testTag(MapTestTags.SUMMARY),
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) {
         Column(
             modifier = Modifier.padding(Spacing.medium),
@@ -733,40 +743,51 @@ internal fun IncidentSummaryCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    summary.categoryName ?: "Incidente seleccionado",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        summary.categoryName ?: "Incidente seleccionado",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    summary.title?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(
                     onClick = onClose,
                     modifier = Modifier.testTag(MapTestTags.SUMMARY_CLOSE)
                 ) {
-                    Text("Cerrar")
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Cerrar"
+                    )
                 }
             }
 
-            summary.title?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+            )
 
-            summary.statusName?.let {
-                IncidentStatusBadge(it)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)) {
+                summary.statusName?.let {
+                    IncidentStatusBadge(it)
+                }
+                IncidentPriorityBadge(summary.priorityLevel)
             }
-
-            IncidentPriorityBadge(summary.priorityLevel)
 
             summary.description?.let {
                 Text(
@@ -777,21 +798,21 @@ internal fun IncidentSummaryCard(
                 )
             }
 
-            summary.referenceAddress?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            summary.createdAt?.let {
-                Text(
-                    "Reportado el ${incidentDate(it)}",
-                    style = MaterialTheme.typography.labelMedium
-                )
+            if (summary.referenceAddress != null || summary.createdAt != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    summary.referenceAddress?.let {
+                        SummaryDetailRow(
+                            icon = Icons.Filled.LocationOn,
+                            text = it
+                        )
+                    }
+                    summary.createdAt?.let {
+                        SummaryDetailRow(
+                            icon = Icons.Filled.CalendarToday,
+                            text = "Reportado el ${incidentDate(it)}"
+                        )
+                    }
+                }
             }
 
             if (!hasDetails) {
@@ -806,11 +827,42 @@ internal fun IncidentSummaryCard(
                 onClick = { onOpenDetail(marker.incidentId) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag(MapTestTags.SUMMARY_DETAIL)
+                    .heightIn(min = 48.dp)
+                    .testTag(MapTestTags.SUMMARY_DETAIL),
+                shape = MaterialTheme.shapes.medium
             ) {
-                Text("Ver detalle del incidente")
+                Text(
+                    "Ver detalle del incidente",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryDetailRow(
+    icon: ImageVector,
+    text: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
