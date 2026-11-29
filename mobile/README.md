@@ -128,6 +128,24 @@ El formulario conserva GPS y evidencias existentes, solicita las referencias
 reales del lugar y permite consultar el reporte creado. La lista permite
 actualizar y alternar consultas generales y propias mediante el repositorio.
 
+## Búsqueda y carga continua de incidentes (#298)
+
+`GET /api/v1/incidentes` devuelve un arreglo completo ordenado por fecha de creación descendente.
+El contrato admite `usuarioReportaId`, `estadoId`, `categoriaId`, `comuna` y `ciudad`,
+y carece de búsqueda por texto, parámetros de paginación y metadatos de páginas.
+Android conserva las consultas autorizadas de «Mis incidentes», «Todos los incidentes» y Administrador.
+El listado de Administrador sigue enviando los filtros de estado, categoría y comuna al servidor.
+
+Cada listado busca por título, descripción o sector sobre toda la respuesta recibida para la consulta activa.
+La búsqueda ignora mayúsculas y tildes, aplica una espera de 300 ms al escribir y combina los filtros locales
+de categoría y fecha de Ciudadano. «Limpiar» vuelve a aplicar los filtros desde el primer bloque sin espera.
+
+La app elimina IDs repetidos y calcula `totalPages` sobre los resultados coincidentes, en bloques de 20 filas.
+Al llegar a `page == totalPages` termina la carga continua. Un error al preparar un bloque permite reintentar
+esa misma página. Pull-to-Refresh solicita otra vez el arreglo completo y vuelve al primer bloque del texto y
+los filtros activos. La carga continua reduce las filas expuestas a la interfaz. La transferencia inicial y
+la memoria siguen dependiendo del tamaño de la respuesta del servidor.
+
 ## Selección manual de ubicación (#299)
 
 El formulario de creación de incidentes incorpora un selector modal sobre

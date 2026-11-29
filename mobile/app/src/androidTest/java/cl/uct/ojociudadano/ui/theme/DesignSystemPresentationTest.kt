@@ -43,7 +43,7 @@ class DesignSystemPresentationTest {
                         }
                         1 -> IncidentSummaryCard(incident.toMapMarkerOrNull()!!, {}, {})
                         2 -> AdminIncidentsContent(
-                            AdminIncidentsState(status = IncidentsUiState.Success, incidents = listOf(incident)), {}, {}
+                            AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(incident))), {}, {}
                         )
                         3 -> AdminIncidentDetailContent(
                             AdminIncidentDetailState(incident.id, IncidentsUiState.Success, incident), {}, {}
