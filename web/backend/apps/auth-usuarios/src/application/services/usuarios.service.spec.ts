@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsuariosService } from './usuarios.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
-import { Role } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 describe('UsuariosService', () => {
   let service: UsuariosService;

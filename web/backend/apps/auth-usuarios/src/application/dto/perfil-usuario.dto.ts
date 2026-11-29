@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Role } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 export class PerfilUsuarioDto {
   @ApiProperty({

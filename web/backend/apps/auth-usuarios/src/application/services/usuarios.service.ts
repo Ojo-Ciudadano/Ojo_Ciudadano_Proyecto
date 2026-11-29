@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ListarUsuariosDto } from '../dto/listar-usuarios.dto';
-import { Role } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 interface CrearUsuarioConHash {
   nombre: string;

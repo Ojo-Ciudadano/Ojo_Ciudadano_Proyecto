@@ -91,7 +91,6 @@ En la arquitectura de **Ojo Ciudadano**, la seguridad se evalúa en dos capas in
 | **M-03** | Usuarios | `GET /usuarios/me` | Obtener perfil y roles vigentes | `401 Unauthorized` | `200 OK` (Propio) | `200 OK` (Propio) | **Propiedad estricta:** Resuelve exclusivamente el usuario del `sub` del JWT (#118). | #118, #130 |
 | **M-04** | Usuarios | `GET /usuarios` | Listar usuarios (paginado, filtro opcional `rol`) | `401 Unauthorized` | `403 Forbidden` | `200 OK` (`400` parámetros inválidos) | Exclusivo para administración de cuentas; respuesta `{ data, meta }` sin `passwordHash`. | #121, #100 |
 | **M-05** | Usuarios | `PATCH /usuarios/:id/rol` | Modificar rol de un usuario (`CIUDADANO` / `ADMIN`) | `401 Unauthorized` | `403 Forbidden` | `200 OK` (auto-degradación: **por definir en #122**) | Cambio de rol restringido al `ADMIN`. | #122 |
-| **M-06** | Roles | `GET /roles` | Consultar catálogo de roles | `401 Unauthorized` | `403 Forbidden` | `200 OK` | Catálogo consolidado: `ADMIN` y `CIUDADANO`. | #100 |
 | **M-07** | Categorías | `GET /categorias` | Listar categorías de incidentes | `401 Unauthorized` | `200 OK` | `200 OK` | Requerido para formulario de creación y filtros en Web. | #100 |
 | **M-08** | Categorías | `POST /categorias` | Crear nueva categoría | `401 Unauthorized` | `403 Forbidden` | `201 Created` | Solo `ADMIN` puede administrar el catálogo de categorías. | #100 |
 | **M-09** | Categorías | `PATCH /categorias/:id` | Actualizar categoría existente | `401 Unauthorized` | `403 Forbidden` | `200 OK` | Solo `ADMIN`. | #100 |
@@ -261,7 +260,7 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 #### Caso CP-WEB-08: Consulta de usuarios y cambio de rol de un tercero por Administrador
 - **Rol:** `ADMIN`
 - **Issues vinculadas:** #121, #122, #130
-- **Cobertura automatizada:** Unitarias en `roles.service.spec.ts` / `usuarios.service.spec.ts`.
+- **Cobertura automatizada:** Unitarias en `usuarios.service.spec.ts`.
 - **Estado:** Diseñado (Pendiente de vista `/admin` en Web)
 - **Prerrequisitos:** Sesión iniciada como `ADMIN`; existencia de un usuario secundario con rol `CIUDADANO`.
 - **Datos de prueba:** `usuarioId` de la cuenta ciudadana secundaria; nuevo rol: `ADMIN`.

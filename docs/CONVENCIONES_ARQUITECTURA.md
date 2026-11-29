@@ -91,12 +91,12 @@ web/
         │   │   │   └── roles/                # role.enum.ts
         │   │   ├── application/
         │   │   │   ├── dto/                  # create-usuario.dto.ts, login.dto.ts, listar-usuarios.dto.ts, etc.
-        │   │   │   └── services/             # auth.service.ts, usuarios.service.ts, roles.service.ts
+        │   │   │   └── services/             # auth.service.ts, usuarios.service.ts
         │   │   ├── infrastructure/
         │   │   │   ├── persistence/prisma/   # prisma.service.ts, prisma.module.ts
         │   │   │   └── security/             # jwt.strategy.ts, roles.guard.ts, roles.decorator.ts
         │   │   ├── presentation/
-        │   │   │   ├── controllers/          # auth.controller.ts, usuarios.controller.ts, roles.controller.ts
+        │   │   │   ├── controllers/          # auth.controller.ts, usuarios.controller.ts
         │   │   │   └── filters/              # http-exception.filter.ts
         │   │   ├── auth-usuarios.module.ts
         │   │   └── main.ts
@@ -174,7 +174,7 @@ Para garantizar coherencia y legibilidad transversal en el equipo:
   * Pruebas: `<nombre>.<tipo>.spec.ts` (ej. `usuarios.controller.spec.ts`)
 
 ### 3.2 Nomenclatura de Código
-* **Clases**: `PascalCase` con sufijo de tipo: `UsuariosController`, `RolesService`, `CreateIncidenteDto`.
+* **Clases**: `PascalCase` con sufijo de tipo: `UsuariosController`, `AuthService`, `CreateIncidenteDto`.
 * **Métodos y Funciones**: `camelCase` con verbos de acción: `findById()`, `create()`, `validateUser()`.
 * **Variables y Propiedades**: `camelCase`: `userId`, `createdAt`, `passwordHash`.
 * **Constantes**: `UPPER_SNAKE_CASE`: `JWT_SECRET`, `DEFAULT_PAGE_LIMIT`.
@@ -226,7 +226,7 @@ Cada caso de uso del **Diagrama Oficial de Casos de Uso** (actores **Ciudadano**
 | **Priorizar incidente**<br>• `<<include>>` Aplicar reglas de priorización | `incidentes` | `IncidentesController.updatePrioridad` (`PATCH /incidentes/:id/prioridad`) | `IncidentesService.updatePrioridad`, `UpdatePrioridadDto` | `domain/prioridad/prioridad.constants.ts` (`esPrioridadValida`, `PRIORIDAD_MINIMA`, `PRIORIDAD_MAXIMA`) |
 | **Asignar responsable** y **Supervisar asignaciones**<br>• `<<include>>` Sugerir responsable según reglas<br>• `<<extend>>` Reasignar incidente | `incidentes` | `IncidentesController.asignarResponsable` (`PATCH /incidentes/:id/asignacion`) | `IncidentesService.asignarResponsable`, `AsignarResponsableDto`, `toAsignacionResponse` | `AuthUsuariosClient` (verifica rol e identidad), `IncidentesNotificacionesClient`, `PrismaService` (`Asignacion`) |
 | **Ver avance de reportes abiertos** y **Ver estadísticas** | `incidentes` | `IncidentesController.findAll` (`GET /incidentes`) | `IncidentesService.findAll`, `FindIncidentesQueryDto` | `domain/estado/transiciones-incidente.constants.ts` |
-| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.findAll` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`), `RolesController` (`GET /roles`) | `UsuariosService.findAll`, `actualizarRolUsuario`, `UpdateUsuarioRolDto`, `RolesService` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `PrismaService` |
+| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.findAll` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`) | `UsuariosService.findAll`, `actualizarRolUsuario`, `UpdateUsuarioRolDto` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `PrismaService` |
 | **Gestionar categorías de emergencias**, **estados del flujo** y **reglas de priorización/asignación** | `incidentes` | `CategoriasController` (`GET /categorias`, `POST /categorias`) | `CategoriasService.findAll`, `create` | Catálogos Prisma (`Categoria`, `Estado`) y reglas en `domain/estado/` y `domain/prioridad/` |
 
 ---

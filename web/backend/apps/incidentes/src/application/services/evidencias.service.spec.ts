@@ -39,6 +39,24 @@ describe('EvidenciasService', () => {
     service = new EvidenciasService(prisma as any, storage as any);
   });
 
+  describe('extraerArchivoUnico', () => {
+    it('retorna el archivo cuando se adjunta exactamente uno', () => {
+      const archivo = { mimetype: 'image/jpeg', buffer: Buffer.from('foto') };
+
+      expect(service.extraerArchivoUnico([archivo])).toBe(archivo);
+    });
+
+    it('rechaza solicitudes sin archivo o con varios archivos', () => {
+      expect(() => service.extraerArchivoUnico([])).toThrow(BadRequestException);
+      expect(() =>
+        service.extraerArchivoUnico([
+          { mimetype: 'image/jpeg', buffer: Buffer.from('1') },
+          { mimetype: 'image/jpeg', buffer: Buffer.from('2') },
+        ]),
+      ).toThrow(BadRequestException);
+    });
+  });
+
   it('sube el objeto y luego persiste la metadata asociada al incidente', async () => {
     prisma.evidencia.create.mockImplementation(async ({ data }: { data: unknown }) => data);
 
@@ -93,6 +111,20 @@ describe('EvidenciasService', () => {
     storage.download.mockRejectedValue(new StorageObjectNotFoundError('k'));
 
     await expect(service.obtenerArchivo('e1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('responde 404 si la evidencia no pertenece al incidente solicitado', async () => {
+    prisma.evidencia.findUnique.mockResolvedValue({
+      id: 'e1',
+      incidenteId: 'inc-otro',
+      claveArchivo: 'k',
+      tipoMime: 'image/png',
+    });
+
+    await expect(service.obtenerArchivo('e1', 'inc-1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(storage.download).not.toHaveBeenCalled();
   });
 
   describe('subirEvidencia / listarPorIncidente / obtenerMetadata (#86)', () => {

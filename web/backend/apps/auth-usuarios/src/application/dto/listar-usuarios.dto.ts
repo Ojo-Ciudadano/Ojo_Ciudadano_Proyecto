@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
-import { Role } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { PerfilUsuarioDto } from './perfil-usuario.dto';
 
 export class ListarUsuariosDto {

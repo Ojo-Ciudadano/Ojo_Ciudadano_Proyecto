@@ -35,6 +35,14 @@ export interface EvidenciaPublicaDto {
   url: string;
 }
 
+export interface UploadedEvidenceFile {
+  fieldname?: string;
+  originalname?: string;
+  mimetype: string;
+  buffer: Buffer;
+  size?: number;
+}
+
 export function toEvidenciaPublica(evidencia: {
   id: string;
   incidenteId: string;
@@ -60,6 +68,24 @@ export class EvidenciasService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
   ) {}
+
+  extraerArchivoUnico(
+    archivos?: UploadedEvidenceFile[],
+  ): UploadedEvidenceFile {
+    if (!archivos || archivos.length === 0) {
+      throw new BadRequestException('Debe adjuntar un archivo de evidencia');
+    }
+    if (archivos.length > 1) {
+      throw new BadRequestException(
+        'Solo se permite subir un archivo de evidencia por solicitud',
+      );
+    }
+    const [archivo] = archivos;
+    if (!archivo?.buffer) {
+      throw new BadRequestException('El archivo de evidencia es inválido');
+    }
+    return archivo;
+  }
 
   async guardar({ incidenteId, archivo, tipoMime }: GuardarEvidenciaInput) {
     if (!incidenteId?.trim()) {
@@ -143,13 +169,18 @@ export class EvidenciasService {
     return toEvidenciaPublica(evidencia);
   }
 
-  async obtenerArchivo(id: string) {
+  async obtenerArchivo(id: string, incidenteId?: string) {
     if (!id?.trim()) {
       throw new BadRequestException('El identificador de la evidencia es obligatorio');
     }
 
     const evidencia = await this.prisma.evidencia.findUnique({ where: { id } });
     if (!evidencia) throw new NotFoundException(`Evidencia ${id} no encontrada`);
+    if (incidenteId && evidencia.incidenteId !== incidenteId) {
+      throw new NotFoundException(
+        `Evidencia ${id} no encontrada para el incidente ${incidenteId}`,
+      );
+    }
 
     try {
       const { buffer } = await this.storage.download(evidencia.claveArchivo);
