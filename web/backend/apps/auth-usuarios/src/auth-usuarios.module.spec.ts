@@ -1,0 +1,35 @@
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { ACCESS_TOKEN_GENERATOR } from './application/ports/access-token-generator.port';
+import { PASSWORD_HASHER } from './application/ports/password-hasher.port';
+import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.port';
+import { AuthUsuariosModule } from './auth-usuarios.module';
+import { PrismaUsuariosRepository } from './infrastructure/persistence/repositories/prisma-usuarios.repository';
+import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
+import { JwtAccessTokenGenerator } from './infrastructure/security/jwt-access-token-generator';
+
+describe('AuthUsuariosModule', () => {
+  let moduleRef: TestingModule;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [AuthUsuariosModule],
+    }).compile();
+  });
+
+  afterAll(async () => {
+    await moduleRef?.close();
+  });
+
+  it('registra los adaptadores detrás de los puertos de aplicación', () => {
+    expect(moduleRef.get(USUARIOS_REPOSITORY)).toBe(
+      moduleRef.get(PrismaUsuariosRepository),
+    );
+    expect(moduleRef.get(PASSWORD_HASHER)).toBe(
+      moduleRef.get(BcryptPasswordHasher),
+    );
+    expect(moduleRef.get(ACCESS_TOKEN_GENERATOR)).toBe(
+      moduleRef.get(JwtAccessTokenGenerator),
+    );
+  });
+});

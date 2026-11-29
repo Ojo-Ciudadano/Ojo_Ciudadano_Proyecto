@@ -8,9 +8,15 @@ import { UsuariosController } from './presentation/controllers/usuarios.controll
 import { AuthUsuariosService } from './application/services/auth-usuarios.service';
 import { AuthService } from './application/services/auth.service';
 import { UsuariosService } from './application/services/usuarios.service';
+import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.port';
+import { PASSWORD_HASHER } from './application/ports/password-hasher.port';
+import { ACCESS_TOKEN_GENERATOR } from './application/ports/access-token-generator.port';
 import { JwtStrategy } from './infrastructure/security/jwt.strategy';
 import { RolesGuard } from './infrastructure/security/roles.guard';
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
+import { PrismaUsuariosRepository } from './infrastructure/persistence/repositories/prisma-usuarios.repository';
+import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
+import { JwtAccessTokenGenerator } from './infrastructure/security/jwt-access-token-generator';
 
 @Module({
   imports: [
@@ -33,6 +39,21 @@ import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module'
     AuthUsuariosService,
     AuthService,
     UsuariosService,
+    PrismaUsuariosRepository,
+    {
+      provide: USUARIOS_REPOSITORY,
+      useExisting: PrismaUsuariosRepository,
+    },
+    BcryptPasswordHasher,
+    {
+      provide: PASSWORD_HASHER,
+      useExisting: BcryptPasswordHasher,
+    },
+    JwtAccessTokenGenerator,
+    {
+      provide: ACCESS_TOKEN_GENERATOR,
+      useExisting: JwtAccessTokenGenerator,
+    },
     JwtStrategy,
     RolesGuard,
   ],
