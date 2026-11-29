@@ -21,6 +21,7 @@ import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.data.model.IncidentLocation
 import cl.uct.ojociudadano.data.model.IncidentStatus
+import cl.uct.ojociudadano.ui.reports.IncidentListState
 import cl.uct.ojociudadano.ui.reports.IncidentsUiState
 import cl.uct.ojociudadano.ui.theme.OjoCiudadanoTheme
 import org.junit.Assert.assertEquals
@@ -38,16 +39,16 @@ class AdminIncidentsScreenTest {
             OjoCiudadanoTheme {
                 AdminIncidentsContent(state.value, onBack = { backs++ }, onRetry = {
                     retries++
-                    state.value = AdminIncidentsState(IncidentsUiState.Success, listOf(incident))
+                    state.value = AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(incident)))
                 })
             }
         }
         compose.onNodeWithText("Cargando incidentes…").assertIsDisplayed()
-        compose.runOnIdle { state.value = AdminIncidentsState(IncidentsUiState.Empty) }
+        compose.runOnIdle { state.value = AdminIncidentsState(IncidentListState(IncidentsUiState.Empty)) }
         compose.onNodeWithText("Aún no hay incidentes para mostrar.").assertIsDisplayed()
         compose.onNodeWithText("Cargando incidentes…").assertDoesNotExist()
         compose.runOnIdle {
-            state.value = AdminIncidentsState(IncidentsUiState.Error("Revisa tu conexión."))
+            state.value = AdminIncidentsState(IncidentListState(IncidentsUiState.Error("Revisa tu conexión.")))
         }
         compose.onNodeWithText("Aún no hay incidentes para mostrar.").assertDoesNotExist()
         compose.onNodeWithText("Revisa tu conexión.").assertIsDisplayed()
@@ -63,7 +64,7 @@ class AdminIncidentsScreenTest {
             OjoCiudadanoTheme {
                 Box(Modifier.width(320.dp)) {
                     AdminIncidentsContent(
-                        AdminIncidentsState(IncidentsUiState.Success, listOf(incident)), {}, {}
+                        AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(incident))), {}, {}
                     )
                 }
             }
@@ -81,7 +82,7 @@ class AdminIncidentsScreenTest {
         compose.setContent {
             OjoCiudadanoTheme {
                 AdminIncidentsContent(
-                    AdminIncidentsState(IncidentsUiState.Success, listOf(incident)), {}, {},
+                    AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(incident))), {}, {},
                     onIncidentSelected = { selected = it }
                 )
             }
@@ -97,7 +98,7 @@ class AdminIncidentsScreenTest {
         )
         compose.setContent {
             OjoCiudadanoTheme {
-                AdminIncidentsContent(AdminIncidentsState(IncidentsUiState.Success, listOf(row)), {}, {})
+                AdminIncidentsContent(AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(row))), {}, {})
             }
         }
         compose.onNodeWithText("Fecha no disponible").performScrollTo().assertIsDisplayed()
@@ -106,13 +107,13 @@ class AdminIncidentsScreenTest {
 
     @Test fun pullRefreshKeepsActiveAdminFiltersAndRows() {
         val filters = IncidentFilters("status", "category", "Temuco")
-        val state = mutableStateOf(AdminIncidentsState(IncidentsUiState.Success, listOf(incident), filters))
+        val state = mutableStateOf(AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(incident)), filters))
         var refreshes = 0
         compose.setContent {
             OjoCiudadanoTheme {
                 AdminIncidentsContent(state.value, {}, {}, onRefresh = {
                     refreshes++
-                    state.value = state.value.copy(incidents = listOf(incident.copy(title = "Actualizado")))
+                    state.value = state.value.copy(listing = state.value.listing.copy(incidents = listOf(incident.copy(title = "Actualizado"))))
                 })
             }
         }

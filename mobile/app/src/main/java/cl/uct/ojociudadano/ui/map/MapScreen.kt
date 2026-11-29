@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.map
 
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,6 +67,7 @@ import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import cl.uct.ojociudadano.ui.components.IncidentPriorityBadge
 import cl.uct.ojociudadano.ui.components.IncidentStatusBadge
+import cl.uct.ojociudadano.ui.theme.LocalDarkTheme
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 /** Centro inicial: plaza de Temuco, Región de La Araucanía. */
@@ -292,6 +295,8 @@ private fun IncidentMap(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val darkTheme = LocalDarkTheme.current
+    val mapBackground = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     val currentOnMapClick by rememberUpdatedState(onMapClick)
     val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
     val currentOnClusterIncidentsRequested by rememberUpdatedState(
@@ -344,6 +349,7 @@ private fun IncidentMap(
                     desiredMarkers = currentMarkers,
                     onMarkerClick = currentOnMarkerClick,
                     selectedIncidentId = currentSelectedIncidentId,
+                    darkTheme = darkTheme,
                     iconCache = incidentIconCache,
                     clusterIconCache = clusterIconCache,
                     clusterRadiusPx = clusterRadiusPx,
@@ -358,6 +364,10 @@ private fun IncidentMap(
             mapView.removeMapListener(listener)
             mapView.onDetach()
         }
+    }
+
+    LaunchedEffect(mapView, darkTheme, mapBackground) {
+        mapView.applyMapAppearance(darkTheme, mapBackground)
     }
 
     LaunchedEffect(mapView, userLocation?.focusRequestId) {
@@ -376,6 +386,7 @@ private fun IncidentMap(
                 desiredMarkers = markers,
                 onMarkerClick = onMarkerClick,
                 selectedIncidentId = selectedIncidentId,
+                darkTheme = darkTheme,
                 iconCache = incidentIconCache,
                 clusterIconCache = clusterIconCache,
                 clusterRadiusPx = clusterRadiusPx,
@@ -401,15 +412,17 @@ private fun IncidentMap(
  * encima del resto.
  *
  * Los íconos se obtienen de [iconCache] y [clusterIconCache], por lo que solo se
- * renderiza un pin nuevo cuando cambia el estado, la prioridad, la selección o
- * la cantidad de incidentes agrupados. [onClusterIncidentsRequested] recibe los
- * clústeres que agotaron sus acercamientos y deben mostrarse como listado.
+ * renderiza un pin nuevo cuando cambia el estado, la prioridad, la selección, el
+ * tema o la cantidad de incidentes agrupados. El marcador seleccionado se dibuja
+ * al final para quedar por encima del resto. [onClusterIncidentsRequested] recibe
+ * los clústeres que agotaron sus acercamientos y deben mostrarse como listado.
  */
 internal fun syncIncidentMarkers(
     mapView: MapView,
     desiredMarkers: List<IncidentMapMarker>,
     onMarkerClick: (String) -> Unit = {},
     selectedIncidentId: String? = null,
+    darkTheme: Boolean = false,
     iconCache: IncidentMarkerIconCache = IncidentMarkerIconProvider.cacheFor(mapView.context),
     clusterIconCache: IncidentClusterIconCache =
         IncidentMarkerIconProvider.clusterCacheFor(mapView.context),
@@ -464,11 +477,12 @@ internal fun syncIncidentMarkers(
 
     individualById.forEach { (incidentId, data) ->
         val visual = data.visual(selected = incidentId == selectedId)
+        val icon = iconCache.iconFor(visual, darkTheme)
         val previous = currentById[incidentId]
         when {
             previous == null -> {
                 mapView.overlays.add(
-                    createIncidentMarker(mapView, data, visual, iconCache, onMarkerClick)
+                    createIncidentMarker(mapView, data, icon, onMarkerClick)
                 )
                 changed = true
             }
@@ -478,7 +492,7 @@ internal fun syncIncidentMarkers(
                 // también adopten el ícono personalizado y el estado de selección.
                 mapView.overlays.remove(previous)
                 mapView.overlays.add(
-                    createIncidentMarker(mapView, data, visual, iconCache, onMarkerClick)
+                    createIncidentMarker(mapView, data, icon, onMarkerClick)
                 )
                 changed = true
             }
@@ -493,9 +507,8 @@ internal fun syncIncidentMarkers(
                     previous.position = GeoPoint(data.latitude, data.longitude)
                     changed = true
                 }
-                if (previous.visual != visual) {
-                    previous.setIcon(iconCache.iconFor(visual))
-                    previous.visual = visual
+                if (previous.icon !== icon) {
+                    previous.setIcon(icon)
                     changed = true
                 }
             }
@@ -566,10 +579,7 @@ internal fun syncIncidentMarkers(
     }
 }
 
-/** Marcador que recuerda la apariencia aplicada para evitar re-renderizarla. */
-private class IncidentMarker(mapView: MapView) : Marker(mapView) {
-    var visual: IncidentMarkerVisual? = null
-}
+private class IncidentMarker(mapView: MapView) : Marker(mapView)
 
 /**
  * Marcador que representa varios incidentes agrupados.
@@ -689,14 +699,12 @@ private fun animateToIncidentCluster(
 private fun createIncidentMarker(
     mapView: MapView,
     data: IncidentMapMarker,
-    visual: IncidentMarkerVisual,
-    iconCache: IncidentMarkerIconCache,
+    icon: Drawable,
     onMarkerClick: (String) -> Unit
 ): Marker = IncidentMarker(mapView).apply {
     position = GeoPoint(data.latitude, data.longitude)
     relatedObject = data.incidentId
-    this.visual = visual
-    setIcon(iconCache.iconFor(visual))
+    setIcon(icon)
     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
     setOnMarkerClickListener { _, _ ->
         onMarkerClick(data.incidentId)
