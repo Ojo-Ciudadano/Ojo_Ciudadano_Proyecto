@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ProxyController } from './proxy.controller';
 import { ProxyService } from '../../application/services/proxy.service';
 import type { Request, Response } from 'express';
+import type { ProxyRequest } from '../../application/services/proxy.service';
 
 describe('ProxyController', () => {
   let controller: ProxyController;
@@ -15,7 +16,11 @@ describe('ProxyController', () => {
         {
           provide: ProxyService,
           useValue: {
-            forward: jest.fn().mockResolvedValue(undefined),
+            forward: jest.fn().mockResolvedValue({
+              status: 200,
+              contentType: 'application/json',
+              body: {},
+            }),
           },
         },
         {
@@ -37,40 +42,70 @@ describe('ProxyController', () => {
     expect(controller).toBeDefined();
   });
 
+  function createRequest(): Request {
+    return {
+      method: 'GET',
+      path: '/api/v1/auth/login',
+      query: {},
+      headers: {},
+      body: undefined,
+    } as Request;
+  }
+
+  function createResponse(): Response {
+    return {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+      send: jest.fn(),
+      setHeader: jest.fn(),
+    } as unknown as Response;
+  }
+
+  function expectForwarded(req: Request): void {
+    const expected: ProxyRequest = {
+      method: req.method,
+      path: req.path,
+      query: req.query,
+      headers: req.headers,
+      body: req.body,
+    };
+    expect(service.forward).toHaveBeenCalledWith(expected);
+  }
+
   it('handleAuthProxy debe delegar en proxyService.forward', async () => {
-    const req = {} as Request;
-    const res = {} as Response;
+    const req = createRequest();
+    const res = createResponse();
 
     await controller.handleAuthProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
   });
 
   it('handleIncidentesProxy debe delegar en proxyService.forward', async () => {
-    const req = {} as Request;
-    const res = {} as Response;
+    const req = createRequest();
+    const res = createResponse();
 
     await controller.handleIncidentesProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
   });
 
   it('handleIncidentesEstadoProxy debe delegar en proxyService.forward', async () => {
-    const req = {} as Request;
-    const res = {} as Response;
+    const req = createRequest();
+    const res = createResponse();
 
     await controller.handleIncidentesEstadoProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
   });
 
   it('handleIncidentesPrioridadProxy debe delegar en proxyService.forward', async () => {
-    const req = {} as Request;
-    const res = {} as Response;
+    const req = createRequest();
+    const res = createResponse();
 
     await controller.handleIncidentesPrioridadProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
   });
 
   // Issue #114: consultar notificaciones del usuario autenticado
@@ -83,21 +118,21 @@ describe('ProxyController', () => {
       },
     } as Request;
 
-    const res = {} as Response;
+    const res = createResponse();
 
     await controller.handleMisNotificacionesProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
     expect(service.forward).toHaveBeenCalledTimes(1);
   });
 
   it('handleNotificacionesProxy debe delegar en proxyService.forward', async () => {
-    const req = {} as Request;
-    const res = {} as Response;
+    const req = createRequest();
+    const res = createResponse();
 
     await controller.handleNotificacionesProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
   });
 
   // Issue #327: marcar notificaciones como leídas
@@ -107,11 +142,11 @@ describe('ProxyController', () => {
       path: '/api/v1/notificaciones/leidas',
       headers: { authorization: 'Bearer token-de-prueba' },
     } as Request;
-    const res = {} as Response;
+    const res = createResponse();
 
     await controller.handleMarcarTodasLeidasProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
     expect(service.forward).toHaveBeenCalledTimes(1);
   });
 
@@ -121,11 +156,11 @@ describe('ProxyController', () => {
       path: '/api/v1/notificaciones/30000000-0000-4000-8000-000000000001/leida',
       headers: { authorization: 'Bearer token-de-prueba' },
     } as Request;
-    const res = {} as Response;
+    const res = createResponse();
 
     await controller.handleMarcarLeidaProxy(req, res);
 
-    expect(service.forward).toHaveBeenCalledWith(req, res);
+    expectForwarded(req);
     expect(service.forward).toHaveBeenCalledTimes(1);
   });
 });

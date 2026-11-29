@@ -2,7 +2,6 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
@@ -10,6 +9,7 @@ import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import { ProxyController } from './proxy.controller';
 import { ProxyService } from '../../application/services/proxy.service';
+import type { ProxyRequest } from '../../application/services/proxy.service';
 import { Role, ROLES_KEY } from '../../infrastructure/security/roles.decorator';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
 
@@ -42,13 +42,17 @@ describe('ProxyController - prioridad (integracion)', () => {
       roles: ['CIUDADANO'],
     });
 
-    forward = jest.fn((req: Request, res: Response) => {
-      res.status(200).json({
-        ruta: req.path,
-        metodo: req.method,
-        body: req.body,
-      });
-    });
+    forward = jest.fn((req: ProxyRequest) =>
+      Promise.resolve({
+        status: 200,
+        contentType: 'application/json',
+        body: {
+          ruta: req.path,
+          metodo: req.method,
+          body: req.body,
+        },
+      }),
+    );
 
     // Simular la consulta de roles actuales a auth-usuarios.
     fetchMock.mockImplementation(async (_url: string, options: RequestInit) => {
