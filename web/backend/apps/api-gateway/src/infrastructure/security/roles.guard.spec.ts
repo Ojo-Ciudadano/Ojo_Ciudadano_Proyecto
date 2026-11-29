@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import { Role } from './roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { RolesGuard } from './roles.guard';
 import { ProxyService } from '../../application/services/proxy.service';
 

@@ -132,7 +132,7 @@ export class ProxyService {
         bodyContent = new Uint8Array(req.body);
       } else if (isBinaryOrMultipart) {
         bodyContent =
-          req.body instanceof Uint8Array ? req.body : undefined;
+          req.body instanceof Uint8Array ? new Uint8Array(req.body) : undefined;
       } else {
         if (!headers['content-type']) {
           headers['content-type'] = 'application/json';

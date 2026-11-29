@@ -10,7 +10,8 @@ import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import { ProxyController } from './proxy.controller';
 import { ProxyService } from '../../application/services/proxy.service';
 import type { ProxyRequest } from '../../application/services/proxy.service';
-import { Role, ROLES_KEY } from '../../infrastructure/security/roles.decorator';
+import { ROLES_KEY } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
 
 const JWT_SECRET = 'test-jwt-secret';

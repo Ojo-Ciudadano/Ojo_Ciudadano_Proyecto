@@ -1,7 +1,8 @@
 import { All, Controller, Get, Patch, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
-import { Role, Roles } from '../../infrastructure/security/roles.decorator';
+import { Roles } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import {

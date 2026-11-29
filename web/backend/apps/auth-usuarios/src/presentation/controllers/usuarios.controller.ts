@@ -35,7 +35,8 @@ import { UsuarioConRolesDto } from '../../application/dto/usuario-con-roles.dto'
 
 import { UsuariosService } from '../../application/services/usuarios.service';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
-import { Roles, Role } from '../../infrastructure/security/roles.decorator';
+import { Roles } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 @ApiTags('Usuarios')
 @Controller('usuarios')
