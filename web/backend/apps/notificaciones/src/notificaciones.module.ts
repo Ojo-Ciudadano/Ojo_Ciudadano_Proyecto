@@ -4,7 +4,9 @@ import { JwtModule } from '@nestjs/jwt';
 
 import { NotificacionesController } from './presentation/controllers/notificaciones.controller';
 import { NotificacionesService } from './application/services/notificaciones.service';
+import { NOTIFICACIONES_REPOSITORY } from './application/ports/notificaciones.repository.port';
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
+import { PrismaNotificacionesRepository } from './infrastructure/persistence/repositories/prisma-notificaciones.repository';
 import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
 
 @Module({
@@ -21,6 +23,14 @@ import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
     }),
   ],
   controllers: [NotificacionesController],
-  providers: [NotificacionesService, JwtAuthGuard],
+  providers: [
+    NotificacionesService,
+    JwtAuthGuard,
+    PrismaNotificacionesRepository,
+    {
+      provide: NOTIFICACIONES_REPOSITORY,
+      useExisting: PrismaNotificacionesRepository,
+    },
+  ],
 })
 export class NotificacionesModule {}
