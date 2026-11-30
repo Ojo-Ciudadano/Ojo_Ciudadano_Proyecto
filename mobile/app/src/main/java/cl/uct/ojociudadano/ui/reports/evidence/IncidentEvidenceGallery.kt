@@ -1,12 +1,12 @@
 package cl.uct.ojociudadano.ui.reports.evidence
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cl.uct.ojociudadano.domain.model.Evidence
@@ -38,7 +39,10 @@ import coil3.compose.AsyncImage
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 private val CompactPhotoSize = 112.dp
-private val DetailPhotoHeight = 220.dp
+
+/** Evidencias que pueden mostrarse como fotografía. */
+internal fun List<Evidence>.photoEvidences(): List<Evidence> =
+    filter { it.mimeType.startsWith("image/", ignoreCase = true) }
 
 /**
  * Galería reutilizable de evidencias fotográficas de un incidente.
@@ -48,7 +52,7 @@ private val DetailPhotoHeight = 220.dp
  * este componente únicamente representa carga, éxito o error por fotografía.
  *
  * @param compact cuando es `true` muestra miniaturas para el listado; en caso
- * contrario usa un formato más amplio para el detalle.
+ * contrario usa el carrusel con visor fullscreen del detalle.
  * @param showEmptyMessage muestra un mensaje cuando no hay fotografías.
  */
 @Composable
@@ -58,9 +62,7 @@ fun IncidentEvidenceGallery(
     compact: Boolean = false,
     showEmptyMessage: Boolean = false
 ) {
-    val photos = remember(evidences) {
-        evidences.filter { it.mimeType.startsWith("image/", ignoreCase = true) }
-    }
+    val photos = remember(evidences) { evidences.photoEvidences() }
 
     if (photos.isEmpty()) {
         if (showEmptyMessage) {
@@ -74,6 +76,11 @@ fun IncidentEvidenceGallery(
         return
     }
 
+    if (!compact) {
+        EvidenceCarousel(evidences = photos, modifier = modifier)
+        return
+    }
+
     LazyRow(
         modifier = modifier.testTag(IncidentEvidenceTestTags.GALLERY),
         horizontalArrangement = Arrangement.spacedBy(Spacing.small)
@@ -83,24 +90,21 @@ fun IncidentEvidenceGallery(
                 evidence = evidence,
                 position = index + 1,
                 total = photos.size,
-                compact = compact,
-                modifier = if (compact) {
-                    Modifier.size(CompactPhotoSize)
-                } else {
-                    Modifier.fillParentMaxWidth().height(DetailPhotoHeight)
-                }
+                compact = true,
+                modifier = Modifier.size(CompactPhotoSize)
             )
         }
     }
 }
 
 @Composable
-private fun IncidentEvidencePhoto(
+internal fun IncidentEvidencePhoto(
     evidence: Evidence,
     position: Int,
     total: Int,
     compact: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     var retryToken by remember(evidence.id) { mutableIntStateOf(0) }
     var uiState by remember(evidence.id) {
@@ -111,6 +115,17 @@ private fun IncidentEvidencePhoto(
         modifier = modifier
             .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = "Abrir evidencia fotográfica $position de $total",
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .testTag(IncidentEvidenceTestTags.photo(evidence.id))
     ) {
         key(retryToken) {
