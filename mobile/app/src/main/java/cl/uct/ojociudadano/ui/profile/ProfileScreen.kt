@@ -28,7 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +94,8 @@ fun ProfileContent(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null
 ) {
+    var showChangePassword by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -109,12 +113,22 @@ fun ProfileContent(
             }
         }
         ThemeSettingsCard(themeMode, onThemeModeChange)
+        OutlinedButton(
+            onClick = { showChangePassword = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.change_password_title))
+        }
         // La acción de sesión no depende de los datos del perfil: se mantiene
         // disponible incluso mientras la consulta carga o falla.
         Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
             Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
         }
+    }
+
+    if (showChangePassword) {
+        ChangePasswordDialog(onDismiss = { showChangePassword = false })
     }
 }
 

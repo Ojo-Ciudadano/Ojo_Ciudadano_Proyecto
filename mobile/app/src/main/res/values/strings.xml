@@ -6,4 +6,19 @@
     <string name="app_name">ojoCiudadano</string>
     <string name="session_expired_notice">Tu sesión expiró. Vuelve a iniciar sesión</string>
     <string name="dismiss_notice">Cerrar aviso</string>
+    <string name="change_password_title">Cambiar contraseña</string>
+    <string name="change_password_unavailable">El envío del cambio de contraseña aún no está disponible.</string>
+    <string name="change_password_current">Contraseña actual</string>
+    <string name="change_password_new">Nueva contraseña</string>
+    <string name="change_password_confirmation">Confirmación</string>
+    <string name="change_password_show">Mostrar %1$s</string>
+    <string name="change_password_hide">Ocultar %1$s</string>
+    <string name="change_password_validate">Validar campos</string>
+    <string name="change_password_cancel">Cancelar</string>
+    <string name="change_password_current_required">Ingresa tu contraseña actual.</string>
+    <string name="change_password_new_required">Ingresa una nueva contraseña.</string>
+    <string name="change_password_new_too_short">Usa al menos 6 caracteres.</string>
+    <string name="change_password_new_unchanged">Debe ser distinta de la contraseña actual.</string>
+    <string name="change_password_confirmation_required">Confirma la nueva contraseña.</string>
+    <string name="change_password_confirmation_mismatch">Las contraseñas no coinciden.</string>
 </resources>
