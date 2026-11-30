@@ -37,7 +37,10 @@ export interface FiltrosIncidentes {
   categoriaId: string
 }
 
+/** Filtros que puede aplicar la barra compartida sobre el mapa (#321). */
 export interface FiltrosMapaIncidentes {
+  ciudad: string
+  comuna: string
   estadoId: string
   categoriaId: string
 }
