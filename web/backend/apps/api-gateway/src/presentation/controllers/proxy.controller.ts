@@ -143,7 +143,13 @@ export class ProxyController {
       isBinaryOrMultipart &&
       !Buffer.isBuffer(req.body)
     ) {
-      request.body = await this.readRawRequestStream(req);
+      const body = await this.readRawRequestStream(req);
+      if (body === null) {
+        request.body = undefined;
+        request.payloadTooLarge = true;
+      } else {
+        request.body = body;
+      }
     }
 
     const response = await this.proxyService.forward(request);
@@ -158,7 +164,7 @@ export class ProxyController {
     }
   }
 
-  private async readRawRequestStream(req: Request): Promise<Buffer> {
+  private async readRawRequestStream(req: Request): Promise<Buffer | null> {
     const chunks: Buffer[] = [];
     let totalBytes = 0;
 
@@ -166,7 +172,7 @@ export class ProxyController {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       totalBytes += buffer.length;
       if (totalBytes > MAX_PROXY_PAYLOAD_BYTES) {
-        return Buffer.alloc(MAX_PROXY_PAYLOAD_BYTES + 1);
+        return null;
       }
       chunks.push(buffer);
     }

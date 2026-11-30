@@ -22,6 +22,7 @@ export interface ProxyRequest {
   query?: Record<string, unknown>;
   headers?: Record<string, unknown>;
   body?: unknown;
+  payloadTooLarge?: boolean;
 }
 
 export interface ProxyResponse {
@@ -125,6 +126,10 @@ export class ProxyService {
     let bodyContent: BodyInit | undefined;
 
     if (isMutation) {
+      if (req.payloadTooLarge) {
+        return this.payloadTooLarge(rawPath);
+      }
+
       if (Buffer.isBuffer(req.body)) {
         if (req.body.length > MAX_PROXY_PAYLOAD_BYTES) {
           return this.payloadTooLarge(rawPath);

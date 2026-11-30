@@ -205,6 +205,26 @@ describe('ProxyService', () => {
       );
     });
 
+    it('debe responder 413 si el controlador marca el stream como excedido', async () => {
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock;
+
+      const response = await service.forward({
+        path: '/api/v1/incidentes/inc-1/evidencias',
+        method: 'POST',
+        payloadTooLarge: true,
+      });
+
+      expect(response.status).toBe(413);
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          statusCode: 413,
+          error: 'Payload Too Large',
+        }),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('debe responder 503 si el microservicio destino falla', async () => {
       global.fetch = jest.fn().mockRejectedValue(new Error('Connection refused'));
 

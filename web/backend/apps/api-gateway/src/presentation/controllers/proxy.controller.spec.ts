@@ -1,7 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { ProxyController } from './proxy.controller';
-import { ProxyService } from '../../application/services/proxy.service';
+import {
+  MAX_PROXY_PAYLOAD_BYTES,
+  ProxyService,
+} from '../../application/services/proxy.service';
 import type { Request, Response } from 'express';
 import type { ProxyRequest } from '../../application/services/proxy.service';
 
@@ -88,6 +91,33 @@ describe('ProxyController', () => {
     await controller.handleIncidentesProxy(req, res);
 
     expectForwarded(req);
+  });
+
+  it('debe señalar al servicio un stream que supera el límite sin crear un buffer centinela', async () => {
+    const req = {
+      ...createRequest(),
+      method: 'POST',
+      path: '/api/v1/incidentes/inc-1/evidencias',
+      headers: {
+        'content-type': 'multipart/form-data; boundary=test',
+      },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.alloc(MAX_PROXY_PAYLOAD_BYTES);
+        yield Buffer.from('x');
+      },
+    } as Request;
+    const res = createResponse();
+
+    await controller.handleIncidentesProxy(req, res);
+
+    expect(service.forward).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: req.path,
+        body: undefined,
+        payloadTooLarge: true,
+      }),
+    );
   });
 
   it('handleIncidentesEstadoProxy debe delegar en proxyService.forward', async () => {
