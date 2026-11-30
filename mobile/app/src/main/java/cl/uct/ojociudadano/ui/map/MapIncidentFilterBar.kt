@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.map
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -58,8 +59,10 @@ internal fun MapIncidentFilterBar(
             .fillMaxWidth()
             .testTag(MapTestTags.FILTERS),
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -153,7 +156,6 @@ internal fun MapFilterToggle(
     FilterChip(
         selected = activeFilterCount > 0,
         onClick = onClick,
-        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
         label = {
             Text(
                 if (activeFilterCount > 0) {
@@ -170,6 +172,8 @@ internal fun MapFilterToggle(
                 modifier = Modifier.size(FilterChipDefaults.IconSize)
             )
         },
+        colors = mapFilterChipColors(),
+        border = mapFilterChipBorder(activeFilterCount > 0),
         modifier = modifier.testTag(MapTestTags.FILTERS_TOGGLE)
     )
 }
@@ -200,6 +204,8 @@ private fun MapFilterChipRow(
                 selected = selectedValue == null,
                 onClick = { onValueSelected(null) },
                 label = { Text(allLabel) },
+                colors = mapFilterChipColors(),
+                border = mapFilterChipBorder(selectedValue == null),
                 modifier = Modifier.testTag("${testTagPrefix}all")
             )
             options.forEach { option ->
@@ -211,6 +217,8 @@ private fun MapFilterChipRow(
                     },
                     label = { Text(option.label) },
                     leadingIcon = optionIcon?.let { icon -> { icon(option) } },
+                    colors = mapFilterChipColors(),
+                    border = mapFilterChipBorder(selected),
                     modifier = Modifier.testTag(testTagPrefix + option.value)
                 )
             }
