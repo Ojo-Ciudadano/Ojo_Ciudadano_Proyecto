@@ -4,16 +4,13 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 
-export interface UsuarioConRoles {
-  id: string;
-  nombre: string;
-  email: string;
-  telefono?: string | null;
-  roles: string[];
-}
+import type {
+  AuthUsuariosPort,
+  UsuarioConRoles,
+} from '../../application/ports/auth-usuarios.port';
 
 @Injectable()
-export class AuthUsuariosClient {
+export class AuthUsuariosClient implements AuthUsuariosPort {
   private readonly logger = new Logger(AuthUsuariosClient.name);
   private readonly authServiceUrl: string;
 

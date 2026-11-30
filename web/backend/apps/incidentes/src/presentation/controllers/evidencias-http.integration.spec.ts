@@ -4,6 +4,8 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { EvidenciasService } from '../../application/services/evidencias.service';
 import { EvidenciasController } from './evidencias.controller';
+import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaEvidenciasRepository } from '../../infrastructure/persistence/repositories/prisma-evidencias.repository';
 
 describe('EvidenciasController HTTP integration', () => {
   let app: INestApplication<App>;
@@ -27,7 +29,10 @@ describe('EvidenciasController HTTP integration', () => {
       providers: [
         {
           provide: EvidenciasService,
-          useValue: new EvidenciasService(prisma as any, storage as any),
+          useValue: new EvidenciasService(
+            new PrismaEvidenciasRepository(prisma as unknown as PrismaService),
+            storage as any,
+          ),
         },
       ],
     }).compile();

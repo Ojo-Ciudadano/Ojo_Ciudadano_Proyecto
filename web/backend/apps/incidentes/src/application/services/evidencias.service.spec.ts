@@ -14,6 +14,8 @@ import {
   StorageObjectNotFoundError,
   StorageOperationError,
 } from '../../infrastructure/storage/storage.service';
+import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaEvidenciasRepository } from '../../infrastructure/persistence/repositories/prisma-evidencias.repository';
 
 describe('EvidenciasService', () => {
   const prisma = {
@@ -36,7 +38,10 @@ describe('EvidenciasService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     prisma.incidente.findUnique.mockResolvedValue({ id: 'inc-1' });
-    service = new EvidenciasService(prisma as any, storage as any);
+    service = new EvidenciasService(
+      new PrismaEvidenciasRepository(prisma as unknown as PrismaService),
+      storage as any,
+    );
   });
 
   describe('extraerArchivoUnico', () => {

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 import { IncidentesService } from './incidentes.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 import { CreateIncidenteDto } from '../dto/create-incidente.dto';
 
 const CATEGORIA_ID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
@@ -102,7 +103,21 @@ describe('IncidentesService', () => {
     );
     tx.historialEstado.create.mockResolvedValue({ id: 'historial-1' });
 
-    service = new IncidentesService(prisma as unknown as PrismaService);
+    service = new IncidentesService(
+      new PrismaIncidentesRepository(prisma as unknown as PrismaService),
+      {
+        obtenerUsuarioConRoles: async () => ({
+          id: USUARIO_ID,
+          nombre: 'Usuario',
+          email: 'usuario@example.com',
+          roles: [],
+        }),
+      },
+      {
+        notificarCambioEstado: async () => true,
+        notificarAsignacion: async () => true,
+      },
+    );
   });
 
   describe('create', () => {

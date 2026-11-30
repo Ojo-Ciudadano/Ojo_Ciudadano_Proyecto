@@ -9,6 +9,7 @@ import {
   IncidentesNotificacionesClient,
 } from '../../infrastructure/clients/incidentes-notificaciones.client';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 
 const INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13';
 const USUARIO_REPORTA_ID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
@@ -170,8 +171,8 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
       };
 
       service = new IncidentesService(
-        prisma as unknown as PrismaService,
-        undefined,
+        new PrismaIncidentesRepository(prisma as unknown as PrismaService),
+        { obtenerUsuarioConRoles: jest.fn() } as unknown as AuthUsuariosClient,
         notificacionesClient as unknown as IncidentesNotificacionesClient,
       );
     });
@@ -285,7 +286,7 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
       };
 
       service = new IncidentesService(
-        prisma as unknown as PrismaService,
+        new PrismaIncidentesRepository(prisma as unknown as PrismaService),
         authUsuariosClient as unknown as AuthUsuariosClient,
         notificacionesClient as unknown as IncidentesNotificacionesClient,
       );
