@@ -2,7 +2,8 @@ import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
-import { Role, ROLES_KEY } from '../../infrastructure/security/roles.decorator';
+import { ROLES_KEY } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { IncidentesController } from './incidentes.controller';
 import { IncidentesService } from '../../application/services/incidentes.service';
 

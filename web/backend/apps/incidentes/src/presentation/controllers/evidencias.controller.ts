@@ -1,11 +1,9 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Param,
   Post,
   Query,
@@ -33,14 +31,7 @@ import {
   EvidenciasService,
   MAX_UPLOAD_PAYLOAD_BYTES,
 } from '../../application/services/evidencias.service';
-
-export interface UploadedEvidenceFile {
-  fieldname?: string;
-  originalname?: string;
-  mimetype: string;
-  buffer: Buffer;
-  size?: number;
-}
+import type { UploadedEvidenceFile } from '../../application/services/evidencias.service';
 
 @ApiTags('Evidencias')
 @ApiBearerAuth()
@@ -113,7 +104,7 @@ export class EvidenciasController {
     @Param('incidenteId') incidenteId: string,
     @UploadedFiles() archivos?: UploadedEvidenceFile[],
   ): Promise<EvidenciaPublicaDto> {
-    const archivo = this.extraerArchivoUnico(archivos);
+    const archivo = this.evidenciasService.extraerArchivoUnico(archivos);
     return this.evidenciasService.subirEvidencia({
       incidenteId,
       archivo: archivo.buffer,
@@ -187,7 +178,7 @@ export class EvidenciasController {
     @UploadedFiles() archivos?: UploadedEvidenceFile[],
   ): Promise<EvidenciaPublicaDto> {
     const incidenteId = (bodyIncidenteId ?? queryIncidenteId ?? '').trim();
-    const archivo = this.extraerArchivoUnico(archivos);
+    const archivo = this.evidenciasService.extraerArchivoUnico(archivos);
     return this.evidenciasService.subirEvidencia({
       incidenteId,
       archivo: archivo.buffer,
@@ -332,37 +323,13 @@ export class EvidenciasController {
     @Res({ passthrough: true }) res: Response,
     @Param('incidenteId') incidenteId?: string,
   ): Promise<StreamableFile> {
-    const { evidencia, archivo, tipoMime } =
-      await this.evidenciasService.obtenerArchivo(id);
-
-    if (incidenteId && evidencia.incidenteId !== incidenteId) {
-      throw new NotFoundException(
-        `Evidencia ${id} no encontrada para el incidente ${incidenteId}`,
-      );
-    }
+    const { archivo, tipoMime } =
+      await this.evidenciasService.obtenerArchivo(id, incidenteId);
 
     res.setHeader('Content-Type', tipoMime);
     res.setHeader('Content-Length', archivo.length.toString());
     res.setHeader('Cache-Control', 'private, max-age=3600');
 
     return new StreamableFile(archivo);
-  }
-
-  private extraerArchivoUnico(
-    archivos?: UploadedEvidenceFile[],
-  ): UploadedEvidenceFile {
-    if (!archivos || archivos.length === 0) {
-      throw new BadRequestException('Debe adjuntar un archivo de evidencia');
-    }
-    if (archivos.length > 1) {
-      throw new BadRequestException(
-        'Solo se permite subir un archivo de evidencia por solicitud',
-      );
-    }
-    const [archivo] = archivos;
-    if (!archivo?.buffer) {
-      throw new BadRequestException('El archivo de evidencia es inválido');
-    }
-    return archivo;
   }
 }

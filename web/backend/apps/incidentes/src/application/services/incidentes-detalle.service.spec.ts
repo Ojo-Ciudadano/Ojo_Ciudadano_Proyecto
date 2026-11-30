@@ -5,6 +5,7 @@ import {
 
 import { IncidentesService } from './incidentes.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 
 const INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13';
 const OTRO_INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a23';
@@ -121,7 +122,21 @@ describe('IncidentesService - detalle con historial y asignacion activa (#125)',
     prisma.historialEstado.findMany.mockResolvedValue(historial);
     prisma.asignacion.findFirst.mockResolvedValue(asignacion);
 
-    service = new IncidentesService(prisma as unknown as PrismaService);
+    service = new IncidentesService(
+      new PrismaIncidentesRepository(prisma as unknown as PrismaService),
+      {
+        obtenerUsuarioConRoles: async () => ({
+          id: USUARIO_REPORTA_ID,
+          nombre: 'Usuario',
+          email: 'usuario@example.com',
+          roles: [],
+        }),
+      },
+      {
+        notificarCambioEstado: async () => true,
+        notificarAsignacion: async () => true,
+      },
+    );
   });
 
   it('devuelve el detalle ampliado conservando los campos existentes y las evidencias', async () => {

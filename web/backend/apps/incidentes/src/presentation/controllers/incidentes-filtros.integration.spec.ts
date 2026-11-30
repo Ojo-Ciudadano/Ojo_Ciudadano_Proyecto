@@ -12,6 +12,10 @@ import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { IncidentesController } from './incidentes.controller';
 import { IncidentesService } from '../../application/services/incidentes.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { INCIDENTES_REPOSITORY } from '../../application/ports/incidentes.repository.port';
+import { AUTH_USUARIOS_PORT } from '../../application/ports/auth-usuarios.port';
+import { INCIDENTES_NOTIFICACIONES_PORT } from '../../application/ports/incidentes-notificaciones.port';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 
 const JWT_SECRET = 'test-jwt-secret';
 const USUARIO_ID = 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12';
@@ -50,6 +54,22 @@ describe('IncidentesController - filtros de consulta (integracion)', () => {
       providers: [
         IncidentesService,
         { provide: PrismaService, useValue: prisma },
+        PrismaIncidentesRepository,
+        {
+          provide: INCIDENTES_REPOSITORY,
+          useExisting: PrismaIncidentesRepository,
+        },
+        {
+          provide: AUTH_USUARIOS_PORT,
+          useValue: { obtenerUsuarioConRoles: jest.fn() },
+        },
+        {
+          provide: INCIDENTES_NOTIFICACIONES_PORT,
+          useValue: {
+            notificarCambioEstado: jest.fn(),
+            notificarAsignacion: jest.fn(),
+          },
+        },
         JwtAuthGuard,
         RolesGuard,
         { provide: AuthUsuariosClient, useValue: { obtenerUsuarioConRoles: jest.fn() } },

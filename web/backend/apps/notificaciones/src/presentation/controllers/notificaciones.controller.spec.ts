@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { NotificacionesController } from './notificaciones.controller';
 import { NotificacionesService } from '../../application/services/notificaciones.service';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { NOTIFICACIONES_REPOSITORY } from '../../application/ports/notificaciones.repository.port';
 import type { Request } from 'express';
 
 const USUARIO_ID = 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380b22';
@@ -11,19 +11,15 @@ const INCIDENTE_ID = 'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380c33';
 describe('NotificacionesController', () => {
   let notificacionesController: NotificacionesController;
 
-  let prismaMock: {
-    notificacion: {
-      create: jest.Mock;
-      findMany: jest.Mock;
-    };
+  let notificacionesRepositoryMock: {
+    crear: jest.Mock;
+    obtenerPorUsuario: jest.Mock;
   };
 
   beforeEach(async () => {
-    prismaMock = {
-      notificacion: {
-        create: jest.fn(),
-        findMany: jest.fn(),
-      },
+    notificacionesRepositoryMock = {
+      crear: jest.fn(),
+      obtenerPorUsuario: jest.fn(),
     };
 
     const app: TestingModule = await Test.createTestingModule({
@@ -31,8 +27,8 @@ describe('NotificacionesController', () => {
       providers: [
         NotificacionesService,
         {
-          provide: PrismaService,
-          useValue: prismaMock,
+          provide: NOTIFICACIONES_REPOSITORY,
+          useValue: notificacionesRepositoryMock,
         },
         {
           provide: JwtService,
@@ -74,7 +70,7 @@ describe('NotificacionesController', () => {
           'Tu incidente "Fuga de agua" cambió de estado de "Nuevo" a "En revisión".',
       };
 
-      prismaMock.notificacion.create.mockResolvedValue({
+      notificacionesRepositoryMock.crear.mockResolvedValue({
         id: '30000000-0000-4000-8000-000000000001',
         ...dto,
         leido: false,
@@ -83,11 +79,9 @@ describe('NotificacionesController', () => {
 
       const resultado = await notificacionesController.create(dto);
 
-      expect(prismaMock.notificacion.create).toHaveBeenCalledTimes(1);
+      expect(notificacionesRepositoryMock.crear).toHaveBeenCalledTimes(1);
 
-      expect(prismaMock.notificacion.create).toHaveBeenCalledWith({
-        data: dto,
-      });
+      expect(notificacionesRepositoryMock.crear).toHaveBeenCalledWith(dto);
 
       expect(resultado).toMatchObject({
         id: '30000000-0000-4000-8000-000000000001',
@@ -121,7 +115,7 @@ describe('NotificacionesController', () => {
         },
       ];
 
-      prismaMock.notificacion.findMany.mockResolvedValue(
+      notificacionesRepositoryMock.obtenerPorUsuario.mockResolvedValue(
         notificaciones,
       );
 
@@ -138,23 +132,18 @@ describe('NotificacionesController', () => {
       const resultado =
         await notificacionesController.obtenerMisNotificaciones(req);
 
-      expect(prismaMock.notificacion.findMany).toHaveBeenCalledTimes(1);
-
-      expect(prismaMock.notificacion.findMany).toHaveBeenCalledWith({
-        where: {
-          usuarioId: USUARIO_ID,
-        },
-        orderBy: [
-          { fecha: 'desc' },
-          { id: 'desc' },
-        ],
-      });
+      expect(
+        notificacionesRepositoryMock.obtenerPorUsuario,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        notificacionesRepositoryMock.obtenerPorUsuario,
+      ).toHaveBeenCalledWith(USUARIO_ID);
 
       expect(resultado).toEqual(notificaciones);
     });
 
     it('retorna una lista vacia cuando el usuario no tiene notificaciones', async () => {
-      prismaMock.notificacion.findMany.mockResolvedValue([]);
+      notificacionesRepositoryMock.obtenerPorUsuario.mockResolvedValue([]);
 
       const req = {
         user: {
@@ -171,15 +160,9 @@ describe('NotificacionesController', () => {
 
       expect(resultado).toEqual([]);
 
-      expect(prismaMock.notificacion.findMany).toHaveBeenCalledWith({
-        where: {
-          usuarioId: USUARIO_ID,
-        },
-        orderBy: [
-          { fecha: 'desc' },
-          { id: 'desc' },
-        ],
-      });
+      expect(
+        notificacionesRepositoryMock.obtenerPorUsuario,
+      ).toHaveBeenCalledWith(USUARIO_ID);
     });
   });
 });

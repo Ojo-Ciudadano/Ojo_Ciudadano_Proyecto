@@ -1,58 +1,56 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 
-import {
+import { NOTIFICACIONES_REPOSITORY } from '../ports/notificaciones.repository.port';
+import type {
   CreateNotificacionDto,
   NotificacionResponseDto,
 } from '../dto/create-notificacion.dto';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import type { NotificacionEntity } from '../../domain/entities/notificacion.entity';
+import type { NotificacionesRepository } from '../../domain/repositories/notificaciones.repository';
 
 @Injectable()
 export class NotificacionesService {
   private readonly logger = new Logger(NotificacionesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(NOTIFICACIONES_REPOSITORY)
+    private readonly notificacionesRepository: NotificacionesRepository,
+  ) {}
 
   getHello(): string {
     return 'Hello World!';
   }
   // Issue #114: obtener las notificaciones del usuario autenticado
-async obtenerMisNotificaciones(usuarioId: string) {
-  if (!isUUID(usuarioId, 'all')) {
-    throw new BadRequestException(
-      'El id de usuario debe ser un UUID valido',
-    );
+  async obtenerMisNotificaciones(
+    usuarioId: string,
+  ): Promise<NotificacionEntity[]> {
+    if (!isUUID(usuarioId, 'all')) {
+      throw new BadRequestException(
+        'El id de usuario debe ser un UUID valido',
+      );
+    }
+
+    try {
+      return await this.notificacionesRepository.obtenerPorUsuario(usuarioId);
+    } catch (error) {
+      const detalle =
+        error instanceof Error ? error.message : 'Error desconocido';
+
+      this.logger.error(`Error al consultar notificaciones: ${detalle}`);
+
+      throw new InternalServerErrorException(
+        'No se pudieron obtener las notificaciones',
+      );
+    }
   }
-
-  try {
-    return await this.prisma.notificacion.findMany({
-      where: {
-        usuarioId,
-      },
-      orderBy: [
-        { fecha: 'desc' },
-        { id: 'desc' },
-      ],
-    });
-  } catch (error) {
-    const detalle =
-      error instanceof Error ? error.message : 'Error desconocido';
-
-    this.logger.error(
-      `Error al consultar notificaciones: ${detalle}`,
-    );
-
-    throw new InternalServerErrorException(
-      'No se pudieron obtener las notificaciones',
-    );
-  }
-}
 
   async marcarLeida(
     id: string,
@@ -62,17 +60,13 @@ async obtenerMisNotificaciones(usuarioId: string) {
       throw new BadRequestException('El id debe ser un UUID válido');
     }
 
-    const propia = await this.prisma.notificacion.findFirst({
-      where: { id, usuarioId },
-    });
+    const propia =
+      await this.notificacionesRepository.obtenerPorIdYUsuario(id, usuarioId);
     if (!propia) {
       throw new ForbiddenException('No tiene permiso sobre esa notificación');
     }
 
-    return this.prisma.notificacion.update({
-      where: { id },
-      data: { leido: true },
-    });
+    return this.notificacionesRepository.marcarComoLeida(id);
   }
 
   async marcarTodasLeidas(usuarioId: string): Promise<{ marcadas: number }> {
@@ -80,14 +74,12 @@ async obtenerMisNotificaciones(usuarioId: string) {
       throw new BadRequestException('El usuario debe ser un UUID válido');
     }
 
-    const resultado = await this.prisma.notificacion.updateMany({
-      where: { usuarioId, leido: false },
-      data: { leido: true },
-    });
-    return { marcadas: resultado.count };
+    const marcadas =
+      await this.notificacionesRepository.marcarTodasComoLeidas(usuarioId);
+    return { marcadas };
   }
 
-  async create(dto: CreateNotificacionDto) {
+  async create(dto: CreateNotificacionDto): Promise<NotificacionResponseDto> {
     if (!isUUID(dto?.usuarioId, 'all')) {
       throw new BadRequestException(
         'El id de usuario debe ser un UUID valido',
@@ -107,12 +99,10 @@ async obtenerMisNotificaciones(usuarioId: string) {
     const mensaje = dto.mensaje.trim();
 
     try {
-      return await this.prisma.notificacion.create({
-        data: {
-          usuarioId: dto.usuarioId,
-          incidenteId: dto.incidenteId,
-          mensaje,
-        },
+      return await this.notificacionesRepository.crear({
+        usuarioId: dto.usuarioId,
+        incidenteId: dto.incidenteId,
+        mensaje,
       });
     } catch (error) {
       const detalle =

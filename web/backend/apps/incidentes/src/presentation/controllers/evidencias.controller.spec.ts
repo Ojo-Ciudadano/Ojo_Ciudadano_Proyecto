@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
@@ -7,10 +6,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { Response } from 'express';
 import { EvidenciasController } from './evidencias.controller';
 import { EvidenciasService } from '../../application/services/evidencias.service';
+import type { UploadedEvidenceFile } from '../../application/services/evidencias.service';
 
 describe('EvidenciasController', () => {
   let controller: EvidenciasController;
   const mockEvidenciasService = {
+    extraerArchivoUnico: jest.fn(),
     subirEvidencia: jest.fn(),
     listarPorIncidente: jest.fn(),
     obtenerMetadata: jest.fn(),
@@ -29,6 +30,9 @@ describe('EvidenciasController', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    mockEvidenciasService.extraerArchivoUnico.mockImplementation(
+      (archivos?: UploadedEvidenceFile[]) => archivos?.[0],
+    );
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EvidenciasController],
       providers: [
@@ -47,33 +51,17 @@ describe('EvidenciasController', () => {
     it('sube el archivo recibido y retorna la evidencia pública', async () => {
       mockEvidenciasService.subirEvidencia.mockResolvedValue(mockDto);
       const buffer = Buffer.from('foto');
+      const archivos = [{ mimetype: 'image/jpeg', buffer }];
 
-      const result = await controller.subirPorIncidente('inc-1', [
-        { mimetype: 'image/jpeg', buffer },
-      ]);
+      const result = await controller.subirPorIncidente('inc-1', archivos);
 
+      expect(mockEvidenciasService.extraerArchivoUnico).toHaveBeenCalledWith(archivos);
       expect(mockEvidenciasService.subirEvidencia).toHaveBeenCalledWith({
         incidenteId: 'inc-1',
         archivo: buffer,
         tipoMime: 'image/jpeg',
       });
       expect(result).toEqual(mockDto);
-    });
-
-    it('rechaza con 400 si no se adjunta ningún archivo', async () => {
-      await expect(controller.subirPorIncidente('inc-1', [])).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(mockEvidenciasService.subirEvidencia).not.toHaveBeenCalled();
-    });
-
-    it('rechaza con 400 si se adjunta más de un archivo en la misma solicitud', async () => {
-      await expect(
-        controller.subirPorIncidente('inc-1', [
-          { mimetype: 'image/jpeg', buffer: Buffer.from('1') },
-          { mimetype: 'image/jpeg', buffer: Buffer.from('2') },
-        ]),
-      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 
@@ -140,6 +128,10 @@ describe('EvidenciasController', () => {
 
       const streamable = await controller.descargarArchivo('ev-1', res);
 
+      expect(mockEvidenciasService.obtenerArchivo).toHaveBeenCalledWith(
+        'ev-1',
+        undefined,
+      );
       expect(streamable).toBeInstanceOf(StreamableFile);
       expect(setHeader).toHaveBeenCalledWith('Content-Type', 'image/jpeg');
       expect(setHeader).toHaveBeenCalledWith(
@@ -149,17 +141,19 @@ describe('EvidenciasController', () => {
     });
 
     it('lanza 404 si se solicita por incidenteId pero la evidencia pertenece a otro incidente', async () => {
-      mockEvidenciasService.obtenerArchivo.mockResolvedValue({
-        evidencia: { id: 'ev-1', incidenteId: 'inc-otro', tipoMime: 'image/jpeg' },
-        archivo: Buffer.from('x'),
-        tipoMime: 'image/jpeg',
-      });
+      mockEvidenciasService.obtenerArchivo.mockRejectedValue(
+        new NotFoundException(),
+      );
 
       const res = { setHeader: jest.fn() } as unknown as Response;
 
       await expect(
         controller.descargarArchivo('ev-1', res, 'inc-1'),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockEvidenciasService.obtenerArchivo).toHaveBeenCalledWith(
+        'ev-1',
+        'inc-1',
+      );
     });
   });
 });

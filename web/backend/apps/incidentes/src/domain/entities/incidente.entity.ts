@@ -23,13 +23,16 @@ export interface EstadoEntity {
   orden: number;
 }
 
-export interface EvidenciaEntity {
+export interface EvidenciaMetadataEntity {
   id: string;
   incidenteId: string;
-  claveArchivo: string;
   tipoMime: string;
   tamanoArchivo: number;
   fechaCreacion: Date;
+}
+
+export interface EvidenciaEntity extends EvidenciaMetadataEntity {
+  claveArchivo: string;
 }
 
 export interface AsignacionEntity {
@@ -65,7 +68,14 @@ export interface IncidenteEntity {
   categoria?: CategoriaEntity;
   estado?: EstadoEntity;
   ubicacion?: UbicacionEntity;
-  evidencias?: EvidenciaEntity[];
+  evidencias?: EvidenciaMetadataEntity[];
   asignaciones?: AsignacionEntity[];
   historial?: HistorialEstadoEntity[];
+}
+
+export interface IncidenteDetalladoEntity extends IncidenteEntity {
+  categoria: CategoriaEntity;
+  estado: EstadoEntity;
+  ubicacion: UbicacionEntity;
+  evidencias: EvidenciaMetadataEntity[];
 }

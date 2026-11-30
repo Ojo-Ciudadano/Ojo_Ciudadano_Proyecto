@@ -15,6 +15,14 @@ import { StorageModule } from './infrastructure/storage/storage.module';
 import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
 import { RolesGuard } from './infrastructure/security/roles.guard';
 import { IncidentesNotificacionesClient } from './infrastructure/clients/incidentes-notificaciones.client';
+import { INCIDENTES_REPOSITORY } from './application/ports/incidentes.repository.port';
+import { CATEGORIAS_REPOSITORY } from './application/ports/categorias.repository.port';
+import { EVIDENCIAS_REPOSITORY } from './application/ports/evidencias.repository.port';
+import { AUTH_USUARIOS_PORT } from './application/ports/auth-usuarios.port';
+import { INCIDENTES_NOTIFICACIONES_PORT } from './application/ports/incidentes-notificaciones.port';
+import { PrismaIncidentesRepository } from './infrastructure/persistence/repositories/prisma-incidentes.repository';
+import { PrismaCategoriasRepository } from './infrastructure/persistence/repositories/prisma-categorias.repository';
+import { PrismaEvidenciasRepository } from './infrastructure/persistence/repositories/prisma-evidencias.repository';
 
 @Module({
   imports: [
@@ -43,6 +51,29 @@ import { IncidentesNotificacionesClient } from './infrastructure/clients/inciden
     CategoriasService,
     EvidenciasService,
     IncidentesNotificacionesClient,
+    PrismaIncidentesRepository,
+    {
+      provide: INCIDENTES_REPOSITORY,
+      useExisting: PrismaIncidentesRepository,
+    },
+    PrismaCategoriasRepository,
+    {
+      provide: CATEGORIAS_REPOSITORY,
+      useExisting: PrismaCategoriasRepository,
+    },
+    PrismaEvidenciasRepository,
+    {
+      provide: EVIDENCIAS_REPOSITORY,
+      useExisting: PrismaEvidenciasRepository,
+    },
+    {
+      provide: AUTH_USUARIOS_PORT,
+      useExisting: AuthUsuariosClient,
+    },
+    {
+      provide: INCIDENTES_NOTIFICACIONES_PORT,
+      useExisting: IncidentesNotificacionesClient,
+    },
     JwtAuthGuard,
     RolesGuard,
     AuthUsuariosClient,

@@ -1,16 +1,11 @@
 import {
   Controller,
   Post,
-  Get,
   Body,
   HttpCode,
   HttpStatus,
-  UseGuards,
-  Req,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
-  ApiExcludeEndpoint,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -18,8 +13,6 @@ import {
 import { AuthService } from '../../application/services/auth.service';
 import { LoginDto } from '../../application/dto/login.dto';
 import { CreateUsuarioDto } from '../../application/dto/create-usuario.dto';
-import { RolesGuard } from '../../infrastructure/security/roles.guard';
-import { Roles, Role } from '../../infrastructure/security/roles.decorator';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -127,20 +120,5 @@ export class AuthController {
   })
   async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
-  }
-
-  @Get('perfil')
-  @UseGuards(AuthGuard('jwt'))
-  @ApiExcludeEndpoint()
-  getPerfil(@Req() req: any) {
-    return req.user;
-  }
-
-  @Get('admin-only')
-  @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiExcludeEndpoint()
-  getAdminData() {
-    return { message: 'Bienvenido al panel de administración' };
   }
 }

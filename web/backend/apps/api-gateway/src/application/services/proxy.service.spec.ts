@@ -1,9 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MAX_PROXY_PAYLOAD_BYTES, ProxyService } from './proxy.service';
-import type { Request, Response } from 'express';
+import type { ProxyRequest } from './proxy.service';
 
 describe('ProxyService', () => {
   let service: ProxyService;
+  const originalFetch = global.fetch;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -14,6 +15,7 @@ describe('ProxyService', () => {
   });
 
   afterEach(() => {
+    global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
 
@@ -44,24 +46,14 @@ describe('ProxyService', () => {
   });
 
   describe('forward', () => {
-    it('debe responder 404 si la ruta no tiene microservicio configurado', async () => {
-      const mockReq = {
+    it('debe retornar 404 si la ruta no tiene microservicio configurado', async () => {
+      const response = await service.forward({
         path: '/api/v1/inexistente',
-        query: {},
-        headers: {},
         method: 'GET',
-      } as unknown as Request;
+      });
 
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
-
-      expect(mockStatus).toHaveBeenCalledWith(404);
-      expect(mockJson).toHaveBeenCalledWith(
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 404,
           error: 'Not Found',
@@ -77,21 +69,11 @@ describe('ProxyService', () => {
         json: jest.fn().mockResolvedValue(mockData),
       });
 
-      const mockReq = {
+      const response = await service.forward({
         path: '/api/v1/incidentes',
-        query: {},
-        headers: { authorization: 'Bearer token-test' },
         method: 'GET',
-      } as unknown as Request;
-
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-        json: mockJson,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
+        headers: { authorization: 'Bearer token-test' },
+      });
 
       expect(global.fetch).toHaveBeenCalledWith(
         'http://localhost:3002/incidentes',
@@ -102,8 +84,10 @@ describe('ProxyService', () => {
           }),
         }),
       );
-      expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockJson).toHaveBeenCalledWith(mockData);
+      expect(response).toMatchObject({
+        status: 200,
+        body: mockData,
+      });
     });
 
     it('debe reenviar una peticion POST con body serializado', async () => {
@@ -114,22 +98,11 @@ describe('ProxyService', () => {
         json: jest.fn().mockResolvedValue(mockCreated),
       });
 
-      const mockReq = {
+      const response = await service.forward({
         path: '/api/v1/incidentes',
-        query: {},
-        headers: {},
         method: 'POST',
         body: { titulo: 'Bache reparado' },
-      } as unknown as Request;
-
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-        json: mockJson,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
+      });
 
       expect(global.fetch).toHaveBeenCalledWith(
         'http://localhost:3002/incidentes',
@@ -138,11 +111,13 @@ describe('ProxyService', () => {
           body: JSON.stringify({ titulo: 'Bache reparado' }),
         }),
       );
-      expect(mockStatus).toHaveBeenCalledWith(201);
-      expect(mockJson).toHaveBeenCalledWith(mockCreated);
+      expect(response).toMatchObject({
+        status: 201,
+        body: mockCreated,
+      });
     });
 
-    it('debe reenviar una subida multipart/form-data preservando el stream binario (#86)', async () => {
+    it('debe reenviar una subida multipart/form-data preservando el cuerpo binario (#86)', async () => {
       const mockEvidencia = {
         id: 'ev-1',
         incidenteId: 'inc-1',
@@ -157,28 +132,15 @@ describe('ProxyService', () => {
       });
 
       const rawMultipart = Buffer.from('--boundary\r\ncontent\r\n--boundary--');
-      const mockReq = {
+      await service.forward({
         path: '/api/v1/incidentes/inc-1/evidencias',
-        query: {},
+        method: 'POST',
         headers: {
           'content-type': 'multipart/form-data; boundary=boundary',
           authorization: 'Bearer token-test',
         },
-        method: 'POST',
-        body: {},
-        async *[Symbol.asyncIterator]() {
-          yield rawMultipart;
-        },
-      } as unknown as Request;
-
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-        json: mockJson,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
+        body: rawMultipart,
+      });
 
       expect(global.fetch).toHaveBeenCalledWith(
         'http://localhost:3002/incidentes/inc-1/evidencias',
@@ -190,11 +152,9 @@ describe('ProxyService', () => {
           body: new Uint8Array(rawMultipart),
         }),
       );
-      expect(mockStatus).toHaveBeenCalledWith(201);
-      expect(mockJson).toHaveBeenCalledWith(mockEvidencia);
     });
 
-    it('debe reenviar una respuesta binaria de imagen preservando Content-Type y Buffer (#86)', async () => {
+    it('debe retornar una respuesta binaria con sus headers (#86)', async () => {
       const imageBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
       global.fetch = jest.fn().mockResolvedValue({
         status: 200,
@@ -211,54 +171,33 @@ describe('ProxyService', () => {
         ),
       });
 
-      const mockReq = {
+      const response = await service.forward({
         path: '/api/v1/evidencias/ev-1/archivo',
-        query: {},
-        headers: { authorization: 'Bearer token-test' },
         method: 'GET',
-      } as unknown as Request;
+      });
 
-      const mockSend = jest.fn();
-      const mockSetHeader = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ send: mockSend });
-      const mockRes = {
-        status: mockStatus,
-        send: mockSend,
-        setHeader: mockSetHeader,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
-
-      expect(mockStatus).toHaveBeenCalledWith(200);
-      expect(mockSetHeader).toHaveBeenCalledWith('Content-Type', 'image/jpeg');
-      expect(mockSetHeader).toHaveBeenCalledWith(
-        'Content-Length',
-        imageBytes.length.toString(),
-      );
-      expect(mockSend).toHaveBeenCalledWith(imageBytes);
+      expect(response.status).toBe(200);
+      expect(response.contentType).toBe('image/jpeg');
+      expect(response.headers).toEqual({
+        'Content-Type': 'image/jpeg',
+        'Content-Length': imageBytes.length.toString(),
+        'Cache-Control': 'private, max-age=3600',
+      });
+      expect(response.body).toEqual(imageBytes);
     });
 
     it('debe responder 413 si el payload binario excede 12 MB (#86)', async () => {
-      const oversized = Buffer.alloc(MAX_PROXY_PAYLOAD_BYTES + 1);
-      const mockReq = {
+      const request: ProxyRequest = {
         path: '/api/v1/incidentes/inc-1/evidencias',
-        query: {},
         headers: { 'content-type': 'multipart/form-data; boundary=x' },
         method: 'POST',
-        body: oversized,
-      } as unknown as Request;
+        body: Buffer.alloc(MAX_PROXY_PAYLOAD_BYTES + 1),
+      };
 
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-        json: mockJson,
-      } as unknown as Response;
+      const response = await service.forward(request);
 
-      await service.forward(mockReq, mockRes);
-
-      expect(mockStatus).toHaveBeenCalledWith(413);
-      expect(mockJson).toHaveBeenCalledWith(
+      expect(response.status).toBe(413);
+      expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 413,
           error: 'Payload Too Large',
@@ -266,26 +205,36 @@ describe('ProxyService', () => {
       );
     });
 
-    it('debe responder 503 si el microservicio destino esta caido o falla la conexion', async () => {
+    it('debe responder 413 si el controlador marca el stream como excedido', async () => {
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock;
+
+      const response = await service.forward({
+        path: '/api/v1/incidentes/inc-1/evidencias',
+        method: 'POST',
+        payloadTooLarge: true,
+      });
+
+      expect(response.status).toBe(413);
+      expect(response.body).toEqual(
+        expect.objectContaining({
+          statusCode: 413,
+          error: 'Payload Too Large',
+        }),
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('debe responder 503 si el microservicio destino falla', async () => {
       global.fetch = jest.fn().mockRejectedValue(new Error('Connection refused'));
 
-      const mockReq = {
+      const response = await service.forward({
         path: '/api/v1/incidentes',
-        query: {},
-        headers: {},
         method: 'GET',
-      } as unknown as Request;
+      });
 
-      const mockJson = jest.fn();
-      const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-      const mockRes = {
-        status: mockStatus,
-      } as unknown as Response;
-
-      await service.forward(mockReq, mockRes);
-
-      expect(mockStatus).toHaveBeenCalledWith(503);
-      expect(mockJson).toHaveBeenCalledWith(
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual(
         expect.objectContaining({
           statusCode: 503,
           error: 'Service Unavailable',

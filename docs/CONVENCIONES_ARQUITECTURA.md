@@ -1,9 +1,10 @@
 # Guía de Convenciones y Arquitectura - Ojo Ciudadano
 
-**Responsable:** Martín Maier  
-**Tarea:** MM-02 — Definir la estructura modular y las convenciones de carpetas  
-**Proyecto:** Ojo Ciudadano  
-**Versión:** 1.5.0 — Sprint 3 (Clean Architecture)  
+- **Responsable:** Martín Maier
+- **Actualizado por:** Bernardo Sandoval (Issue #394: Clean Architecture, repositorios y puertos)
+- **Tarea:** MM-02 — Definir la estructura modular y las convenciones de carpetas
+- **Proyecto:** Ojo Ciudadano
+- **Versión:** 1.6.0 — Sprint 3 (Clean Architecture)
 
 ---
 
@@ -47,9 +48,9 @@ Ojo_Ciudadano_Proyecto/           # Raíz del repositorio
 
 Cada microservicio dentro de `web/backend/apps/` organiza su carpeta `src/` en las 4 capas de **Arquitectura Limpia (Clean Architecture)**:
 
-* **`domain/`**: Reglas de negocio puras, constantes de dominio, matrices de transición de estados y escalas operativas sin dependencias de transporte ni base de datos.
-* **`application/`**: Casos de uso (`services/`), contratos de transferencia (`dto/`) y transformadores de modelos (`mappers/`).
-* **`infrastructure/`**: Adaptadores técnicos hacia el exterior: persistencia con Prisma 7 (`persistence/prisma/`), almacenamiento en Supabase (`storage/`), clientes HTTP entre microservicios (`clients/`), seguridad/JWT/guards (`security/`) y configuración técnica (`config/`).
+* **`domain/`**: Entidades, reglas de negocio puras, constantes y contratos de repositorio; no depende de aplicación ni infraestructura.
+* **`application/`**: Casos de uso (`services/`), puertos para dependencias externas (`ports/`), contratos de transferencia (`dto/`) y transformadores (`mappers/`). Los servicios no importan `PrismaService` ni `@prisma/client`.
+* **`infrastructure/`**: Adaptadores técnicos que implementan repositorios y puertos: persistencia Prisma (`persistence/repositories/` y `persistence/prisma/`), almacenamiento Supabase (`storage/`), clientes HTTP (`clients/`), seguridad/JWT (`security/`) y configuración (`config/`).
 * **`presentation/`**: Puntos de entrada HTTP (`controllers/`) y filtros globales de excepciones (`filters/`).
 
 ```text
@@ -88,15 +89,19 @@ web/
         │   ├── src/
         │   │   ├── domain/
         │   │   │   ├── entities/             # usuario.entity.ts
+        │   │   │   ├── repositories/         # usuarios.repository.ts
         │   │   │   └── roles/                # role.enum.ts
         │   │   ├── application/
         │   │   │   ├── dto/                  # create-usuario.dto.ts, login.dto.ts, listar-usuarios.dto.ts, etc.
-        │   │   │   └── services/             # auth.service.ts, usuarios.service.ts, roles.service.ts
+        │   │   │   ├── ports/                # usuarios.repository.port.ts, password-hasher.port.ts, access-token-generator.port.ts
+        │   │   │   └── services/             # auth.service.ts, usuarios.service.ts
         │   │   ├── infrastructure/
-        │   │   │   ├── persistence/prisma/   # prisma.service.ts, prisma.module.ts
-        │   │   │   └── security/             # jwt.strategy.ts, roles.guard.ts, roles.decorator.ts
+        │   │   │   ├── persistence/
+        │   │   │   │   ├── prisma/           # prisma.service.ts, prisma.module.ts
+        │   │   │   │   └── repositories/     # prisma-usuarios.repository.ts
+        │   │   │   └── security/             # bcrypt-password-hasher.ts, jwt-access-token-generator.ts, jwt.strategy.ts, roles.guard.ts, roles.decorator.ts
         │   │   ├── presentation/
-        │   │   │   ├── controllers/          # auth.controller.ts, usuarios.controller.ts, roles.controller.ts
+        │   │   │   ├── controllers/          # auth.controller.ts, usuarios.controller.ts
         │   │   │   └── filters/              # http-exception.filter.ts
         │   │   ├── auth-usuarios.module.ts
         │   │   └── main.ts
@@ -113,14 +118,18 @@ web/
         │   │   │   ├── entities/             # incidente.entity.ts
         │   │   │   ├── estado/               # transiciones-incidente.constants.ts
         │   │   │   ├── prioridad/            # prioridad.constants.ts
+        │   │   │   ├── repositories/         # incidentes.repository.ts, categorias.repository.ts, evidencias.repository.ts
         │   │   │   └── roles/                # role.enum.ts
         │   │   ├── application/
         │   │   │   ├── dto/                  # create-incidente.dto.ts, update-estado.dto.ts, etc.
         │   │   │   ├── mappers/              # incidente.mapper.ts, evidencia.mapper.ts, etc.
+        │   │   │   ├── ports/                # incidentes.repository.port.ts, categorias.repository.port.ts, evidencias.repository.port.ts, evidencias-storage.port.ts, auth-usuarios.port.ts, incidentes-notificaciones.port.ts
         │   │   │   └── services/             # incidentes.service.ts, categorias.service.ts, evidencias.service.ts
         │   │   ├── infrastructure/
         │   │   │   ├── clients/              # auth-usuarios.client.ts, incidentes-notificaciones.client.ts
-        │   │   │   ├── persistence/prisma/   # prisma.service.ts, prisma.module.ts
+        │   │   │   ├── persistence/
+        │   │   │   │   ├── prisma/           # prisma.service.ts, prisma.module.ts
+        │   │   │   │   └── repositories/     # prisma-incidentes.repository.ts, prisma-categorias.repository.ts, prisma-evidencias.repository.ts
         │   │   │   ├── security/             # jwt-auth.guard.ts, roles.guard.ts, current-user.decorator.ts
         │   │   │   └── storage/              # storage.service.ts, storage.module.ts
         │   │   ├── presentation/
@@ -139,12 +148,16 @@ web/
             ├── src/
             │   ├── domain/
             │   │   ├── entities/             # notificacion.entity.ts
+            │   │   ├── repositories/         # notificaciones.repository.ts
             │   │   └── notificacion/         # notificacion.constants.ts
             │   ├── application/
             │   │   ├── dto/                  # create-notificacion.dto.ts
+            │   │   ├── ports/                # notificaciones.repository.port.ts
             │   │   └── services/             # notificaciones.service.ts
             │   ├── infrastructure/
-            │   │   ├── persistence/prisma/   # prisma.service.ts, prisma.module.ts
+            │   │   ├── persistence/
+            │   │   │   ├── prisma/           # prisma.service.ts, prisma.module.ts
+            │   │   │   └── repositories/     # prisma-notificaciones.repository.ts
             │   │   └── security/             # jwt-auth.guard.ts
             │   ├── presentation/
             │   │   ├── controllers/          # notificaciones.controller.ts
@@ -174,7 +187,7 @@ Para garantizar coherencia y legibilidad transversal en el equipo:
   * Pruebas: `<nombre>.<tipo>.spec.ts` (ej. `usuarios.controller.spec.ts`)
 
 ### 3.2 Nomenclatura de Código
-* **Clases**: `PascalCase` con sufijo de tipo: `UsuariosController`, `RolesService`, `CreateIncidenteDto`.
+* **Clases**: `PascalCase` con sufijo de tipo: `UsuariosController`, `AuthService`, `CreateIncidenteDto`.
 * **Métodos y Funciones**: `camelCase` con verbos de acción: `findById()`, `create()`, `validateUser()`.
 * **Variables y Propiedades**: `camelCase`: `userId`, `createdAt`, `passwordHash`.
 * **Constantes**: `UPPER_SNAKE_CASE`: `JWT_SECRET`, `DEFAULT_PAGE_LIMIT`.
@@ -196,9 +209,29 @@ Cada microservicio debe respetar la siguiente división estricta de responsabili
 
 3. **Capa de Dominio (`domain/`)**:
    * Contiene las reglas e invariantes de negocio puras (por ejemplo, la matriz de transiciones válidas de estado de un incidente y las cotas de la escala de prioridad).
+   * Declara los contratos de repositorio (`domain/repositories/`) en términos de entidades y tipos del dominio, sin depender de persistencia ni de frameworks.
 
 4. **Capa de Infraestructura (`infrastructure/`)**:
-   * Implementa el acceso a bases de datos (`persistence/prisma/`), almacenamiento de objetos (`storage/`), clientes HTTP externos (`clients/`), seguridad JWT (`security/`) y configuración técnica (`config/`).
+   * Implementa los contratos del dominio y los puertos de aplicación mediante adaptadores Prisma, almacenamiento de objetos (`storage/`), clientes HTTP externos (`clients/`), seguridad JWT (`security/`) y configuración técnica (`config/`).
+
+### Flujo de dependencias
+
+Las dependencias apuntan hacia el dominio; los módulos de NestJS conectan cada puerto con su adaptador mediante tokens:
+
+```text
+Controller → Service → Puerto de aplicación / Contrato de repositorio de dominio
+          → Repositorio Prisma → PrismaService → Base de datos
+```
+
+Para integraciones externas, el adaptador correspondiente sustituye al adaptador Prisma:
+
+```text
+Service → Puerto de aplicación → Cliente HTTP / Storage → Servicio externo
+```
+
+El puerto y el repositorio de dominio cumplen funciones distintas. Por ejemplo, `domain/repositories/incidentes.repository.ts` define el contrato `IncidentesRepository` y los tipos de dominio que intercambia; `application/ports/incidentes.repository.port.ts` exporta el token `INCIDENTES_REPOSITORY` que NestJS utiliza para inyectar una implementación. No son contratos duplicados: `IncidentesService` depende del token y del tipo del dominio, `PrismaIncidentesRepository` implementa el contrato y el módulo enlaza el token con ese adaptador.
+
+La aplicación no conoce `PrismaService`, Prisma Client, Express ni los detalles de HTTP externos. Las implementaciones concretas y su registro con tokens pertenecen a infraestructura y al módulo del microservicio.
 
 ### 4.1 Trazabilidad del Diagrama de Casos de Uso hacia las Capas de Clean Architecture
 
@@ -206,28 +239,28 @@ Cada caso de uso del **Diagrama Oficial de Casos de Uso** (actores **Ciudadano**
 
 #### A. Actor: Ciudadano (`Role.CIUDADANO`)
 
-| Caso de Uso (y relaciones UML) | Microservicio | `presentation/` (Controller) | `application/` (Service / DTO / Mapper) | `domain/` & `infrastructure/` |
+| Caso de Uso (y relaciones UML) | Microservicio | `presentation/` (Controller) | `application/` (Service / DTO / Mapper) | `domain/` / puertos / adaptadores |
 | :--- | :---: | :--- | :--- | :--- |
-| **Iniciar sesión** | `auth-usuarios` | `AuthController.login` (`POST /auth/login`) | `AuthService.login`, `LoginDto` | `Role` (`role.enum.ts`), `JwtStrategy`, `PrismaService` |
-| **Crear reporte**<br>• `<<include>>` Seleccionar categoría<br>• `<<include>>` Ingresar descripción<br>• `<<include>>` Registrar ubicación<br>• `<<extend>>` Obtener ubicación GPS | `incidentes` | `IncidentesController.create` (`POST /incidentes`) | `IncidentesService.create`, `CreateIncidenteDto`, `UbicacionDto`, `toIncidenteResponse` | `CategoriasService`, `PrismaService` (`Incidente`, `Ubicacion`, `HistorialEstado`) |
-| **Adjuntar fotografía/evidencia** (`<<extend>>` de Crear reporte) | `incidentes` | `EvidenciasController.subirEvidencia` (`POST /incidentes/:id/evidencias`) | `EvidenciasService.subirEvidencia`, `EvidenciaResponseDto`, `evidencia.mapper.ts` | `StorageService` (Supabase Storage), `PrismaService` (`Evidencia`) |
-| **Consultar mis reportes** y **Consultar estado del reporte**<br>• `<<extend>>` Ver detalle de mi reporte<br>• `<<extend>>` Ver historial del reporte | `incidentes` | `IncidentesController.findAll` (`GET /incidentes?usuarioReportaId=...`), `findOne` (`GET /incidentes/:id`), `findHistorial` (`GET /incidentes/:id/historial`) | `IncidentesService.findAll`, `findOne`, `findHistorial`, `toIncidenteDetalleResponse`, `toHistorialEstadoResponse` | `PrismaService` (`Incidente`, `Estado`, `HistorialEstado`) |
-| **Consultar notificaciones** | `notificaciones` | `NotificacionesController.obtenerMisNotificaciones` (`GET /notificaciones`) | `NotificacionesService.obtenerMisNotificaciones`, `NotificacionResponseDto` | `NOTIFICACION_LEIDA_DEFAULT`, `JwtAuthGuard`, `PrismaService` |
-| **Gestionar perfil** | `auth-usuarios` | `UsuariosController.obtenerMiPerfil` (`GET /usuarios/me`) | `UsuariosService.obtenerPerfilPorId`, `PerfilUsuarioDto` | `JwtStrategy`, `PrismaService` (`Usuario`, `UsuarioRol`) |
+| **Iniciar sesión** | `auth-usuarios` | `AuthController.login` (`POST /auth/login`) | `AuthService.login`, `LoginDto` | `Role`, puerto `AccessTokenGenerator`, `JwtAccessTokenGenerator`, `PrismaUsuariosRepository` |
+| **Crear reporte**<br>• `<<include>>` Seleccionar categoría<br>• `<<include>>` Ingresar descripción<br>• `<<include>>` Registrar ubicación<br>• `<<extend>>` Obtener ubicación GPS | `incidentes` | `IncidentesController.create` (`POST /incidentes`) | `IncidentesService.create`, `CreateIncidenteDto`, `UbicacionDto`, `toIncidenteResponse` | `IncidentesRepository`, `PrismaIncidentesRepository` (`Incidente`, `Ubicacion`, `HistorialEstado`) |
+| **Adjuntar fotografía/evidencia** (`<<extend>>` de Crear reporte) | `incidentes` | `EvidenciasController.subirPorIncidente` (`POST /incidentes/:incidenteId/evidencias`) | `EvidenciasService.subirEvidencia`, `EvidenciaResponseDto`, `evidencia.mapper.ts` | Puerto `EvidenciasStoragePort`, `StorageService`, `EvidenciasRepository`, `PrismaEvidenciasRepository` |
+| **Consultar mis reportes** y **Consultar estado del reporte**<br>• `<<extend>>` Ver detalle de mi reporte<br>• `<<extend>>` Ver historial del reporte | `incidentes` | `IncidentesController.findAll` (`GET /incidentes?usuarioReportaId=...`), `findOne` (`GET /incidentes/:id`), `findHistorial` (`GET /incidentes/:id/historial`) | `IncidentesService.findAll`, `findOne`, `findHistorial`, `toIncidenteDetalleResponse`, `toHistorialEstadoResponse` | `IncidentesRepository`, `PrismaIncidentesRepository` |
+| **Consultar notificaciones** | `notificaciones` | `NotificacionesController.obtenerMisNotificaciones` (`GET /notificaciones`) | `NotificacionesService.obtenerMisNotificaciones`, `NotificacionResponseDto` | `NOTIFICACION_LEIDA_DEFAULT`, `JwtAuthGuard`, `NotificacionesRepository`, `PrismaNotificacionesRepository` |
+| **Gestionar perfil** | `auth-usuarios` | `UsuariosController.obtenerMiPerfil` (`GET /usuarios/me`) | `UsuariosService.obtenerMiPerfil`, `PerfilUsuarioDto` | `JwtStrategy`, `UsuariosRepository`, `PrismaUsuariosRepository` |
 
 #### B. Actor: Administrador (`Role.ADMIN`)
 
-| Caso de Uso (y relaciones UML) | Microservicio | `presentation/` (Controller) | `application/` (Service / DTO / Mapper) | `domain/` & `infrastructure/` |
+| Caso de Uso (y relaciones UML) | Microservicio | `presentation/` (Controller) | `application/` (Service / DTO / Mapper) | `domain/` / puertos / adaptadores |
 | :--- | :---: | :--- | :--- | :--- |
-| **Iniciar sesión** | `auth-usuarios` | `AuthController.login` (`POST /auth/login`) | `AuthService.login`, `LoginDto` | `Role.ADMIN` (`role.enum.ts`), `JwtStrategy` |
-| **Consultar incidentes**<br>• `<<extend>>` Filtrar incidentes<br>• `<<extend>>` Ver detalle del incidente<br>• `<<extend>>` Consultar historial | `incidentes` | `IncidentesController.findAll` (`GET /incidentes`), `findOne` (`GET /incidentes/:id`), `findHistorial` (`GET /incidentes/:id/historial`) | `IncidentesService.findAll`, `FindIncidentesQueryDto`, `findOne`, `findHistorial` | `PrismaService`, `RolesGuard` (`Role.ADMIN`) |
-| **Validar antecedentes**<br>• `<<include>>` Ver detalle del incidente | `incidentes` | `IncidentesController.findOne` (`GET /incidentes/:id`), `EvidenciasController.listarPorIncidente` (`GET /incidentes/:id/evidencias`) | `IncidentesService.findOne`, `EvidenciasService.listarPorIncidente`, `toIncidenteDetalleResponse` | `StorageService`, `AuthUsuariosClient`, `PrismaService` |
-| **Cambiar estado del incidente** y **Agregar observaciones** | `incidentes` | `IncidentesController.updateEstado` (`PATCH /incidentes/:id/estado`) | `IncidentesService.updateEstado`, `UpdateEstadoDto` (`nuevoEstado`, `observacion`) | `domain/estado/transiciones-incidente.constants.ts` (`esTransicionPermitida`), `IncidentesNotificacionesClient` |
-| **Priorizar incidente**<br>• `<<include>>` Aplicar reglas de priorización | `incidentes` | `IncidentesController.updatePrioridad` (`PATCH /incidentes/:id/prioridad`) | `IncidentesService.updatePrioridad`, `UpdatePrioridadDto` | `domain/prioridad/prioridad.constants.ts` (`esPrioridadValida`, `PRIORIDAD_MINIMA`, `PRIORIDAD_MAXIMA`) |
-| **Asignar responsable** y **Supervisar asignaciones**<br>• `<<include>>` Sugerir responsable según reglas<br>• `<<extend>>` Reasignar incidente | `incidentes` | `IncidentesController.asignarResponsable` (`PATCH /incidentes/:id/asignacion`) | `IncidentesService.asignarResponsable`, `AsignarResponsableDto`, `toAsignacionResponse` | `AuthUsuariosClient` (verifica rol e identidad), `IncidentesNotificacionesClient`, `PrismaService` (`Asignacion`) |
+| **Iniciar sesión** | `auth-usuarios` | `AuthController.login` (`POST /auth/login`) | `AuthService.login`, `LoginDto` | `Role.ADMIN`, puerto `AccessTokenGenerator`, `JwtAccessTokenGenerator`, `PrismaUsuariosRepository` |
+| **Consultar incidentes**<br>• `<<extend>>` Filtrar incidentes<br>• `<<extend>>` Ver detalle del incidente<br>• `<<extend>>` Consultar historial | `incidentes` | `IncidentesController.findAll` (`GET /incidentes`), `findOne` (`GET /incidentes/:id`), `findHistorial` (`GET /incidentes/:id/historial`) | `IncidentesService.findAll`, `FindIncidentesQueryDto`, `findOne`, `findHistorial` | `IncidentesRepository`, `PrismaIncidentesRepository`, `RolesGuard` (`Role.ADMIN`) |
+| **Validar antecedentes**<br>• `<<include>>` Ver detalle del incidente | `incidentes` | `IncidentesController.findOne` (`GET /incidentes/:id`), `EvidenciasController.listarPorIncidente` (`GET /incidentes/:id/evidencias`) | `IncidentesService.findOne`, `EvidenciasService.listarPorIncidente`, `toIncidenteDetalleResponse` | `EvidenciasRepository`, puerto `EvidenciasStoragePort`, `StorageService` |
+| **Cambiar estado del incidente** y **Agregar observaciones** | `incidentes` | `IncidentesController.updateEstado` (`PATCH /incidentes/:id/estado`) | `IncidentesService.updateEstado`, `UpdateEstadoDto` (`nuevoEstado`, `observacion`) | `domain/estado/transiciones-incidente.constants.ts` (`esTransicionPermitida`), `IncidentesRepository`, puerto `IncidentesNotificacionesPort` |
+| **Priorizar incidente**<br>• `<<include>>` Aplicar reglas de priorización | `incidentes` | `IncidentesController.updatePrioridad` (`PATCH /incidentes/:id/prioridad`) | `IncidentesService.updatePrioridad`, `UpdatePrioridadDto` | `IncidentesRepository`, `PrismaIncidentesRepository`, reglas de `domain/prioridad/` |
+| **Asignar responsable** y **Supervisar asignaciones**<br>• `<<include>>` Sugerir responsable según reglas<br>• `<<extend>>` Reasignar incidente | `incidentes` | `IncidentesController.asignarResponsable` (`PATCH /incidentes/:id/asignacion`) | `IncidentesService.asignarResponsable`, `AsignarResponsableDto`, `toAsignacionResponse` | Puerto `AuthUsuariosPort`, puerto `IncidentesNotificacionesPort`, `IncidentesRepository` |
 | **Ver avance de reportes abiertos** y **Ver estadísticas** | `incidentes` | `IncidentesController.findAll` (`GET /incidentes`) | `IncidentesService.findAll`, `FindIncidentesQueryDto` | `domain/estado/transiciones-incidente.constants.ts` |
-| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.findAll` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`), `RolesController` (`GET /roles`) | `UsuariosService.findAll`, `actualizarRolUsuario`, `UpdateUsuarioRolDto`, `RolesService` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `PrismaService` |
-| **Gestionar categorías de emergencias**, **estados del flujo** y **reglas de priorización/asignación** | `incidentes` | `CategoriasController` (`GET /categorias`, `POST /categorias`) | `CategoriasService.findAll`, `create` | Catálogos Prisma (`Categoria`, `Estado`) y reglas en `domain/estado/` y `domain/prioridad/` |
+| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.listarUsuarios` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`) | `UsuariosService.listarUsuarios`, `actualizarRolUsuario`, `UpdateUsuarioRolDto` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `UsuariosRepository`, `PrismaUsuariosRepository` |
+| **Consultar categorías de emergencias** | `incidentes` | `CategoriasController.findAll` (`GET /categorias`) | `CategoriasService.findAll` | `CategoriasRepository`, `PrismaCategoriasRepository` |
 
 ---
 
@@ -317,5 +350,5 @@ export default defineConfig({
 
 ## 8. Flujo Git y Revisión Cruzada de Pull Requests
 
-* Toda funcionalidad, corrección o tarea documental del Sprint 2 se desarrolla en una rama `feature/<numero-issue>-<slug>` creada desde `integration` y se integra mediante Pull Request hacia `integration` vinculado con `Closes #<numero>`.
+* Toda funcionalidad, corrección o tarea documental del Sprint 3 se desarrolla en una rama `feature/<numero-issue>-<slug>` creada desde `integration` y se integra mediante Pull Request hacia `integration` vinculado con `Closes #<numero>`.
 * Antes de aprobar y fusionar cualquier entrega, el revisor debe aplicar el [Checklist de Revisión Cruzada de Pull Requests (CHECKLIST_REVISION_CRUZADA_PR.md)](CHECKLIST_REVISION_CRUZADA_PR.md).

@@ -8,9 +8,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
+import { NOTIFICACIONES_REPOSITORY } from '../../application/ports/notificaciones.repository.port';
 import { NotificacionesService } from '../../application/services/notificaciones.service';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { NotificacionesController } from './notificaciones.controller';
 
@@ -33,14 +33,12 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
   let app: INestApplication<App>;
   let token: string;
 
-  const prisma = {
-    notificacion: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-    },
+  const notificacionesRepository = {
+    crear: jest.fn(),
+    obtenerPorUsuario: jest.fn(),
+    obtenerPorIdYUsuario: jest.fn(),
+    marcarComoLeida: jest.fn(),
+    marcarTodasComoLeidas: jest.fn(),
   };
 
   const patchLeida = (id: string, withToken = true) => {
@@ -58,25 +56,26 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
     const jwt = new JwtService({ secret: JWT_SECRET });
     token = jwt.sign({ sub: USUARIO_ID });
 
-    prisma.notificacion.findFirst.mockImplementation(
-      async ({ where }: { where: { id: string; usuarioId: string } }) =>
-        where.id === NOTIFICACION_PROPIA_ID &&
-        where.usuarioId === USUARIO_ID
+    notificacionesRepository.obtenerPorIdYUsuario.mockImplementation(
+      async (id: string, usuarioId: string) =>
+        id === NOTIFICACION_PROPIA_ID && usuarioId === USUARIO_ID
           ? notificacion(NOTIFICACION_PROPIA_ID, USUARIO_ID, false)
           : null,
     );
-    prisma.notificacion.update.mockImplementation(
-      async ({ where, data }: { where: { id: string }; data: { leido: boolean } }) =>
-        notificacion(where.id, USUARIO_ID, data.leido),
+    notificacionesRepository.marcarComoLeida.mockImplementation(
+      async (id: string) => notificacion(id, USUARIO_ID, true),
     );
-    prisma.notificacion.updateMany.mockResolvedValue({ count: 2 });
+    notificacionesRepository.marcarTodasComoLeidas.mockResolvedValue(2);
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [NotificacionesController],
       providers: [
         NotificacionesService,
         JwtAuthGuard,
-        { provide: PrismaService, useValue: prisma },
+        {
+          provide: NOTIFICACIONES_REPOSITORY,
+          useValue: notificacionesRepository,
+        },
         { provide: JwtService, useValue: jwt },
       ],
     }).compile();
@@ -100,13 +99,12 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
   it('marca como leída una notificación propia y devuelve el DTO actualizado', async () => {
     const respuesta = await patchLeida(NOTIFICACION_PROPIA_ID).expect(200);
 
-    expect(prisma.notificacion.findFirst).toHaveBeenCalledWith({
-      where: { id: NOTIFICACION_PROPIA_ID, usuarioId: USUARIO_ID },
-    });
-    expect(prisma.notificacion.update).toHaveBeenCalledWith({
-      where: { id: NOTIFICACION_PROPIA_ID },
-      data: { leido: true },
-    });
+    expect(
+      notificacionesRepository.obtenerPorIdYUsuario,
+    ).toHaveBeenCalledWith(NOTIFICACION_PROPIA_ID, USUARIO_ID);
+    expect(notificacionesRepository.marcarComoLeida).toHaveBeenCalledWith(
+      NOTIFICACION_PROPIA_ID,
+    );
     expect(respuesta.body).toMatchObject({
       id: NOTIFICACION_PROPIA_ID,
       usuarioId: USUARIO_ID,
@@ -120,34 +118,38 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
 
     expect(primera.body.leido).toBe(true);
     expect(segunda.body.leido).toBe(true);
-    expect(prisma.notificacion.update).toHaveBeenCalledTimes(2);
+    expect(notificacionesRepository.marcarComoLeida).toHaveBeenCalledTimes(2);
   });
 
   it('rechaza con 403 una notificación ajena sin modificarla', async () => {
     const respuesta = await patchLeida(NOTIFICACION_AJENA_ID).expect(403);
 
-    expect(prisma.notificacion.findFirst).toHaveBeenCalledWith({
-      where: { id: NOTIFICACION_AJENA_ID, usuarioId: USUARIO_ID },
-    });
-    expect(prisma.notificacion.update).not.toHaveBeenCalled();
+    expect(
+      notificacionesRepository.obtenerPorIdYUsuario,
+    ).toHaveBeenCalledWith(NOTIFICACION_AJENA_ID, USUARIO_ID);
+    expect(notificacionesRepository.marcarComoLeida).not.toHaveBeenCalled();
     expect(respuesta.body).toMatchObject({ statusCode: 403 });
   });
 
   it('rechaza con 401 una solicitud sin sesión', async () => {
     await patchLeida(NOTIFICACION_PROPIA_ID, false).expect(401);
-    expect(prisma.notificacion.findFirst).not.toHaveBeenCalled();
-    expect(prisma.notificacion.update).not.toHaveBeenCalled();
+    expect(
+      notificacionesRepository.obtenerPorIdYUsuario,
+    ).not.toHaveBeenCalled();
+    expect(notificacionesRepository.marcarComoLeida).not.toHaveBeenCalled();
   });
 
   it('rechaza con 400 un id que no es UUID', async () => {
     await patchLeida('no-uuid').expect(400);
-    expect(prisma.notificacion.findFirst).not.toHaveBeenCalled();
+    expect(
+      notificacionesRepository.obtenerPorIdYUsuario,
+    ).not.toHaveBeenCalled();
   });
 
   it('marca todas las pendientes del usuario y es idempotente', async () => {
-    prisma.notificacion.updateMany
-      .mockResolvedValueOnce({ count: 2 })
-      .mockResolvedValueOnce({ count: 0 });
+    notificacionesRepository.marcarTodasComoLeidas
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(0);
 
     const primera = await request(app.getHttpServer())
       .patch('/notificaciones/leidas')
@@ -158,10 +160,9 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
 
-    expect(prisma.notificacion.updateMany).toHaveBeenCalledWith({
-      where: { usuarioId: USUARIO_ID, leido: false },
-      data: { leido: true },
-    });
+    expect(
+      notificacionesRepository.marcarTodasComoLeidas,
+    ).toHaveBeenCalledWith(USUARIO_ID);
     expect(primera.body).toEqual({ marcadas: 2 });
     expect(segunda.body).toEqual({ marcadas: 0 });
   });
@@ -170,6 +171,8 @@ describe('NotificacionesController - marcar como leídas (#327)', () => {
     await request(app.getHttpServer())
       .patch('/notificaciones/leidas')
       .expect(401);
-    expect(prisma.notificacion.updateMany).not.toHaveBeenCalled();
+    expect(
+      notificacionesRepository.marcarTodasComoLeidas,
+    ).not.toHaveBeenCalled();
   });
 });

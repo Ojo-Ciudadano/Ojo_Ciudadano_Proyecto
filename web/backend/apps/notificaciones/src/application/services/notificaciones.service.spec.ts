@@ -9,10 +9,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
+import { NOTIFICACIONES_REPOSITORY } from '../ports/notificaciones.repository.port';
 import { HttpExceptionFilter } from '../../presentation/filters/http-exception.filter';
 import { NotificacionesController } from '../../presentation/controllers/notificaciones.controller';
 import { NotificacionesService } from './notificaciones.service';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 
 const USUARIO_ID = 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380b22';
 const INCIDENTE_ID = 'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380c33';
@@ -21,24 +21,20 @@ describe('NotificacionesService y Controller (#113)', () => {
   let app: INestApplication<App>;
   let service: NotificacionesService;
 
-  let prisma: {
-    notificacion: {
-      create: jest.Mock;
-    };
+  let notificacionesRepository: {
+    crear: jest.Mock;
   };
 
   beforeEach(async () => {
-    prisma = {
-      notificacion: {
-        create: jest.fn(
-          async ({ data }: { data: Record<string, unknown> }) => ({
-            id: '30000000-0000-4000-8000-000000000099',
-            ...data,
-            leido: false,
-            fecha: new Date('2026-10-30T01:00:00.000Z'),
-          }),
-        ),
-      },
+    notificacionesRepository = {
+      crear: jest.fn(
+        async (notificacion: Record<string, unknown>) => ({
+          id: '30000000-0000-4000-8000-000000000099',
+          ...notificacion,
+          leido: false,
+          fecha: new Date('2026-10-30T01:00:00.000Z'),
+        }),
+      ),
     };
 
     const moduleFixture: TestingModule =
@@ -47,8 +43,8 @@ describe('NotificacionesService y Controller (#113)', () => {
         providers: [
           NotificacionesService,
           {
-            provide: PrismaService,
-            useValue: prisma,
+            provide: NOTIFICACIONES_REPOSITORY,
+            useValue: notificacionesRepository,
           },
           {
             provide: JwtService,
@@ -97,15 +93,13 @@ describe('NotificacionesService y Controller (#113)', () => {
       })
       .expect(201);
 
-    expect(prisma.notificacion.create).toHaveBeenCalledTimes(1);
+    expect(notificacionesRepository.crear).toHaveBeenCalledTimes(1);
 
-    expect(prisma.notificacion.create).toHaveBeenCalledWith({
-      data: {
-        usuarioId: USUARIO_ID,
-        incidenteId: INCIDENTE_ID,
-        mensaje:
-          'Tu incidente "Alumbrado caído" cambió de estado de "Nuevo" a "En revisión".',
-      },
+    expect(notificacionesRepository.crear).toHaveBeenCalledWith({
+      usuarioId: USUARIO_ID,
+      incidenteId: INCIDENTE_ID,
+      mensaje:
+        'Tu incidente "Alumbrado caído" cambió de estado de "Nuevo" a "En revisión".',
     });
 
     expect(respuesta.body).toMatchObject({
@@ -128,7 +122,7 @@ describe('NotificacionesService y Controller (#113)', () => {
       })
       .expect(400);
 
-    expect(prisma.notificacion.create).not.toHaveBeenCalled();
+    expect(notificacionesRepository.crear).not.toHaveBeenCalled();
   });
 
   it('rechaza con 400 si el mensaje contiene solo espacios en blanco', async () => {
@@ -140,11 +134,11 @@ describe('NotificacionesService y Controller (#113)', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    expect(prisma.notificacion.create).not.toHaveBeenCalled();
+    expect(notificacionesRepository.crear).not.toHaveBeenCalled();
   });
 
   it('traduce un fallo de base de datos a InternalServerErrorException controlada', async () => {
-    prisma.notificacion.create.mockRejectedValue(
+    notificacionesRepository.crear.mockRejectedValue(
       new Error('Error de conexion PostgreSQL'),
     );
 

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AuthUsuariosClient } from '../../infrastructure/clients/auth-usuarios.client';
 import { IncidentesService } from './incidentes.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 
 const INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13';
 const OTRO_INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a23';
@@ -39,8 +40,12 @@ describe('IncidentesService - historial (#120)', () => {
     prisma.incidente.findUnique.mockResolvedValue({ id: INCIDENTE_ID });
     prisma.historialEstado.findMany.mockResolvedValue([]);
     service = new IncidentesService(
-      prisma as unknown as PrismaService,
+      new PrismaIncidentesRepository(prisma as unknown as PrismaService),
       { obtenerUsuarioConRoles: jest.fn() } as unknown as AuthUsuariosClient,
+      {
+        notificarCambioEstado: async () => true,
+        notificarAsignacion: async () => true,
+      },
     );
   });
 
