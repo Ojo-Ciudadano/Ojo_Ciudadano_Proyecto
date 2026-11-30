@@ -4,6 +4,7 @@ import { ACCESS_TOKEN_GENERATOR } from './application/ports/access-token-generat
 import { PASSWORD_HASHER } from './application/ports/password-hasher.port';
 import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.port';
 import { AuthUsuariosModule } from './auth-usuarios.module';
+import { PrismaService } from './infrastructure/persistence/prisma/prisma.service';
 import { PrismaUsuariosRepository } from './infrastructure/persistence/repositories/prisma-usuarios.repository';
 import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
 import { JwtAccessTokenGenerator } from './infrastructure/security/jwt-access-token-generator';
@@ -14,7 +15,10 @@ describe('AuthUsuariosModule', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [AuthUsuariosModule],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .compile();
   });
 
   afterAll(async () => {
