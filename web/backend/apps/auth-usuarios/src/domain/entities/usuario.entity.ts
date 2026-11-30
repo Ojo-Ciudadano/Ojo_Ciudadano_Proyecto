@@ -15,6 +15,7 @@ export interface UsuarioEntity {
   email: string;
   passwordHash: string;
   telefono: string | null;
+  avatar?: string | null;
   fechaRegistro: Date;
   roles?: UsuarioRolEntity[];
 }
@@ -35,6 +36,16 @@ export type UsuarioRolesEntity = Pick<
   UsuarioConRolesEntity,
   'id' | 'roles'
 >;
+
+export type UsuarioCredencialesEntity = Pick<
+  UsuarioEntity,
+  'id' | 'passwordHash'
+>;
+
+export interface ActualizarPerfilUsuarioData {
+  nombre?: string;
+  telefono?: string | null;
+}
 
 export type UsuarioPublicEntity = Omit<
   UsuarioEntity,

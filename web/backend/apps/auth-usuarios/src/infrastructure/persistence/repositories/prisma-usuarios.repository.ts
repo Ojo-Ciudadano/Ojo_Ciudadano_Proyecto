@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
 import type {
+  ActualizarPerfilUsuarioData,
   UsuarioAutenticacionEntity,
   UsuarioConRolesEntity,
+  UsuarioCredencialesEntity,
   UsuarioEntity,
   UsuarioPublicEntity,
 } from '../../../domain/entities/usuario.entity';
@@ -73,6 +75,18 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
     });
   }
 
+  buscarCredencialesPorId(
+    usuarioId: string,
+  ): Promise<UsuarioCredencialesEntity | null> {
+    return this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: {
+        id: true,
+        passwordHash: true,
+      },
+    });
+  }
+
   async listar(opciones: {
     skip: number;
     take: number;
@@ -135,6 +149,7 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
         nombre: true,
         email: true,
         telefono: true,
+        avatar: true,
         fechaRegistro: true,
         roles: {
           select: {
@@ -155,6 +170,108 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
     return {
       ...usuario,
       roles: usuario.roles.map((relacion) => relacion.rol.nombre),
+    };
+  }
+
+  async actualizarPerfil(
+    usuarioId: string,
+    datos: ActualizarPerfilUsuarioData,
+  ): Promise<UsuarioPublicEntity | null> {
+    const existente = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { id: true },
+    });
+
+    if (!existente) {
+      return null;
+    }
+
+    const actualizado = await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: datos,
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        telefono: true,
+        avatar: true,
+        fechaRegistro: true,
+        roles: {
+          select: {
+            rol: {
+              select: {
+                nombre: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return {
+      ...actualizado,
+      roles: actualizado.roles.map((relacion) => relacion.rol.nombre),
+    };
+  }
+
+  async actualizarPasswordHash(
+    usuarioId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { passwordHash },
+      select: { id: true },
+    });
+  }
+
+  async obtenerClaveAvatar(usuarioId: string): Promise<string | null> {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { avatar: true },
+    });
+
+    return usuario?.avatar ?? null;
+  }
+
+  async actualizarAvatar(
+    usuarioId: string,
+    claveAvatar: string | null,
+  ): Promise<UsuarioPublicEntity | null> {
+    const existente = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { id: true },
+    });
+
+    if (!existente) {
+      return null;
+    }
+
+    const actualizado = await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { avatar: claveAvatar },
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        telefono: true,
+        avatar: true,
+        fechaRegistro: true,
+        roles: {
+          select: {
+            rol: {
+              select: {
+                nombre: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return {
+      ...actualizado,
+      roles: actualizado.roles.map((relacion) => relacion.rol.nombre),
     };
   }
 
