@@ -5,6 +5,7 @@ import {
   obtenerIncidentesCiudadano,
   type OpcionEstadoCiudadano,
 } from '../services/inicioCiudadano.service'
+import { crearFiltrosBarraVacios, type FiltrosBarraIncidentes } from '../components/incidentes/incidentFilterBar.utils'
 import type { Incidente } from '../types/incidente'
 
 type VistaReportes = 'todos' | 'mis-reportes'
@@ -16,9 +17,22 @@ interface ErrorConsulta {
 
 interface ResultadoConsulta {
   clave: string
+  sesion: string
   incidentes: Incidente[]
   estados: OpcionEstadoCiudadano[]
+  categorias: OpcionEstadoCiudadano[]
   error: ErrorConsulta | null
+}
+
+function obtenerCategorias(incidentes: Incidente[]): OpcionEstadoCiudadano[] {
+  const opciones = new Map<string, string>()
+  for (const incidente of incidentes) {
+    const id = incidente.categoria?.id ?? incidente.categoriaId
+    const nombre = incidente.categoria?.nombre?.trim()
+    if (id && nombre) opciones.set(id, nombre)
+  }
+  return Array.from(opciones, ([id, nombre]) => ({ id, nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 const POR_PAGINA = 10
@@ -56,7 +70,7 @@ function interpretarError(error: unknown): ErrorConsulta {
   if (codigo === 400) {
     return {
       mensaje:
-        'El servidor rechazó la consulta. Restablece el filtro de estado.',
+        'El servidor rechazó la consulta. Restablece los filtros.',
       permiteReintentar: false,
     }
   }
@@ -89,7 +103,7 @@ export function useInicioCiudadano() {
   const [seleccion, setSeleccion] = useState({
     sesion: claveSesion,
     vista: 'todos' as VistaReportes,
-    estadoId: '',
+    ...crearFiltrosBarraVacios(),
     busqueda: '',
     pagina: 1,
     intento: 0,
@@ -101,13 +115,14 @@ export function useInicioCiudadano() {
       : {
           sesion: claveSesion,
           vista: 'todos' as VistaReportes,
-          estadoId: '',
+          ...crearFiltrosBarraVacios(),
           busqueda: '',
           pagina: 1,
           intento: 0,
         }
 
-  const { vista, estadoId, busqueda, pagina, intento } = seleccionActual
+  const { vista, ciudad, comuna, estadoId, categoriaId, busqueda, pagina, intento } = seleccionActual
+  const filtros: FiltrosBarraIncidentes = { ciudad, comuna, estadoId, categoriaId }
 
   const [resultado, setResultado] =
     useState<ResultadoConsulta | null>(null)
@@ -117,7 +132,10 @@ export function useInicioCiudadano() {
   const claveConsulta = JSON.stringify([
     claveSesion,
     vista,
+    ciudad,
+    comuna,
     estadoId,
+    categoriaId,
     intento,
   ])
 
@@ -132,7 +150,10 @@ export function useInicioCiudadano() {
 
       try {
         const consulta = {
+          ciudad,
+          comuna,
           estadoId,
+          categoriaId,
           ...(vista === 'mis-reportes'
             ? { usuarioReportaId: usuarioId }
             : {}),
@@ -144,7 +165,7 @@ export function useInicioCiudadano() {
         )
 
         const filtrados =
-          vista === 'todos' && !estadoId
+          vista === 'todos' && !ciudad && !comuna && !estadoId && !categoriaId
             ? generales
             : obtenerIncidentesCiudadano(
                 consulta,
@@ -165,8 +186,10 @@ export function useInicioCiudadano() {
 
         setResultado({
           clave: claveConsulta,
+          sesion: claveSesion,
           incidentes,
           estados: obtenerEstadosCiudadano(coleccionGeneral),
+          categorias: obtenerCategorias(coleccionGeneral),
           error: null,
         })
       } catch (error: unknown) {
@@ -179,8 +202,10 @@ export function useInicioCiudadano() {
 
         setResultado({
           clave: claveConsulta,
+          sesion: claveSesion,
           incidentes: [],
           estados: [],
+          categorias: [],
           error: interpretarError(error),
         })
       }
@@ -194,8 +219,12 @@ export function useInicioCiudadano() {
     usuarioId,
     token,
     vista,
+    ciudad,
+    comuna,
     estadoId,
+    categoriaId,
     claveConsulta,
+    claveSesion,
   ])
 
   const resultadoActual =
@@ -208,7 +237,9 @@ export function useInicioCiudadano() {
 
   const error = resultadoActual?.error ?? null
   const incidentes = resultadoActual?.incidentes ?? []
-  const estados = resultadoActual?.estados ?? []
+  const catalogo = sesionDisponible && resultado?.sesion === claveSesion ? resultado : null
+  const estados = catalogo?.estados ?? []
+  const categorias = catalogo?.categorias ?? []
 
   const termino = normalizarTexto(busqueda)
 
@@ -241,6 +272,14 @@ export function useInicioCiudadano() {
       vista: nuevaVista,
       pagina: 1,
     })
+  }
+
+  function cambiarFiltros(nuevosFiltros: FiltrosBarraIncidentes) {
+    setSeleccion({ ...seleccionActual, ...nuevosFiltros, pagina: 1 })
+  }
+
+  function limpiarFiltros() {
+    setSeleccion({ ...seleccionActual, ...crearFiltrosBarraVacios(), pagina: 1, intento: intento + 1 })
   }
 
   function cambiarEstado(nuevoEstadoId: string) {
@@ -292,6 +331,10 @@ export function useInicioCiudadano() {
   return {
     sesionDisponible,
     vista,
+    filtros,
+    categorias,
+    cambiarFiltros,
+    limpiarFiltros,
     estadoId,
     busqueda,
     estados,

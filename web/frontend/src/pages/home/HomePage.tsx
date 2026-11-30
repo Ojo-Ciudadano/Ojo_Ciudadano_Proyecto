@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import type { FiltrosBarraIncidentes } from '../../components/incidentes/incidentFilterBar.utils'
 import { Link } from 'react-router-dom'
 import { CarruselEvidencias } from '../../components/incidentes/CarruselEvidencias'
 import { IncidentMap } from '../../components/map/IncidentMap'
@@ -6,7 +7,10 @@ import { mapearIncidentesAMarcadores } from '../../components/map/incidentMarker
 import { EstadoIncidenteBadge } from '../../components/ui/EstadoIncidenteBadge'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
 import { useInicioCiudadano } from '../../hooks/useInicioCiudadano'
+import '../../components/incidentes/IncidentFilterBar.css'
 import './HomePage.css'
+
+const COMUNAS = ["Angol", "Carahue", "Cholchol", "Collipulli", "Cunco", "Curacautín", "Curarrehue", "Ercilla", "Freire", "Galvarino", "Gorbea", "Lautaro", "Loncoche", "Lonquimay", "Los Sauces", "Lumaco", "Melipeuco", "Nueva Imperial", "Padre Las Casas", "Perquenco", "Pitrufquén", "Pucón", "Purén", "Renaico", "Saavedra", "Temuco", "Teodoro Schmidt", "Toltén", "Traiguén", "Victoria", "Vilcún", "Villarrica"].sort((a, b) => a.localeCompare(b, 'es'))
 
 function texto(valor?: string | null): string {
   return valor?.trim() || 'Sin información'
@@ -27,21 +31,20 @@ function fecha(valor?: string | null): string {
   }).format(interpretada)
 }
 
-export function HomePage() {
+export function HomePage({ titulo = 'Inicio' }: { titulo?: string } = {}) {
   const {
     sesionDisponible,
     vista,
-    estadoId,
-    busqueda,
+    filtros,
+    categorias,
+    cambiarFiltros,
+    limpiarFiltros,
     estados,
     incidentesFiltrados,
     incidentesPagina,
     cargando,
     error,
     cambiarVista,
-    cambiarEstado,
-    cambiarBusqueda,
-    restablecerEstado,
     reintentar,
     paginaActual,
     totalPaginas,
@@ -53,6 +56,16 @@ export function HomePage() {
     paginaAnterior,
     paginaSiguiente,
   } = useInicioCiudadano()
+
+  const campos = [
+    { clave: 'comuna', etiqueta: 'Comuna', vacio: 'Todas las comunas', opciones: COMUNAS.map(nombre => ({ id: nombre, nombre })) },
+    { clave: 'estadoId', etiqueta: 'Estado', vacio: 'Todos los estados', opciones: estados },
+    { clave: 'categoriaId', etiqueta: 'Categoría', vacio: 'Todas las categorías', opciones: categorias },
+  ] as const
+  const activos = campos.filter(campo => Boolean(filtros[campo.clave])).length
+  function cambiarCampo(clave: keyof FiltrosBarraIncidentes, valor: string) {
+    cambiarFiltros({ ...filtros, ciudad: '', [clave]: valor })
+  }
 
   const marcadores = useMemo(
     () => mapearIncidentesAMarcadores(incidentesFiltrados),
@@ -71,7 +84,7 @@ export function HomePage() {
     >
       <header className="inicio-ciudadano-encabezado">
         <div>
-          <h1 id="inicio-ciudadano-titulo">Inicio</h1>
+          <h1 id="inicio-ciudadano-titulo">{titulo}</h1>
           <p>
             Consulta los incidentes disponibles y tus propios reportes.
           </p>
@@ -88,9 +101,9 @@ export function HomePage() {
       </header>
 
       {sesionDisponible && (
-        <div className="inicio-ciudadano-filtros">
+        <div className="inicio-ciudadano-filtros" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'auto auto auto', alignContent: 'start', alignItems: 'start', gap: '14px', height: 'auto', minHeight: 0, padding: '20px' }}>
           <div
-            className="inicio-ciudadano-vistas"
+            className="inicio-ciudadano-vistas" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%' }}
             role="group"
             aria-label="Reportes que deseas consultar"
           >
@@ -111,57 +124,22 @@ export function HomePage() {
             </button>
           </div>
 
-          <div className="inicio-ciudadano-buscador">
-            <label htmlFor="inicio-ciudadano-busqueda">
-              Categoría o comuna
-            </label>
-
-            <input
-              id="inicio-ciudadano-busqueda"
-              type="search"
-              placeholder="Ej.: incendio, Lautaro…"
-              value={busqueda}
-              onChange={(event) =>
-                cambiarBusqueda(event.target.value)
-              }
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', alignItems: 'start', height: 'auto', minHeight: 0 }}>
+            {campos.map(campo => (
+              <label key={campo.clave} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: '8px', fontWeight: 600, fontSize: '13px', height: 'auto', minHeight: 0, margin: 0 }}>
+                <span style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>{campo.etiqueta}</span>
+                <select value={filtros[campo.clave]} onChange={event => cambiarCampo(campo.clave, event.target.value)} style={{ width: '100%', height: '44px', minHeight: '44px', maxHeight: '44px', boxSizing: 'border-box', margin: 0, border: '1px solid #c8d3e3', borderRadius: '8px', padding: '8px', background: 'white', color: 'var(--inicio-azul)', fontFamily: 'inherit', fontSize: '14px', fontWeight: 400 }}>
+                  <option value="">{campo.vacio}</option>
+                  {filtros[campo.clave] && !campo.opciones.some(opcion => opcion.id === filtros[campo.clave]) && <option value={filtros[campo.clave]}>{filtros[campo.clave]}</option>}
+                  {campo.opciones.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
+                </select>
+              </label>
+            ))}
           </div>
-
-          <div className="inicio-ciudadano-filtro-estado">
-            <label htmlFor="inicio-ciudadano-estado">
-              Estado
-            </label>
-
-            <select
-              id="inicio-ciudadano-estado"
-              value={estadoId}
-              onChange={(event) => cambiarEstado(event.target.value)}
-            >
-              <option value="">Todos los estados</option>
-
-              {estadoId &&
-                !estados.some((estado) => estado.id === estadoId) && (
-                  <option value={estadoId}>
-                    Estado seleccionado
-                  </option>
-                )}
-
-              {estados.map((estado) => (
-                <option key={estado.id} value={estado.id}>
-                  {estado.nombre}
-                </option>
-              ))}
-            </select>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+            <span role="status" style={{ color: 'var(--inicio-secundario)', fontSize: '13px' }}>{activos} {activos === 1 ? 'filtro activo' : 'filtros activos'}</span>
+            <button type="button" className="incident-filter-bar-clear" disabled={!activos} onClick={limpiarFiltros}>Limpiar filtros</button>
           </div>
-
-          <button
-            type="button"
-            className="inicio-ciudadano-restablecer"
-            onClick={restablecerEstado}
-            disabled={!estadoId}
-          >
-            Restablecer estado
-          </button>
         </div>
       )}
 
@@ -194,7 +172,7 @@ export function HomePage() {
               <EstadoVistaMensaje
                 tipo="empty"
                 mensaje={
-                  estadoId || busqueda.trim()
+                  Object.values(filtros).some(Boolean)
                     ? 'No se encontraron reportes con los filtros seleccionados.'
                     : vista === 'mis-reportes'
                       ? 'Todavía no tienes reportes registrados.'

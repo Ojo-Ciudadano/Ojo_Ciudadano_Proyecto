@@ -90,7 +90,7 @@ export const NAVIGATION_RULES: readonly NavigationRule[] = [
   {
     path: '/incidentes',
     label: 'Incidentes',
-    allowedRoles: [ROLES.ADMIN],
+    allowedRoles: [ROLES.CIUDADANO, ROLES.ADMIN],
     section: 'main',
   },
   {

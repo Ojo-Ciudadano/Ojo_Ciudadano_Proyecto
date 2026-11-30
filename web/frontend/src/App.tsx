@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -76,6 +75,11 @@ function RoleHomeRedirect() {
   return <HomePage />
 }
 
+function IncidentesPorRol() {
+  const { user } = useAuth()
+  return user?.roles?.includes(ROLES.ADMIN) ? <IncidentesPage /> : <HomePage />
+}
+
 function AppRoutes() {
   return (
     <>
@@ -123,12 +127,12 @@ function AppRoutes() {
           }
         />
 
-        {/* Gestión de incidentes: exclusiva para ADMIN */}
+        {/* Listado de incidentes: vista según el rol */}
         <Route
           path="incidentes"
           element={
-            <RoleGuard allowedRoles={[ROLES.ADMIN]} redirectTo="/">
-              <IncidentesPage />
+            <RoleGuard allowedRoles={[ROLES.CIUDADANO, ROLES.ADMIN]} redirectTo="/">
+              <IncidentesPorRol />
             </RoleGuard>
           }
         />
