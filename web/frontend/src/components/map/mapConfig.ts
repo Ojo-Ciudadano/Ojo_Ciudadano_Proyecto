@@ -1,4 +1,8 @@
-import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet'
+import type {
+  LatLngBoundsExpression,
+  LatLngBoundsLiteral,
+  LatLngTuple,
+} from 'leaflet'
 
 /**
  * Configuración y utilidades puras del mapa de incidentes (#139).
@@ -15,6 +19,13 @@ export const DEFAULT_ZOOM = 10
 
 export const MIN_ZOOM = 8
 export const MAX_ZOOM = 18
+
+/**
+ * Encuadre por filtro geográfico (#321). El techo de zoom evita acercar en
+ * exceso cuando hay un solo marcador o varios comparten la misma ubicación.
+ */
+export const FIT_BOUNDS_PADDING: [number, number] = [32, 32]
+export const FIT_BOUNDS_MAX_ZOOM = 15
 
 /** Límites aproximados de la Región de La Araucanía para acotar el paneo. */
 export const ARAUCANIA_BOUNDS: LatLngBoundsExpression = [
@@ -132,6 +143,46 @@ export interface IncidentMapMarker {
   categoria?: string | null
   estado?: string | null
   fechaCreacion?: string | null
+}
+
+/** Petición de encuadre generada por un cambio vigente de ubicación (#321). */
+export interface SolicitudEncuadreMapa {
+  /** Identificador monotónico: evita repetir el mismo encuadre en otros renders. */
+  readonly id: number
+  readonly limites: LatLngBoundsLiteral
+}
+
+/**
+ * Calcula los límites válidos de los marcadores visibles para `fitBounds`.
+ *
+ * Reutiliza la validación existente: las coordenadas cero son válidas y los
+ * valores nulos, no finitos o fuera de rango no producen límites. Si no queda
+ * ningún marcador válido se devuelve `null` para conservar el viewport actual.
+ */
+export function obtenerLimitesEncuadreMapa(
+  marcadores?: readonly IncidentMapMarker[] | null,
+): LatLngBoundsLiteral | null {
+  const validos = normalizarMarcadores(marcadores)
+  if (validos.length === 0) {
+    return null
+  }
+
+  let minLatitud = validos[0].latitud
+  let maxLatitud = validos[0].latitud
+  let minLongitud = validos[0].longitud
+  let maxLongitud = validos[0].longitud
+
+  for (const marcador of validos) {
+    minLatitud = Math.min(minLatitud, marcador.latitud)
+    maxLatitud = Math.max(maxLatitud, marcador.latitud)
+    minLongitud = Math.min(minLongitud, marcador.longitud)
+    maxLongitud = Math.max(maxLongitud, marcador.longitud)
+  }
+
+  return [
+    [minLatitud, minLongitud],
+    [maxLatitud, maxLongitud],
+  ]
 }
 
 /** Verifica que las coordenadas sean números finitos dentro del rango válido. */

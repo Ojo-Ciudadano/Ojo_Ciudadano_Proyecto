@@ -5,6 +5,8 @@ import {
   ARAUCANIA_CENTER,
   CONFIGURACION_SIN_PRIORIDAD,
   DEFAULT_ZOOM,
+  FIT_BOUNDS_MAX_ZOOM,
+  FIT_BOUNDS_PADDING,
   MAX_ZOOM,
   MIN_ZOOM,
   OSM_ATTRIBUTION,
@@ -13,12 +15,15 @@ import {
   TILE_ERROR_MESSAGE,
   esCoordenadaValida,
   normalizarMarcadores,
+  obtenerLimitesEncuadreMapa,
   resolverPrioridadMapa,
   type IncidentMapMarker,
 } from '../components/map/mapConfig'
 import {
   FILTROS_MAPA_INICIALES,
   actualizarColeccionCatalogoMapa,
+  capturarViewportMapa,
+  claveFiltrosUbicacionMapa,
   crearCoordinadorConsultasMapa,
   crearElementoPrioridadMarcador,
   debeCerrarPopupMapa,
@@ -26,9 +31,11 @@ import {
   mapearIncidenteAMarcador,
   mapearIncidentesAMarcadores,
   obtenerOpcionesFiltroMapa,
+  resolverSolicitudEncuadreMapa,
   restablecerFiltrosMapa,
   sincronizarIncidenteSeleccionado,
   tieneFiltrosMapaActivos,
+  type EstadoEncuadreMapa,
 } from '../components/map/incidentMarkers'
 import {
   ESTADO_SELECCION_INICIAL,
@@ -932,7 +939,7 @@ describe('Filtros por estado y categoría en el mapa Web (#143)', () => {
     )
   })
 
-  it('normaliza, detecta y restablece los filtros de estado y categoría', () => {
+  it('normaliza, detecta y restablece los filtros de ubicación, estado y categoría', () => {
     assert.equal(tieneFiltrosMapaActivos(FILTROS_MAPA_INICIALES), false)
     assert.equal(
       tieneFiltrosMapaActivos({ estadoId: '  ', categoriaId: '' }),
@@ -940,11 +947,15 @@ describe('Filtros por estado y categoría en el mapa Web (#143)', () => {
     )
 
     const normalizados = normalizarFiltrosMapa({
+      ciudad: '  Temuco ',
+      comuna: '  ',
       estadoId: `  ${ESTADO_NUEVO_ID}  `,
       categoriaId: ` ${CATEGORIA_INCENDIO_ID} `,
     })
 
     assert.deepEqual(normalizados, {
+      ciudad: 'Temuco',
+      comuna: '',
       estadoId: ESTADO_NUEVO_ID,
       categoriaId: CATEGORIA_INCENDIO_ID,
     })
@@ -1217,5 +1228,480 @@ describe('Filtros por estado y categoría en el mapa Web (#143)', () => {
     } finally {
       apiClient.defaults.adapter = adapterOriginal
     }
+  })
+})
+
+describe('Integración de la barra compartida con el mapa Web (#321)', () => {
+  it('serializa los cuatro filtros combinados y omite los campos vacíos', async () => {
+    const adapterOriginal = apiClient.defaults.adapter
+    const parametrosRecibidos: Record<string, string>[] = []
+
+    apiClient.defaults.adapter = async (config) => {
+      parametrosRecibidos.push({
+        ...((config.params ?? {}) as Record<string, string>),
+      })
+      return {
+        data: [incidenteBase],
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+
+    try {
+      await obtenerIncidentesParaMapa(undefined, FILTROS_MAPA_INICIALES)
+      assert.deepEqual(parametrosRecibidos[0], {})
+
+      await obtenerIncidentesParaMapa(undefined, {
+        ciudad: '  Temuco  ',
+        comuna: ' Padre Las Casas ',
+        estadoId: `  ${ESTADO_ATENCION_ID} `,
+        categoriaId: `${CATEGORIA_ALUMBRADO_ID}  `,
+      })
+      assert.deepEqual(parametrosRecibidos[1], {
+        ciudad: 'Temuco',
+        comuna: 'Padre Las Casas',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_ALUMBRADO_ID,
+      })
+    } finally {
+      apiClient.defaults.adapter = adapterOriginal
+    }
+  })
+
+  it('actualiza los marcadores y la fuente de clústeres con los cuatro filtros aplicados', async () => {
+    const adapterOriginal = apiClient.defaults.adapter
+    const enPucion: Incidente = {
+      ...incidenteSecundario,
+      id: 'INC-PUC',
+      ubicacion: { ...incidenteSecundario.ubicacion, comuna: 'Pucón' },
+    }
+    const enPadreLasCasas: Incidente = {
+      ...incidenteBase,
+      id: 'INC-PLC',
+      ubicacion: { ...incidenteBase.ubicacion, comuna: 'Padre Las Casas' },
+    }
+    const catalogo: Incidente[] = [
+      incidenteBase,
+      incidenteSecundario,
+      enPucion,
+      enPadreLasCasas,
+    ]
+
+    apiClient.defaults.adapter = async (config) => {
+      const params = (config.params ?? {}) as Record<string, string>
+      const comunasDeTemuco = ['Temuco', 'Padre Las Casas']
+      const filtrados = catalogo.filter((incidente) => {
+        const comuna = incidente.ubicacion?.comuna ?? ''
+        const porCiudad =
+          !params.ciudad ||
+          (params.ciudad === 'Temuco' && comunasDeTemuco.includes(comuna))
+        const porComuna = !params.comuna || comuna === params.comuna
+        const porEstado =
+          !params.estadoId || incidente.estadoId === params.estadoId
+        const porCategoria =
+          !params.categoriaId || incidente.categoriaId === params.categoriaId
+        return porCiudad && porComuna && porEstado && porCategoria
+      })
+
+      return {
+        data: filtrados,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+
+    try {
+      const todos = await obtenerIncidentesParaMapa(
+        undefined,
+        FILTROS_MAPA_INICIALES,
+      )
+      assert.deepEqual(
+        mapearIncidentesAMarcadores(todos).map((marcador) => marcador.id),
+        ['INC-1', 'INC-2', 'INC-PUC', 'INC-PLC'],
+      )
+
+      const combinados = await obtenerIncidentesParaMapa(undefined, {
+        ciudad: 'Temuco',
+        comuna: 'Padre Las Casas',
+        estadoId: ESTADO_NUEVO_ID,
+        categoriaId: CATEGORIA_INCENDIO_ID,
+      })
+      assert.deepEqual(
+        mapearIncidentesAMarcadores(combinados).map((marcador) => marcador.id),
+        ['INC-PLC'],
+      )
+
+      const sinResultados = await obtenerIncidentesParaMapa(undefined, {
+        ciudad: 'Temuco',
+        comuna: 'Padre Las Casas',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_INCENDIO_ID,
+      })
+      assert.deepEqual(mapearIncidentesAMarcadores(sinResultados), [])
+    } finally {
+      apiClient.defaults.adapter = adapterOriginal
+    }
+  })
+
+  it('aplica la cascada ciudad/comuna en el controlador del mapa', async () => {
+    const adapterOriginal = apiClient.defaults.adapter
+    const parametrosRecibidos: Record<string, string>[] = []
+
+    apiClient.defaults.adapter = async (config) => {
+      parametrosRecibidos.push({
+        ...((config.params ?? {}) as Record<string, string>),
+      })
+      return {
+        data: [],
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+
+    try {
+      const controlador = crearControladorIncidentesMapa()
+      await controlador.cargarInicial()
+      await controlador.cambiarFiltro('comuna', 'Pucón')
+      assert.equal(controlador.obtenerEstado().filtros.comuna, 'Pucón')
+
+      // Cambiar de ciudad descarta una comuna que ya no pertenece a ella.
+      await controlador.cambiarFiltro('ciudad', 'Temuco')
+      let estado = controlador.obtenerEstado()
+      assert.equal(estado.filtros.ciudad, 'Temuco')
+      assert.equal(estado.filtros.comuna, '')
+      assert.deepEqual(parametrosRecibidos[parametrosRecibidos.length - 1], { ciudad: 'Temuco' })
+
+      await controlador.cambiarFiltro('comuna', 'Padre Las Casas')
+      estado = controlador.obtenerEstado()
+      assert.equal(estado.filtros.comuna, 'Padre Las Casas')
+      assert.equal(estado.hayFiltros, true)
+
+      await controlador.cambiarFiltros({
+        ciudad: 'Villarrica',
+        comuna: 'Pucón',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_ALUMBRADO_ID,
+      })
+      estado = controlador.obtenerEstado()
+      assert.deepEqual(estado.filtros, {
+        ciudad: 'Villarrica',
+        comuna: 'Pucón',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_ALUMBRADO_ID,
+      })
+      assert.deepEqual(parametrosRecibidos[parametrosRecibidos.length - 1], {
+        ciudad: 'Villarrica',
+        comuna: 'Pucón',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_ALUMBRADO_ID,
+      })
+
+      await controlador.restablecerFiltros()
+      assert.deepEqual(
+        controlador.obtenerEstado().filtros,
+        FILTROS_MAPA_INICIALES,
+      )
+      assert.deepEqual(parametrosRecibidos[parametrosRecibidos.length - 1], {})
+    } finally {
+      apiClient.defaults.adapter = adapterOriginal
+    }
+  })
+
+  it('descarta una respuesta obsoleta cuando cambia la ubicación durante la consulta', async () => {
+    const adapterOriginal = apiClient.defaults.adapter
+    let notificarEnVuelo!: () => void
+    let resolverLenta!: (datos: Incidente[]) => void
+    let senalLenta: { aborted: boolean } | undefined
+
+    const primeraEnVuelo = new Promise<void>((resolve) => {
+      notificarEnVuelo = resolve
+    })
+
+    apiClient.defaults.adapter = (config) => {
+      const params = (config.params ?? {}) as Record<string, string>
+
+      if (params.ciudad === 'Temuco') {
+        senalLenta = config.signal ?? undefined
+        notificarEnVuelo()
+        return new Promise((resolve) => {
+          resolverLenta = (datos) => {
+            resolve({
+              data: datos,
+              status: 200,
+              statusText: 'OK',
+              headers: {},
+              config,
+            })
+          }
+        })
+      }
+
+      return Promise.resolve({
+        data: [incidenteSecundario],
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      })
+    }
+
+    try {
+      const controlador = crearControladorIncidentesMapa()
+      const consultaLenta = controlador.cambiarFiltro('ciudad', 'Temuco')
+      await primeraEnVuelo
+
+      await controlador.cambiarFiltro('ciudad', 'Villarrica')
+      assert.equal(senalLenta?.aborted, true)
+
+      let estado = controlador.obtenerEstado()
+      assert.equal(estado.filtros.ciudad, 'Villarrica')
+      assert.deepEqual(
+        estado.marcadores.map((marcador) => marcador.id),
+        ['INC-2'],
+      )
+
+      resolverLenta([incidenteBase])
+      await consultaLenta
+
+      estado = controlador.obtenerEstado()
+      assert.equal(estado.filtros.ciudad, 'Villarrica')
+      assert.deepEqual(
+        estado.marcadores.map((marcador) => marcador.id),
+        ['INC-2'],
+      )
+    } finally {
+      apiClient.defaults.adapter = adapterOriginal
+    }
+  })
+
+  it('conserva y limpia la selección controlada al filtrar por ubicación', async () => {
+    const adapterOriginal = apiClient.defaults.adapter
+    const enPucion: Incidente = {
+      ...incidenteSecundario,
+      id: 'INC-PUC',
+      ubicacion: { ...incidenteSecundario.ubicacion, comuna: 'Pucón' },
+    }
+    const catalogo: Incidente[] = [incidenteBase, enPucion]
+
+    apiClient.defaults.adapter = async (config) => {
+      const params = (config.params ?? {}) as Record<string, string>
+      const comunasPorCiudad: Record<string, string[]> = {
+        Temuco: ['Temuco', 'Padre Las Casas'],
+        Villarrica: ['Villarrica', 'Pucón'],
+      }
+      const filtrados = catalogo.filter((incidente) => {
+        const comuna = incidente.ubicacion?.comuna ?? ''
+        const porCiudad =
+          !params.ciudad ||
+          (comunasPorCiudad[params.ciudad] ?? []).includes(comuna)
+        const porComuna = !params.comuna || comuna === params.comuna
+        return porCiudad && porComuna
+      })
+
+      return {
+        data: filtrados,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }
+
+    try {
+      const controlador = crearControladorIncidentesMapa()
+      await controlador.cargarInicial()
+      controlador.seleccionarIncidente('INC-1')
+      assert.equal(controlador.obtenerEstado().incidenteSeleccionadoId, 'INC-1')
+
+      await controlador.cambiarFiltro('ciudad', 'Villarrica')
+      let estado = controlador.obtenerEstado()
+      assert.deepEqual(
+        estado.marcadores.map((marcador) => marcador.id),
+        ['INC-PUC'],
+      )
+      assert.equal(estado.incidenteSeleccionadoId, null)
+
+      controlador.seleccionarIncidente('INC-PUC')
+      await controlador.cambiarFiltro('comuna', 'Villarrica')
+      estado = controlador.obtenerEstado()
+      assert.deepEqual(estado.marcadores, [])
+      assert.equal(estado.incidenteSeleccionadoId, null)
+
+      await controlador.restablecerFiltros()
+      estado = controlador.obtenerEstado()
+      assert.deepEqual(
+        estado.marcadores.map((marcador) => marcador.id),
+        ['INC-1', 'INC-PUC'],
+      )
+      assert.equal(estado.incidenteSeleccionadoId, null)
+    } finally {
+      apiClient.defaults.adapter = adapterOriginal
+    }
+  })
+
+  it('calcula límites de encuadre válidos, deduce duplicados y acepta el cero', () => {
+    assert.equal(esCoordenadaValida(0, 0), true)
+    assert.equal(esCoordenadaValida(91, 0), false)
+
+    assert.deepEqual(
+      obtenerLimitesEncuadreMapa([
+        { ...marcadorBase, id: 'A', latitud: -38.7, longitud: -72.6 },
+        { ...marcadorBase, id: 'B', latitud: -38.8, longitud: -72.5 },
+        { ...marcadorBase, id: 'C', latitud: 200, longitud: -72.5 },
+        { ...marcadorBase, id: 'A', latitud: 0, longitud: 0 },
+      ]),
+      [
+        [-38.8, -72.6],
+        [-38.7, -72.5],
+      ],
+    )
+    assert.deepEqual(
+      obtenerLimitesEncuadreMapa([
+        { ...marcadorBase, latitud: 0, longitud: 0 },
+      ]),
+      [
+        [0, 0],
+        [0, 0],
+      ],
+    )
+    assert.equal(obtenerLimitesEncuadreMapa([]), null)
+    assert.equal(
+      obtenerLimitesEncuadreMapa([
+        { ...marcadorBase, id: 'NAN', latitud: Number.NaN, longitud: 0 },
+        { ...marcadorBase, id: 'INF', latitud: 0, longitud: Infinity },
+      ]),
+      null,
+    )
+    assert.deepEqual(FIT_BOUNDS_PADDING, [32, 32])
+    assert.ok(FIT_BOUNDS_MAX_ZOOM <= MAX_ZOOM)
+  })
+
+  it('captura el viewport del mapa para restaurarlo tras un remontaje por tiles', () => {
+    assert.deepEqual(
+      capturarViewportMapa({
+        getCenter: () => ({ lat: -38.7359, lng: -72.5904 }),
+        getZoom: () => 14,
+      }),
+      { centro: [-38.7359, -72.5904], zoom: 14 },
+    )
+
+    const invalidos: Parameters<typeof capturarViewportMapa>[0][] = [
+      null,
+      undefined,
+      { getCenter: () => ({ lat: Number.NaN, lng: -72.5904 }), getZoom: () => 14 },
+      { getCenter: () => ({ lat: -38.7359, lng: 200 }), getZoom: () => 14 },
+      { getCenter: () => ({ lat: -38.7359, lng: -72.5904 }), getZoom: () => Number.NaN },
+      { getCenter: () => ({ lat: -38.7359, lng: -72.5904 }), getZoom: () => MIN_ZOOM - 1 },
+      { getCenter: () => ({ lat: -38.7359, lng: -72.5904 }), getZoom: () => MAX_ZOOM + 1 },
+      {
+        getCenter: () => {
+          throw new Error('mapa sin centro')
+        },
+        getZoom: () => 14,
+      },
+    ]
+    for (const mapa of invalidos) {
+      assert.equal(capturarViewportMapa(mapa), null)
+    }
+  })
+
+  it('normaliza la clave de ubicación sin reaccionar a cambios de estado o categoría', () => {
+    const claveBase = claveFiltrosUbicacionMapa({
+      ciudad: 'Temuco',
+      comuna: 'Padre Las Casas',
+      estadoId: ESTADO_NUEVO_ID,
+      categoriaId: '',
+    })
+    assert.equal(claveBase, 'temuco|padre las casas')
+    assert.equal(
+      claveFiltrosUbicacionMapa({
+        ciudad: '  TÉMUCO ',
+        comuna: ' padre las casas  ',
+        estadoId: ESTADO_ATENCION_ID,
+        categoriaId: CATEGORIA_INCENDIO_ID,
+      }),
+      claveBase,
+    )
+    assert.notEqual(
+      claveFiltrosUbicacionMapa({ ciudad: 'Temuco', comuna: 'Pucón' }),
+      claveBase,
+    )
+    assert.equal(claveFiltrosUbicacionMapa(FILTROS_MAPA_INICIALES), '|')
+  })
+
+  it('sólo solicita encuadre con consulta terminada, sin error y con coordenadas válidas', () => {
+    const inicial: EstadoEncuadreMapa = { claveAplicada: '|', ultimoId: 0 }
+    const marcadores = [{ ...marcadorBase }]
+
+    const duranteCarga = resolverSolicitudEncuadreMapa(inicial, {
+      claveUbicacion: 'temuco|',
+      cargando: true,
+      error: null,
+      marcadores,
+    })
+    assert.equal(duranteCarga.solicitud, null)
+    assert.deepEqual(duranteCarga.estado, inicial)
+
+    const conError = resolverSolicitudEncuadreMapa(inicial, {
+      claveUbicacion: 'temuco|',
+      cargando: false,
+      error: new Error('falló la consulta'),
+      marcadores,
+    })
+    assert.equal(conError.solicitud, null)
+
+    const sinCoordenadas = resolverSolicitudEncuadreMapa(inicial, {
+      claveUbicacion: 'temuco|',
+      cargando: false,
+      error: null,
+      marcadores: [],
+    })
+    assert.equal(sinCoordenadas.solicitud, null)
+    assert.equal(sinCoordenadas.estado.claveAplicada, 'temuco|')
+
+    const valido = resolverSolicitudEncuadreMapa(inicial, {
+      claveUbicacion: 'temuco|',
+      cargando: false,
+      error: null,
+      marcadores,
+    })
+    assert.equal(valido.solicitud?.id, 1)
+    assert.deepEqual(valido.solicitud?.limites, [
+      [marcadorBase.latitud, marcadorBase.longitud],
+      [marcadorBase.latitud, marcadorBase.longitud],
+    ])
+    assert.equal(valido.estado.ultimoId, 1)
+  })
+
+  it('no repite el encuadre de una ubicación y aumenta el identificador en cambios posteriores', () => {
+    let estado: EstadoEncuadreMapa = { claveAplicada: '|', ultimoId: 0 }
+    const marcadores = [{ ...marcadorBase }]
+    const contexto = (claveUbicacion: string) => ({
+      claveUbicacion,
+      cargando: false,
+      error: null,
+      marcadores,
+    })
+
+    const primero = resolverSolicitudEncuadreMapa(estado, contexto('temuco|'))
+    estado = primero.estado
+    assert.equal(primero.solicitud?.id, 1)
+
+    const repetido = resolverSolicitudEncuadreMapa(estado, contexto('temuco|'))
+    assert.equal(repetido.solicitud, null)
+    assert.deepEqual(repetido.estado, estado)
+
+    const segundo = resolverSolicitudEncuadreMapa(
+      estado,
+      contexto('temuco|pucon'),
+    )
+    assert.equal(segundo.solicitud?.id, 2)
+    assert.equal(segundo.estado.ultimoId, 2)
   })
 })
