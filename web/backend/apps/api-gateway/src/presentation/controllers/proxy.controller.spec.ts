@@ -156,13 +156,11 @@ describe('ProxyController', () => {
     expect(service.forward).toHaveBeenCalledTimes(1);
   });
 
-  it('handleNotificacionesProxy debe delegar en proxyService.forward', async () => {
-    const req = createRequest();
-    const res = createResponse();
-
-    await controller.handleNotificacionesProxy(req, res);
-
-    expectForwarded(req);
+  it('no expone un wildcard público de notificaciones (POST /api/v1/notificaciones cerrado en Gateway)', () => {
+    expect(
+      (controller as unknown as Record<string, unknown>)
+        .handleNotificacionesProxy,
+    ).toBeUndefined();
   });
 
   // Issue #327: marcar notificaciones como leídas

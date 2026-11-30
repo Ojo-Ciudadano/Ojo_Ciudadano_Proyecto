@@ -70,7 +70,7 @@ describe('RegisterDto (#315)', () => {
     },
   );
 
-  it.each(['', '   ', 'abc', '12345', '+56 9 letras', 987654321])(
+  it.each(['', '   ', 'abc', '12345', '-------', '(((((((', '+56 9 letras', 987654321])(
     'rechaza telefono invalido cuando se informa (%p)',
     async (telefono) => {
       const errors = await validar({ ...payloadValido, telefono }).errorsPromise;

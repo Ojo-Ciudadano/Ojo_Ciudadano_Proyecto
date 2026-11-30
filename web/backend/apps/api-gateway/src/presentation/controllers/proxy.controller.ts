@@ -114,15 +114,6 @@ export class ProxyController {
     await this.forward(req, res);
   }
 
-  // Rutas generales de notificaciones
-  @All(['notificaciones', 'notificaciones/*'])
-  async handleNotificacionesProxy(
-    @Req() req: Request,
-    @Res() res: Response,
-  ): Promise<void> {
-    await this.forward(req, res);
-  }
-
   private async forward(req: Request, res: Response): Promise<void> {
     const request: ProxyRequest = {
       method: req.method,

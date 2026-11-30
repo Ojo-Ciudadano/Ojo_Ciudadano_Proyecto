@@ -1,5 +1,8 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  HTTP_PROXY_PORT,
+  type HttpProxyPort,
+} from '../ports/http-proxy.port';
 
 export const MAX_PROXY_PAYLOAD_BYTES = 12 * 1024 * 1024;
 export const PROXY_TIMEOUT_MS = 30_000;
@@ -36,35 +39,13 @@ export interface ProxyResponse {
 export class ProxyService {
   private readonly logger = new Logger(ProxyService.name);
 
-  constructor(@Optional() private readonly configService?: ConfigService) {}
+  constructor(
+    @Inject(HTTP_PROXY_PORT)
+    private readonly httpProxy: HttpProxyPort,
+  ) {}
 
   getServiceUrl(prefix: string): string | null {
-    switch (prefix) {
-      case 'auth':
-      case 'usuarios':
-      case 'roles':
-        return (
-          this.configService?.get<string>('AUTH_SERVICE_URL') ??
-          process.env.AUTH_SERVICE_URL ??
-          'http://localhost:3001'
-        );
-      case 'incidentes':
-      case 'categorias':
-      case 'evidencias':
-        return (
-          this.configService?.get<string>('INCIDENTES_SERVICE_URL') ??
-          process.env.INCIDENTES_SERVICE_URL ??
-          'http://localhost:3002'
-        );
-      case 'notificaciones':
-        return (
-          this.configService?.get<string>('NOTIFICACIONES_SERVICE_URL') ??
-          process.env.NOTIFICACIONES_SERVICE_URL ??
-          'http://localhost:3003'
-        );
-      default:
-        return null;
-    }
+    return this.httpProxy.resolveServiceUrl(prefix);
   }
 
   async forward(req: ProxyRequest): Promise<ProxyResponse> {
@@ -153,50 +134,13 @@ export class ProxyService {
     }
 
     try {
-      const response = await fetch(targetUrl, {
+      return await this.httpProxy.send({
+        url: targetUrl,
         method,
         headers,
         body: bodyContent,
-        signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+        timeoutMs: PROXY_TIMEOUT_MS,
       });
-
-      const responseContentType = response.headers.get('content-type') ?? '';
-      if (responseContentType.includes('application/json')) {
-        return {
-          status: response.status,
-          contentType: responseContentType,
-          body: await response.json(),
-        };
-      }
-
-      if (
-        responseContentType.startsWith('image/') ||
-        responseContentType.includes('application/octet-stream')
-      ) {
-        const responseHeaders: Record<string, string> = {
-          'Content-Type': responseContentType,
-        };
-        const contentLength = response.headers.get('content-length');
-        if (contentLength) {
-          responseHeaders['Content-Length'] = contentLength;
-        }
-        const cacheControl = response.headers.get('cache-control');
-        if (cacheControl) {
-          responseHeaders['Cache-Control'] = cacheControl;
-        }
-        return {
-          status: response.status,
-          headers: responseHeaders,
-          contentType: responseContentType,
-          body: Buffer.from(await response.arrayBuffer()),
-        };
-      }
-
-      return {
-        status: response.status,
-        contentType: responseContentType,
-        body: await response.text(),
-      };
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : String(error);
@@ -209,7 +153,7 @@ export class ProxyService {
           timestamp: new Date().toISOString(),
           path: rawPath,
           error: 'Service Unavailable',
-          message: `Microservicio ${prefix} no disponible en ${targetBaseUrl}`,
+          message: `El servicio ${prefix} no se encuentra disponible temporalmente`,
         },
       };
     }

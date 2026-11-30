@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { HTTP_PROXY_PORT } from '../ports/http-proxy.port';
+import { FetchHttpProxyClient } from '../../infrastructure/clients/fetch-http-proxy.client';
 import { MAX_PROXY_PAYLOAD_BYTES, ProxyService } from './proxy.service';
 import type { ProxyRequest } from './proxy.service';
 
@@ -8,7 +10,14 @@ describe('ProxyService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ProxyService],
+      providers: [
+        FetchHttpProxyClient,
+        {
+          provide: HTTP_PROXY_PORT,
+          useExisting: FetchHttpProxyClient,
+        },
+        ProxyService,
+      ],
     }).compile();
 
     service = module.get<ProxyService>(ProxyService);
