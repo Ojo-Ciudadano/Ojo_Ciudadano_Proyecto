@@ -19,6 +19,8 @@ async function bootstrap() {
     }),
   );
 
+  app.enableShutdownHooks();
+
   const port = process.env.PORT ?? process.env.port ?? 3003;
   await app.listen(port);
   logger.log(`Microservicio notificaciones corriendo en http://localhost:${port}`);
