@@ -22,6 +22,8 @@ async function bootstrap() {
     }),
   );
 
+  app.enableShutdownHooks();
+
   const port = process.env.PORT ?? process.env.port ?? 3001;
   await app.listen(port);
   logger.log(`Microservicio auth-usuarios corriendo en http://localhost:${port}`);

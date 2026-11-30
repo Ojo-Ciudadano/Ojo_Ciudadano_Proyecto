@@ -17,4 +17,4 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/dist ./dist
 ARG APP_NAME
 ENV APP_MAIN_FILE=dist/apps/${APP_NAME}/main.js
-CMD node ${APP_MAIN_FILE}
+CMD ["sh", "-c", "exec node \"$APP_MAIN_FILE\""]
