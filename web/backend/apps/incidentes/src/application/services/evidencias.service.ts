@@ -2,14 +2,20 @@ import { randomUUID } from 'node:crypto';
 import {
   BadGatewayException,
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
-import { StorageObjectNotFoundError, StorageService } from '../../infrastructure/storage/storage.service';
+import { EVIDENCIAS_REPOSITORY } from '../ports/evidencias.repository.port';
+import type { EvidenciasRepository } from '../../domain/repositories/evidencias.repository';
+import {
+  EVIDENCIAS_STORAGE,
+  StorageObjectNotFoundError,
+} from '../ports/evidencias-storage.port';
+import type { EvidenciasStoragePort } from '../ports/evidencias-storage.port';
 
 export const MAX_EVIDENCIA_BYTES = 10 * 1024 * 1024; // 10 MB (límite funcional por fotografía)
 export const MAX_UPLOAD_PAYLOAD_BYTES = 12 * 1024 * 1024; // 12 MB (límite técnico de payload HTTP/Multer)
@@ -35,6 +41,14 @@ export interface EvidenciaPublicaDto {
   url: string;
 }
 
+export interface UploadedEvidenceFile {
+  fieldname?: string;
+  originalname?: string;
+  mimetype: string;
+  buffer: Buffer;
+  size?: number;
+}
+
 export function toEvidenciaPublica(evidencia: {
   id: string;
   incidenteId: string;
@@ -57,9 +71,29 @@ export class EvidenciasService {
   private readonly logger = new Logger(EvidenciasService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly storage: StorageService,
+    @Inject(EVIDENCIAS_REPOSITORY)
+    private readonly evidenciasRepository: EvidenciasRepository,
+    @Inject(EVIDENCIAS_STORAGE)
+    private readonly storage: EvidenciasStoragePort,
   ) {}
+
+  extraerArchivoUnico(
+    archivos?: UploadedEvidenceFile[],
+  ): UploadedEvidenceFile {
+    if (!archivos || archivos.length === 0) {
+      throw new BadRequestException('Debe adjuntar un archivo de evidencia');
+    }
+    if (archivos.length > 1) {
+      throw new BadRequestException(
+        'Solo se permite subir un archivo de evidencia por solicitud',
+      );
+    }
+    const [archivo] = archivos;
+    if (!archivo?.buffer) {
+      throw new BadRequestException('El archivo de evidencia es inválido');
+    }
+    return archivo;
+  }
 
   async guardar({ incidenteId, archivo, tipoMime }: GuardarEvidenciaInput) {
     if (!incidenteId?.trim()) {
@@ -76,11 +110,11 @@ export class EvidenciasService {
       throw new PayloadTooLargeException('La evidencia supera el tamaño máximo de 10 MB');
     }
 
-    const incidente = await this.prisma.incidente.findUnique({
-      where: { id: incidenteId },
-      select: { id: true },
-    });
-    if (!incidente) throw new NotFoundException(`Incidente ${incidenteId} no encontrado`);
+    const incidenteExiste =
+      await this.evidenciasRepository.incidenteExiste(incidenteId);
+    if (!incidenteExiste) {
+      throw new NotFoundException(`Incidente ${incidenteId} no encontrado`);
+    }
 
     const id = randomUUID();
     const claveArchivo = `incidentes/${incidenteId}/${id}.${extension}`;
@@ -94,8 +128,12 @@ export class EvidenciasService {
 
     // 2) Luego la metadata; si falla se compensa borrando el objeto
     try {
-      return await this.prisma.evidencia.create({
-        data: { id, incidenteId, claveArchivo, tipoMime, tamanoArchivo: archivo.length },
+      return await this.evidenciasRepository.crear({
+        id,
+        incidenteId,
+        claveArchivo,
+        tipoMime,
+        tamanoArchivo: archivo.length,
       });
     } catch (error) {
       this.logger.error(`Falló el registro de metadata de ${claveArchivo}`, (error as Error).stack);
@@ -114,18 +152,14 @@ export class EvidenciasService {
       throw new BadRequestException('El identificador del incidente es obligatorio');
     }
 
-    const incidente = await this.prisma.incidente.findUnique({
-      where: { id: incidenteId },
-      select: { id: true },
-    });
-    if (!incidente) {
+    const incidenteExiste =
+      await this.evidenciasRepository.incidenteExiste(incidenteId);
+    if (!incidenteExiste) {
       throw new NotFoundException(`Incidente ${incidenteId} no encontrado`);
     }
 
-    const evidencias = await this.prisma.evidencia.findMany({
-      where: { incidenteId },
-      orderBy: { fechaCreacion: 'asc' },
-    });
+    const evidencias =
+      await this.evidenciasRepository.listarPorIncidente(incidenteId);
 
     return evidencias.map(toEvidenciaPublica);
   }
@@ -135,7 +169,7 @@ export class EvidenciasService {
       throw new BadRequestException('El identificador de la evidencia es obligatorio');
     }
 
-    const evidencia = await this.prisma.evidencia.findUnique({ where: { id } });
+    const evidencia = await this.evidenciasRepository.buscarPorId(id);
     if (!evidencia) {
       throw new NotFoundException(`Evidencia ${id} no encontrada`);
     }
@@ -143,13 +177,18 @@ export class EvidenciasService {
     return toEvidenciaPublica(evidencia);
   }
 
-  async obtenerArchivo(id: string) {
+  async obtenerArchivo(id: string, incidenteId?: string) {
     if (!id?.trim()) {
       throw new BadRequestException('El identificador de la evidencia es obligatorio');
     }
 
-    const evidencia = await this.prisma.evidencia.findUnique({ where: { id } });
+    const evidencia = await this.evidenciasRepository.buscarPorId(id);
     if (!evidencia) throw new NotFoundException(`Evidencia ${id} no encontrada`);
+    if (incidenteId && evidencia.incidenteId !== incidenteId) {
+      throw new NotFoundException(
+        `Evidencia ${id} no encontrada para el incidente ${incidenteId}`,
+      );
+    }
 
     try {
       const { buffer } = await this.storage.download(evidencia.claveArchivo);

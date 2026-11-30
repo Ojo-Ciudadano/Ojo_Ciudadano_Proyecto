@@ -18,7 +18,9 @@ import cl.uct.ojociudadano.data.session.SessionRequiredException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -37,10 +39,10 @@ class ReportsViewModelTest {
         val viewModel = viewModel(repository)
 
         assertEquals(1, repository.userQueryCount)
-        assertEquals(listOf(incident), viewModel.incidents.value)
-        assertEquals(IncidentsUiState.Success, viewModel.uiState.value)
+        assertEquals(listOf(incident), viewModel.listing.value.incidents)
+        assertEquals(IncidentsUiState.Success, viewModel.listing.value.status)
         viewModel.filterIncidents(category.id, DateFilter.RECENT)
-        assertEquals(listOf(incident), viewModel.incidents.value)
+        assertEquals(listOf(incident), viewModel.listing.value.incidents)
     }
 
     @Test
@@ -51,17 +53,17 @@ class ReportsViewModelTest {
 
         viewModel.loadIncidents()
 
-        assertTrue(viewModel.incidents.value.isEmpty())
-        assertEquals(IncidentsUiState.Error(repository.failure!!.incidentMessage()), viewModel.uiState.value)
+        assertTrue(viewModel.listing.value.incidents.isEmpty())
+        assertEquals(IncidentsUiState.Error(repository.failure!!.incidentMessage()), viewModel.listing.value.status)
         viewModel.filterIncidents(null, DateFilter.RECENT)
-        assertTrue(viewModel.incidents.value.isEmpty())
+        assertTrue(viewModel.listing.value.incidents.isEmpty())
     }
 
     @Test
     fun `no incidents for current user produces empty state`() = runTest {
         val viewModel = viewModel(FakeIncidents(emptyList()))
-        assertEquals(IncidentsUiState.Empty, viewModel.uiState.value)
-        assertTrue(viewModel.incidents.value.isEmpty())
+        assertEquals(IncidentsUiState.Empty, viewModel.listing.value.status)
+        assertTrue(viewModel.listing.value.incidents.isEmpty())
     }
 
     @Test fun `all and mine switch endpoints and never retain other scope rows`() = runTest {
@@ -69,13 +71,13 @@ class ReportsViewModelTest {
         val model = viewModel(repository)
         model.selectScope(IncidentScope.ALL)
         assertEquals(1, repository.allQueryCount)
-        assertEquals(2, model.incidents.value.size)
+        assertEquals(2, model.listing.value.incidents.size)
         model.selectScope(IncidentScope.MINE)
-        assertEquals(listOf(incident), model.incidents.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
         repository.failure = ApiException.Http(403, emptyList(), null, null)
         model.selectScope(IncidentScope.ALL)
-        assertTrue(model.incidents.value.isEmpty())
-        assertTrue(model.uiState.value is IncidentsUiState.Error)
+        assertTrue(model.listing.value.incidents.isEmpty())
+        assertTrue(model.listing.value.status is IncidentsUiState.Error)
     }
 
     @Test fun `changing scope cancels pending load and removes previous rows while loading`() = runTest {
@@ -84,12 +86,12 @@ class ReportsViewModelTest {
         val pending = kotlinx.coroutines.CompletableDeferred<List<Incident>>()
         repository.pendingAll = pending
         model.selectScope(IncidentScope.ALL)
-        assertEquals(IncidentsUiState.Loading, model.uiState.value)
-        assertTrue(model.incidents.value.isEmpty())
+        assertEquals(IncidentsUiState.Loading, model.listing.value.status)
+        assertTrue(model.listing.value.incidents.isEmpty())
         model.selectScope(IncidentScope.MINE)
         pending.complete(listOf(incident.copy(reporterUserId = "other-user")))
-        assertEquals(listOf(incident), model.incidents.value)
-        assertEquals(IncidentsUiState.Success, model.uiState.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
+        assertEquals(IncidentsUiState.Success, model.listing.value.status)
     }
 
     @Test fun `network and server failures never become empty results on home or lists`() = runTest {
@@ -106,7 +108,7 @@ class ReportsViewModelTest {
             val repository = FakeIncidents().apply { this.failure = failure }
             val model = viewModel(repository)
             val home = HomeViewModel(repository)
-            assertEquals(IncidentsUiState.Error(failure.incidentMessage()), model.uiState.value)
+            assertEquals(IncidentsUiState.Error(failure.incidentMessage()), model.listing.value.status)
             assertEquals(IncidentsUiState.Error(failure.incidentMessage()), home.uiState.value)
             assertTrue(home.incidents.value.isEmpty())
             assertFalse(failure.incidentMessage().contains("private database host"))
@@ -149,11 +151,38 @@ class ReportsViewModelTest {
     @Test fun `invalid date cannot crash filtering and filters survive reload`() = runTest {
         val model = viewModel(FakeIncidents(listOf(incident.copy(createdAt = "invalid"))))
         model.filterIncidents(category.id, DateFilter.TODAY)
-        assertTrue(model.incidents.value.isEmpty())
+        assertTrue(model.listing.value.incidents.isEmpty())
         model.loadIncidents()
-        assertTrue(model.incidents.value.isEmpty())
+        assertTrue(model.listing.value.incidents.isEmpty())
         model.filterIncidents(null, DateFilter.RECENT)
-        assertEquals(1, model.incidents.value.size)
+        assertEquals(1, model.listing.value.incidents.size)
+    }
+
+    @Test fun `mine search combines category and date over the entire authorized response`() = runTest {
+        val today = java.time.Instant.now().toString()
+        val firstPage = List(INCIDENT_PAGE_SIZE) { incident.copy(id = "row-$it", createdAt = today) }
+        val matching = incident.copy(id = "match", description = "Bache en el acceso", createdAt = today)
+        val otherCategory = matching.copy(id = "category", category = category.copy(id = "another"))
+        val old = matching.copy(id = "old", createdAt = "2020-01-01T00:00:00Z")
+        val repository = FakeIncidents(firstPage + listOf(otherCategory, old, matching))
+        val model = viewModel(repository)
+
+        model.filterIncidents(category.id, DateFilter.WEEK)
+        model.changeSearch("bache")
+        advanceTimeBy(SEARCH_DEBOUNCE_MS)
+        runCurrent()
+        assertEquals(listOf(matching), model.listing.value.incidents)
+        assertEquals(1, repository.userQueryCount)
+        assertEquals(0, repository.allQueryCount)
+
+        model.refresh()
+        assertEquals(listOf(matching), model.listing.value.incidents)
+        assertEquals("bache", model.listing.value.searchText)
+        assertEquals(2, repository.userQueryCount)
+        model.clearSearch()
+        assertEquals(firstPage, model.listing.value.incidents)
+        model.loadNextPage()
+        assertEquals(firstPage + matching, model.listing.value.incidents)
     }
 
     @Test fun `manual refresh keeps mine scope and category date filters after failure and retry`() = runTest {
@@ -162,34 +191,34 @@ class ReportsViewModelTest {
         model.filterIncidents(category.id, DateFilter.TODAY)
         repository.failure = ApiException.Network(java.io.IOException())
         model.refresh()
-        assertTrue(model.uiState.value is IncidentsUiState.Error)
-        assertFalse(model.isRefreshing.value)
-        assertTrue(model.incidents.value.isEmpty())
+        assertTrue(model.listing.value.status is IncidentsUiState.Error)
+        assertFalse(model.listing.value.isRefreshing)
+        assertTrue(model.listing.value.incidents.isEmpty())
         repository.failure = null
         model.refresh()
         assertEquals(3, repository.userQueryCount)
         assertEquals(0, repository.allQueryCount)
         assertEquals(IncidentScope.MINE, model.scope.value)
-        assertTrue(model.incidents.value.isEmpty())
+        assertTrue(model.listing.value.incidents.isEmpty())
         model.filterIncidents(category.id, DateFilter.RECENT)
-        assertEquals(listOf(incident), model.incidents.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
     }
 
     @Test fun `repeated refreshes keep rows and a scope change supersedes pending response`() = runTest {
         val repository = FakeIncidents()
         val model = viewModel(repository)
         model.selectScope(IncidentScope.ALL)
-        val rows = model.incidents.value
+        val rows = model.listing.value.incidents
         val pending = kotlinx.coroutines.CompletableDeferred<List<Incident>>()
         repository.pendingAll = pending
         repeat(4) { model.refresh() }
         assertEquals(2, repository.allQueryCount)
-        assertEquals(rows, model.incidents.value)
-        assertTrue(model.isRefreshing.value)
+        assertEquals(rows, model.listing.value.incidents)
+        assertTrue(model.listing.value.isRefreshing)
         model.selectScope(IncidentScope.MINE)
         pending.complete(listOf(incident.copy(id = "stale")))
-        assertEquals(listOf(incident), model.incidents.value)
-        assertFalse(model.isRefreshing.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
+        assertFalse(model.listing.value.isRefreshing)
     }
 
     @Test fun `refresh failure retains visible content and retry replaces it`() = runTest {
@@ -197,12 +226,12 @@ class ReportsViewModelTest {
         val model = viewModel(repository)
         repository.failure = ApiException.Network(java.io.IOException())
         model.refresh()
-        assertEquals(listOf(incident), model.incidents.value)
-        assertTrue(model.uiState.value is IncidentsUiState.Error)
-        assertFalse(model.isRefreshing.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
+        assertTrue(model.listing.value.status is IncidentsUiState.Error)
+        assertFalse(model.listing.value.isRefreshing)
         repository.failure = null
         model.refresh()
-        assertEquals(IncidentsUiState.Success, model.uiState.value)
+        assertEquals(IncidentsUiState.Success, model.listing.value.status)
     }
 
     @Test fun `filters selected during refresh are applied to the new backend response`() = runTest {
@@ -215,8 +244,8 @@ class ReportsViewModelTest {
         model.filterIncidents(category.id, DateFilter.TODAY)
         pending.complete(listOf(incident, incident.copy(id = "today", createdAt = java.time.Instant.now().toString()),
             incident.copy(id = "other-category", category = category.copy(id = "other"), createdAt = java.time.Instant.now().toString())))
-        assertEquals(listOf("today"), model.incidents.value.map { it.id })
-        assertFalse(model.isRefreshing.value)
+        assertEquals(listOf("today"), model.listing.value.incidents.map { it.id })
+        assertFalse(model.listing.value.isRefreshing)
     }
 
     @Test fun `late non cooperative response cannot overwrite new scope`() = runTest {
@@ -228,7 +257,7 @@ class ReportsViewModelTest {
         model.selectScope(IncidentScope.ALL)
         model.selectScope(IncidentScope.MINE)
         pending.complete(listOf(incident.copy(id = "stale")))
-        assertEquals(listOf(incident), model.incidents.value)
+        assertEquals(listOf(incident), model.listing.value.incidents)
         assertEquals(IncidentScope.MINE, model.scope.value)
     }
 
@@ -236,7 +265,8 @@ class ReportsViewModelTest {
         repository,
         object : CategoryRepository {
             override suspend fun getCategories() = listOf(category)
-        }
+        },
+        worker = Dispatchers.Main.immediate
     )
 
     private class FakeIncidents(val incidents: List<Incident> = listOf(incident)) : IncidentRepository {

@@ -128,6 +128,24 @@ El formulario conserva GPS y evidencias existentes, solicita las referencias
 reales del lugar y permite consultar el reporte creado. La lista permite
 actualizar y alternar consultas generales y propias mediante el repositorio.
 
+## Búsqueda y carga continua de incidentes (#298)
+
+`GET /api/v1/incidentes` devuelve un arreglo completo ordenado por fecha de creación descendente.
+El contrato admite `usuarioReportaId`, `estadoId`, `categoriaId`, `comuna` y `ciudad`,
+y carece de búsqueda por texto, parámetros de paginación y metadatos de páginas.
+Android conserva las consultas autorizadas de «Mis incidentes», «Todos los incidentes» y Administrador.
+El listado de Administrador sigue enviando los filtros de estado, categoría y comuna al servidor.
+
+Cada listado busca por título, descripción o sector sobre toda la respuesta recibida para la consulta activa.
+La búsqueda ignora mayúsculas y tildes, aplica una espera de 300 ms al escribir y combina los filtros locales
+de categoría y fecha de Ciudadano. «Limpiar» vuelve a aplicar los filtros desde el primer bloque sin espera.
+
+La app elimina IDs repetidos y calcula `totalPages` sobre los resultados coincidentes, en bloques de 20 filas.
+Al llegar a `page == totalPages` termina la carga continua. Un error al preparar un bloque permite reintentar
+esa misma página. Pull-to-Refresh solicita otra vez el arreglo completo y vuelve al primer bloque del texto y
+los filtros activos. La carga continua reduce las filas expuestas a la interfaz. La transferencia inicial y
+la memoria siguen dependiendo del tamaño de la respuesta del servidor.
+
 ## Selección manual de ubicación (#299)
 
 El formulario de creación de incidentes incorpora un selector modal sobre
@@ -223,4 +241,25 @@ Validación local:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.map.IncidentMarkerIconCacheTest,cl.uct.ojociudadano.ui.map.IncidentMarkerSyncTest,cl.uct.ojociudadano.ui.map.MapLegendTest,cl.uct.ojociudadano.ui.map.MapScreenTest,cl.uct.ojociudadano.ui.map.MapCenterLocationFabTest
+```
+
+## Abrir el mapa desde el detalle del incidente (#306)
+
+La sección «Ubicación» del detalle de incidente, tanto en el flujo Ciudadano
+como en el Administrador, incorpora la acción «Ver en el mapa»:
+
+- La acción solo se muestra cuando el incidente tiene un identificador y
+  coordenadas geográficas válidas.
+- Al pulsarla se abre el mapa principal con la cámara centrada en el incidente,
+  un nivel de acercamiento cercano y su marcador seleccionado automáticamente.
+- La ruta del mapa recibe opcionalmente el identificador del incidente; abrir el
+  mapa desde la navegación habitual mantiene el comportamiento anterior.
+- Volver desde el mapa regresa al detalle del incidente que originó la acción.
+
+Validación local:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.reports.IncidentDetailMapActionTest,cl.uct.ojociudadano.ui.admin.AdminIncidentDetailScreenTest,cl.uct.ojociudadano.ui.map.MapScreenTest
 ```

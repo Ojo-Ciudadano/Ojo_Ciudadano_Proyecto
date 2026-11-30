@@ -1,6 +1,5 @@
 import {
   Controller,
-  Post,
   Get,
   Patch,
   Body,
@@ -19,12 +18,10 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
-  ApiExcludeEndpoint,
 } from '@nestjs/swagger';
 
 import { AuthGuard } from '@nestjs/passport';
 
-import { CreateUsuarioDto } from '../../application/dto/create-usuario.dto';
 import {
   ListarUsuariosDto,
   UsuariosPaginadosResponseDto,
@@ -38,7 +35,8 @@ import { UsuarioConRolesDto } from '../../application/dto/usuario-con-roles.dto'
 
 import { UsuariosService } from '../../application/services/usuarios.service';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
-import { Roles, Role } from '../../infrastructure/security/roles.decorator';
+import { Roles } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 @ApiTags('Usuarios')
 @Controller('usuarios')
@@ -107,14 +105,6 @@ export class UsuariosController {
   })
   async obtenerUsuarioPorId(@Param('id') id: string) {
     return this.usuariosService.obtenerUsuarioPorIdConRoles(id);
-  }
-
-  // Endpoint stub excluido de OpenAPI para no presentar como disponible una operación pendiente (#156)
-  @Post('registro')
-  @ApiExcludeEndpoint()
-  registrar(@Body() _createUsuarioDto: CreateUsuarioDto) {
-    // La implementación lógica real está en POST /auth/register
-    return { mensaje: 'Endpoint documentado' };
   }
 
   // Listar usuarios con paginación y filtro por rol (Issue #121)

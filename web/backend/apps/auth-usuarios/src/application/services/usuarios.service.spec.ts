@@ -1,96 +1,128 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+
+import { USUARIOS_REPOSITORY } from '../ports/usuarios.repository.port';
+import { Role } from '../../domain/roles/role.enum';
 import { UsuariosService } from './usuarios.service';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
-import { Role } from '../../infrastructure/security/roles.decorator';
 
 describe('UsuariosService', () => {
   let service: UsuariosService;
-  let prisma: PrismaService;
+  let module: TestingModule;
+
+  const usuariosRepository = {
+    buscarPorCorreo: jest.fn(),
+    buscarPorCorreoConRoles: jest.fn(),
+    crear: jest.fn(),
+    buscarPorIdConRoles: jest.fn(),
+    listar: jest.fn(),
+    obtenerPerfil: jest.fn(),
+    buscarOCrearRol: jest.fn(),
+    asignarRol: jest.fn(),
+    transaccion: jest.fn(),
+  };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    Object.values(usuariosRepository).forEach((mock) => mock.mockReset());
+
+    module = await Test.createTestingModule({
       providers: [
         UsuariosService,
         {
-          provide: PrismaService,
-          useValue: {
-            usuario: {
-              findUnique: jest.fn(),
-              create: jest.fn(),
-              findMany: jest.fn(),
-              count: jest.fn(),
-            },
-            $transaction: jest.fn(),
-            rol: {
-              upsert: jest.fn(),
-            },
-            usuarioRol: {
-              create: jest.fn(),
-            },
-          },
+          provide: USUARIOS_REPOSITORY,
+          useValue: usuariosRepository,
         },
       ],
     }).compile();
 
-    service = module.get<UsuariosService>(UsuariosService);
-    prisma = module.get<PrismaService>(PrismaService);
+    service = module.get(UsuariosService);
+  });
 
-    jest.clearAllMocks();
+  afterEach(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
-  // Pruebas del listado de usuarios (Issue #121)
+  describe('create', () => {
+    it('crea el usuario y asigna el rol CIUDADANO por defecto', async () => {
+      const usuario = {
+        id: 'usuario-1',
+        nombre: 'Juan',
+        email: 'juan@ejemplo.com',
+        passwordHash: 'hash',
+        telefono: null,
+        fechaRegistro: new Date('2026-10-01'),
+      };
+      usuariosRepository.crear.mockResolvedValue(usuario);
+      usuariosRepository.buscarOCrearRol.mockResolvedValue({
+        id: 'rol-ciudadano',
+        nombre: Role.CIUDADANO,
+      });
+
+      await expect(
+        service.create({
+          nombre: usuario.nombre,
+          email: usuario.email,
+          passwordHash: usuario.passwordHash,
+        }),
+      ).resolves.toEqual(usuario);
+
+      expect(usuariosRepository.crear).toHaveBeenCalledWith({
+        nombre: usuario.nombre,
+        email: usuario.email,
+        passwordHash: usuario.passwordHash,
+      });
+      expect(usuariosRepository.buscarOCrearRol).toHaveBeenCalledWith(
+        Role.CIUDADANO,
+      );
+      expect(usuariosRepository.asignarRol).toHaveBeenCalledWith(
+        usuario.id,
+        'rol-ciudadano',
+      );
+    });
+  });
+
   describe('listarUsuarios', () => {
-    it('debe devolver usuarios paginados sin información sensible', async () => {
-      const usuariosSimulados = [
+    it('devuelve usuarios paginados sin información sensible', async () => {
+      const usuarios = [
         {
           id: '1',
           nombre: 'Administrador',
           email: 'admin@ejemplo.com',
           telefono: null,
           fechaRegistro: new Date('2026-10-01'),
-          roles: [
-            {
-              rol: {
-                nombre: 'ADMIN',
-              },
-            },
-          ],
+          roles: [Role.ADMIN],
         },
       ];
-
-      jest.spyOn(prisma, '$transaction').mockResolvedValueOnce([
-        usuariosSimulados,
-        1,
-      ] as never);
+      usuariosRepository.listar.mockResolvedValue({ usuarios, total: 1 });
 
       const resultado = await service.listarUsuarios({
         page: 1,
         limit: 10,
       });
 
-      expect(resultado.data).toHaveLength(1);
-      expect(resultado.data[0].roles).toEqual(['ADMIN']);
-
+      expect(usuariosRepository.listar).toHaveBeenCalledWith({
+        skip: 0,
+        take: 10,
+        rol: undefined,
+      });
+      expect(resultado.data).toEqual(usuarios);
       expect(resultado.meta).toEqual({
         page: 1,
         limit: 10,
         total: 1,
         totalPages: 1,
       });
-
       expect(resultado.data[0]).not.toHaveProperty('passwordHash');
     });
 
-    it('debe aplicar el filtro ADMIN y calcular la paginación', async () => {
-      jest.spyOn(prisma, '$transaction').mockResolvedValueOnce([
-        [],
-        5,
-      ] as never);
+    it('aplica el filtro ADMIN y calcula la paginación', async () => {
+      usuariosRepository.listar.mockResolvedValue({ usuarios: [], total: 5 });
 
       const resultado = await service.listarUsuarios({
         page: 2,
@@ -98,34 +130,11 @@ describe('UsuariosService', () => {
         rol: Role.ADMIN,
       });
 
-      expect(prisma.usuario.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            roles: {
-              some: {
-                rol: {
-                  nombre: 'ADMIN',
-                },
-              },
-            },
-          },
-          skip: 2,
-          take: 2,
-        }),
-      );
-
-      expect(prisma.usuario.count).toHaveBeenCalledWith({
-        where: {
-          roles: {
-            some: {
-              rol: {
-                nombre: 'ADMIN',
-              },
-            },
-          },
-        },
+      expect(usuariosRepository.listar).toHaveBeenCalledWith({
+        skip: 2,
+        take: 2,
+        rol: Role.ADMIN,
       });
-
       expect(resultado.meta).toEqual({
         page: 2,
         limit: 2,
@@ -134,11 +143,8 @@ describe('UsuariosService', () => {
       });
     });
 
-    it('debe aplicar el filtro CIUDADANO', async () => {
-      jest.spyOn(prisma, '$transaction').mockResolvedValueOnce([
-        [],
-        2,
-      ] as never);
+    it('aplica el filtro CIUDADANO', async () => {
+      usuariosRepository.listar.mockResolvedValue({ usuarios: [], total: 2 });
 
       await service.listarUsuarios({
         page: 1,
@@ -146,38 +152,15 @@ describe('UsuariosService', () => {
         rol: Role.CIUDADANO,
       });
 
-      expect(prisma.usuario.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            roles: {
-              some: {
-                rol: {
-                  nombre: 'CIUDADANO',
-                },
-              },
-            },
-          },
-        }),
-      );
-
-      expect(prisma.usuario.count).toHaveBeenCalledWith({
-        where: {
-          roles: {
-            some: {
-              rol: {
-                nombre: 'CIUDADANO',
-              },
-            },
-          },
-        },
+      expect(usuariosRepository.listar).toHaveBeenCalledWith({
+        skip: 0,
+        take: 10,
+        rol: Role.CIUDADANO,
       });
     });
 
-    it('debe devolver una lista vacía cuando no hay resultados', async () => {
-      jest.spyOn(prisma, '$transaction').mockResolvedValueOnce([
-        [],
-        0,
-      ] as never);
+    it('devuelve una lista vacía cuando no hay resultados', async () => {
+      usuariosRepository.listar.mockResolvedValue({ usuarios: [], total: 0 });
 
       const resultado = await service.listarUsuarios({
         page: 1,
@@ -185,7 +168,6 @@ describe('UsuariosService', () => {
       });
 
       expect(resultado.data).toEqual([]);
-
       expect(resultado.meta).toEqual({
         page: 1,
         limit: 10,
@@ -195,131 +177,147 @@ describe('UsuariosService', () => {
     });
   });
 
-  // Pruebas del perfil autenticado (Issue #118)
   describe('obtenerMiPerfil', () => {
     const fechaRegistro = new Date('2026-10-01');
 
-    it('debe devolver el perfil de un CIUDADANO sin información sensible', async () => {
-      jest.spyOn(prisma.usuario, 'findUnique').mockResolvedValueOnce({
+    it('devuelve el perfil de un CIUDADANO sin información sensible', async () => {
+      const perfil = {
         id: 'usuario-1',
         nombre: 'Juan Pérez',
         email: 'juan@ejemplo.com',
         telefono: '912345678',
         fechaRegistro,
-        passwordHash: 'hash-secreto',
-        roles: [
-          {
-            rol: {
-              nombre: 'CIUDADANO',
-            },
-          },
-        ],
-      } as never);
+        roles: [Role.CIUDADANO],
+      };
+      usuariosRepository.obtenerPerfil.mockResolvedValue(perfil);
 
       const resultado = await service.obtenerMiPerfil('usuario-1');
 
-      expect(resultado).toEqual({
-        id: 'usuario-1',
-        nombre: 'Juan Pérez',
-        email: 'juan@ejemplo.com',
-        telefono: '912345678',
-        fechaRegistro,
-        roles: ['CIUDADANO'],
-      });
-
-      expect(resultado).not.toHaveProperty('passwordHash');
-
-      expect(prisma.usuario.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'usuario-1' },
-        }),
+      expect(usuariosRepository.obtenerPerfil).toHaveBeenCalledWith(
+        'usuario-1',
       );
-
-      // Verificar que Prisma no solicite el hash de la contraseña
-      const consulta = (prisma.usuario.findUnique as jest.Mock).mock.calls[0][0];
-
-      expect(consulta.select.passwordHash).toBeUndefined();
+      expect(resultado).toEqual(perfil);
+      expect(resultado).not.toHaveProperty('passwordHash');
     });
 
-    it('debe devolver el perfil de un ADMIN', async () => {
-      jest.spyOn(prisma.usuario, 'findUnique').mockResolvedValueOnce({
+    it('devuelve el perfil de un ADMIN', async () => {
+      usuariosRepository.obtenerPerfil.mockResolvedValue({
         id: 'usuario-admin',
         nombre: 'Administrador',
         email: 'admin@ejemplo.com',
         telefono: null,
         fechaRegistro,
-        roles: [
-          {
-            rol: {
-              nombre: 'ADMIN',
-            },
-          },
-        ],
-      } as never);
+        roles: [Role.ADMIN],
+      });
 
       const resultado = await service.obtenerMiPerfil('usuario-admin');
 
-      expect(resultado.roles).toEqual(['ADMIN']);
+      expect(resultado.roles).toEqual([Role.ADMIN]);
       expect(resultado.id).toBe('usuario-admin');
       expect(resultado).not.toHaveProperty('passwordHash');
     });
 
-    it('debe consultar los roles vigentes en la base de datos', async () => {
-      jest.spyOn(prisma.usuario, 'findUnique').mockResolvedValueOnce({
-        id: 'usuario-1',
-        nombre: 'Juan Pérez',
-        email: 'juan@ejemplo.com',
-        telefono: null,
-        fechaRegistro,
-        roles: [
-          {
-            rol: {
-              nombre: 'ADMIN',
-            },
-          },
-        ],
-      } as never);
-
-      const resultado = await service.obtenerMiPerfil('usuario-1');
-
-      // El rol devuelto corresponde a la consulta actual de Prisma
-      expect(resultado.roles).toEqual(['ADMIN']);
-    });
-
-    it('debe devolver 404 cuando el usuario no existe', async () => {
-      jest.spyOn(prisma.usuario, 'findUnique').mockResolvedValueOnce(null);
+    it('devuelve 404 cuando el usuario no existe', async () => {
+      usuariosRepository.obtenerPerfil.mockResolvedValue(null);
 
       await expect(
         service.obtenerMiPerfil('usuario-inexistente'),
       ).rejects.toThrow(NotFoundException);
     });
+  });
 
-    it('debe consultar únicamente el usuario identificado', async () => {
-      jest.spyOn(prisma.usuario, 'findUnique').mockResolvedValueOnce({
-        id: 'usuario-2',
-        nombre: 'María',
-        email: 'maria@ejemplo.com',
-        telefono: null,
-        fechaRegistro,
-        roles: [
-          {
-            rol: {
-              nombre: 'CIUDADANO',
-            },
-          },
-        ],
-      } as never);
+  describe('actualizarRolUsuario', () => {
+    const usuarioAdmin = {
+      id: 'usuario-admin',
+      nombre: 'Administrador',
+      email: 'admin@ejemplo.com',
+      passwordHash: 'hash',
+      telefono: null,
+      fechaRegistro: new Date('2026-10-01'),
+      roles: [
+        {
+          usuarioId: 'usuario-admin',
+          rolId: 'rol-admin',
+          rol: { id: 'rol-admin', nombre: Role.ADMIN },
+        },
+      ],
+    };
 
-      const resultado = await service.obtenerMiPerfil('usuario-2');
-
-      expect(prisma.usuario.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'usuario-2' },
+    it('mantiene la transacción y reemplaza los roles del usuario', async () => {
+      const transaccion = {
+        buscarPorIdConRoles: jest.fn().mockResolvedValue(usuarioAdmin),
+        buscarOCrearRol: jest.fn().mockResolvedValue({
+          id: 'rol-ciudadano',
+          nombre: Role.CIUDADANO,
         }),
+        eliminarRoles: jest.fn(),
+        asignarRol: jest.fn(),
+      };
+      usuariosRepository.transaccion.mockImplementation((operacion) =>
+        operacion(transaccion),
       );
 
-      expect(resultado.id).toBe('usuario-2');
-      expect(resultado.email).toBe('maria@ejemplo.com');
+      await expect(
+        service.actualizarRolUsuario(
+          usuarioAdmin.id,
+          Role.CIUDADANO,
+          'otro-admin',
+        ),
+      ).resolves.toEqual({
+        id: usuarioAdmin.id,
+        roles: [Role.CIUDADANO],
+      });
+
+      expect(usuariosRepository.transaccion).toHaveBeenCalledTimes(1);
+      expect(transaccion.eliminarRoles).toHaveBeenCalledWith(usuarioAdmin.id);
+      expect(transaccion.asignarRol).toHaveBeenCalledWith(
+        usuarioAdmin.id,
+        'rol-ciudadano',
+      );
+    });
+
+    it('impide que un administrador se quite su propio rol', async () => {
+      const transaccion = {
+        buscarPorIdConRoles: jest.fn().mockResolvedValue(usuarioAdmin),
+        buscarOCrearRol: jest.fn(),
+        eliminarRoles: jest.fn(),
+        asignarRol: jest.fn(),
+      };
+      usuariosRepository.transaccion.mockImplementation((operacion) =>
+        operacion(transaccion),
+      );
+
+      await expect(
+        service.actualizarRolUsuario(
+          usuarioAdmin.id,
+          Role.CIUDADANO,
+          usuarioAdmin.id,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(transaccion.buscarOCrearRol).not.toHaveBeenCalled();
+      expect(transaccion.eliminarRoles).not.toHaveBeenCalled();
+      expect(transaccion.asignarRol).not.toHaveBeenCalled();
+    });
+
+    it('devuelve 404 cuando el usuario no existe', async () => {
+      const transaccion = {
+        buscarPorIdConRoles: jest.fn().mockResolvedValue(null),
+        buscarOCrearRol: jest.fn(),
+        eliminarRoles: jest.fn(),
+        asignarRol: jest.fn(),
+      };
+      usuariosRepository.transaccion.mockImplementation((operacion) =>
+        operacion(transaccion),
+      );
+
+      await expect(
+        service.actualizarRolUsuario(
+          'usuario-inexistente',
+          Role.ADMIN,
+          'admin',
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

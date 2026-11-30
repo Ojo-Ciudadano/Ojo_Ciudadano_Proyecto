@@ -1,18 +1,24 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IncidentMap } from '../../components/map/IncidentMap'
+import {
+  CONFIGURACION_SIN_PRIORIDAD,
+  PRIORIDADES_VISUALES_MAPA,
+  type SolicitudEncuadreMapa,
+} from '../../components/map/mapConfig'
 import {
   ORIGEN_NAVEGACION_MAPA,
   construirRutaDetalleIncidente,
 } from '../../components/map/incidentPopup'
+import {
+  claveFiltrosUbicacionMapa,
+  resolverSolicitudEncuadreMapa,
+  type EstadoEncuadreMapa,
+} from '../../components/map/incidentMarkers'
+import { IncidentFilterBar } from '../../components/incidentes/IncidentFilterBar'
+import { CIUDADES_INCIDENTES } from '../../config/ciudadesIncidentes'
 import { useIncidentesMapa } from '../../hooks/useIncidentesMapa'
 import './IncidentMapPage.css'
-
-const LEYENDA = [
-  { color: '#dc2626', etiqueta: 'Prioridad alta' },
-  { color: '#f97316', etiqueta: 'Prioridad media' },
-  { color: '#1d4ed8', etiqueta: 'Prioridad baja' },
-]
 
 function resumenIncidentes(
   totalGeorreferenciados: number,
@@ -43,7 +49,7 @@ export function IncidentMapPage() {
     estados,
     categorias,
     hayFiltros,
-    cambiarFiltro,
+    cambiarFiltros,
     restablecerFiltros,
     incidenteSeleccionadoId,
     seleccionarIncidente,
@@ -65,6 +71,30 @@ export function IncidentMapPage() {
     [navigate],
   )
 
+  const claveUbicacion = claveFiltrosUbicacionMapa(filtros)
+  // Se inicializa con la clave actual para no encuadrar en la carga inicial.
+  const estadoEncuadreRef = useRef<EstadoEncuadreMapa>({
+    claveAplicada: claveUbicacion,
+    ultimoId: 0,
+  })
+  const [encuadre, setEncuadre] = useState<SolicitudEncuadreMapa | null>(null)
+
+  useEffect(() => {
+    // Solo una consulta terminada y sin error puede pedir encuadre. Los cambios
+    // de estado o categoría conservan la clave de ubicación y no lo disparan.
+    const resultado = resolverSolicitudEncuadreMapa(estadoEncuadreRef.current, {
+      claveUbicacion,
+      cargando,
+      error,
+      marcadores,
+    })
+    estadoEncuadreRef.current = resultado.estado
+
+    if (resultado.solicitud) {
+      setEncuadre(resultado.solicitud)
+    }
+  }, [cargando, error, claveUbicacion, marcadores])
+
   const mostrarVacio =
     !cargando && !error && totalGeorreferenciados === 0
 
@@ -79,60 +109,20 @@ export function IncidentMapPage() {
         </p>
       </header>
 
-      <div
-        className="mapa-filtros"
-        role="group"
-        aria-label="Filtros del mapa de incidentes"
-      >
-        <div className="mapa-filtro">
-          <label htmlFor="mapa-filtro-estado">Estado</label>
-
-          <select
-            id="mapa-filtro-estado"
-            value={filtros.estadoId}
-            onChange={(event) =>
-              cambiarFiltro('estadoId', event.target.value)
-            }
-          >
-            <option value="">Todos los estados</option>
-
-            {estados.map((estado) => (
-              <option key={estado.id} value={estado.id}>
-                {estado.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="mapa-filtro">
-          <label htmlFor="mapa-filtro-categoria">Categoría</label>
-
-          <select
-            id="mapa-filtro-categoria"
-            value={filtros.categoriaId}
-            onChange={(event) =>
-              cambiarFiltro('categoriaId', event.target.value)
-            }
-          >
-            <option value="">Todas las categorías</option>
-
-            {categorias.map((categoria) => (
-              <option key={categoria.id} value={categoria.id}>
-                {categoria.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          type="button"
-          className="mapa-restablecer"
-          onClick={restablecerFiltros}
-          disabled={!hayFiltros}
-        >
-          Restablecer filtros
-        </button>
-      </div>
+      <IncidentFilterBar
+        filtros={filtros}
+        ciudades={CIUDADES_INCIDENTES}
+        estados={estados}
+        categorias={categorias}
+        onChange={cambiarFiltros}
+        onLimpiar={restablecerFiltros}
+        disabled={cargando}
+        defaultExpanded
+        titulo="Filtros del mapa"
+        ariaLabel="Filtros del mapa de incidentes"
+        idPrefix="mapa-filtros"
+        className="mapa-filtros-barra"
+      />
 
       <div className="mapa-tarjeta" aria-busy={cargando}>
         <IncidentMap
@@ -140,6 +130,7 @@ export function IncidentMapPage() {
           selectedMarkerId={incidenteSeleccionadoId}
           onSelectMarker={seleccionarIncidente}
           onOpenIncidentDetail={handleOpenIncidentDetail}
+          encuadre={encuadre}
         />
 
         {cargando && (
@@ -193,18 +184,34 @@ export function IncidentMapPage() {
       </div>
 
       <div className="mapa-pie">
+        {/* La leyenda reutiliza la configuración de los marcadores para que
+            colores y símbolos no puedan divergir del mapa. El respaldo se
+            muestra aparte para no agregar una quinta prioridad oficial. */}
         <ul className="mapa-leyenda" aria-label="Leyenda de prioridades">
-          {LEYENDA.map((item) => (
-            <li key={item.etiqueta}>
+          {PRIORIDADES_VISUALES_MAPA.map((prioridad) => (
+            <li key={prioridad.categoria}>
               <span
-                className="mapa-leyenda__punto"
-                style={{ backgroundColor: item.color }}
+                className="mapa-leyenda__simbolo"
+                style={{ backgroundColor: prioridad.color }}
                 aria-hidden="true"
-              />
-              {item.etiqueta}
+              >
+                {prioridad.simbolo}
+              </span>
+              {prioridad.etiqueta}
             </li>
           ))}
         </ul>
+
+        <p className="mapa-leyenda__fallback">
+          <span
+            className="mapa-leyenda__simbolo mapa-leyenda__simbolo--sin-prioridad"
+            style={{ backgroundColor: CONFIGURACION_SIN_PRIORIDAD.color }}
+            aria-hidden="true"
+          >
+            {CONFIGURACION_SIN_PRIORIDAD.simbolo}
+          </span>
+          {CONFIGURACION_SIN_PRIORIDAD.etiqueta}
+        </p>
 
         <p className="mapa-nota">
           {resumenIncidentes(

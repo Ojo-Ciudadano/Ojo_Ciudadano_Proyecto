@@ -7,7 +7,9 @@ import { AxiosError, AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AUTH_UPSTREAM_PORT } from '../../application/ports/auth-upstream.port';
 import { AuthService } from '../../application/services/auth.service';
+import { HttpAuthUpstreamClient } from '../../infrastructure/clients/http-auth-upstream.client';
 import { HttpExceptionFilter } from '../filters/http-exception.filter';
 import { AuthController } from './auth.controller';
 
@@ -22,6 +24,11 @@ describe('AuthController - registro en API Gateway (#315)', () => {
       controllers: [AuthController],
       providers: [
         AuthService,
+        HttpAuthUpstreamClient,
+        {
+          provide: AUTH_UPSTREAM_PORT,
+          useExisting: HttpAuthUpstreamClient,
+        },
         {
           provide: HttpService,
           useValue: { request: httpRequestMock },

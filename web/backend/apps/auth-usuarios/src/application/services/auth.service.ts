@@ -1,19 +1,26 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import bcrypt from 'bcryptjs';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+
+import { ACCESS_TOKEN_GENERATOR } from '../ports/access-token-generator.port';
+import type { AccessTokenGenerator } from '../ports/access-token-generator.port';
+import { PASSWORD_HASHER } from '../ports/password-hasher.port';
+import type { PasswordHasher } from '../ports/password-hasher.port';
 import { UsuariosService } from './usuarios.service';
 import { CreateUsuarioDto } from '../dto/create-usuario.dto';
 import { LoginDto } from '../dto/login.dto';
 
-const SALT_ROUNDS = 10;
-
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
     private readonly usuariosService: UsuariosService,
+    @Inject(PASSWORD_HASHER)
+    private readonly passwordHasher: PasswordHasher,
+    @Inject(ACCESS_TOKEN_GENERATOR)
+    private readonly accessTokenGenerator: AccessTokenGenerator,
   ) {}
 
   async register(dto: CreateUsuarioDto) {
@@ -22,7 +29,7 @@ export class AuthService {
       throw new ConflictException('Ya existe una cuenta con ese correo');
     }
 
-    const passwordHash = bcrypt.hashSync(dto.password, SALT_ROUNDS);
+    const passwordHash = await this.passwordHasher.hash(dto.password);
 
     const usuario = await this.usuariosService.create({
       nombre: dto.nombre,
@@ -38,27 +45,21 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
 
-    const usuario = await this.prisma.usuario.findUnique({
-      where: { email },
-      include: {
-        roles: {
-          include: {
-            rol: true,
-          },
-        },
-      },
-    });
+    const usuario = await this.usuariosService.findByEmailConRoles(email);
 
     if (!usuario) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const isPasswordValid = await bcrypt.compare(password, usuario.passwordHash);
+    const isPasswordValid = await this.passwordHasher.verify(
+      password,
+      usuario.passwordHash,
+    );
     if (!isPasswordValid) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const listaRoles = usuario.roles.map((r) => r.rol.nombre);
+    const listaRoles = usuario.roles.map((relacion) => relacion.rol.nombre);
 
     const payload = {
       sub: usuario.id,
@@ -67,7 +68,7 @@ export class AuthService {
     };
 
     return {
-      access_token: await this.jwtService.signAsync(payload),
+      access_token: await this.accessTokenGenerator.generate(payload),
       token_type: 'Bearer',
       usuario: {
         id: usuario.id,

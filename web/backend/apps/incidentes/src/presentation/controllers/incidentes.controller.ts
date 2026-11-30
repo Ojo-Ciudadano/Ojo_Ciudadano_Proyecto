@@ -33,7 +33,8 @@ import { UpdatePrioridadDto } from '../../application/dto/update-prioridad.dto';
 import { IncidentesService } from '../../application/services/incidentes.service';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
-import { Role, Roles } from '../../infrastructure/security/roles.decorator';
+import { Roles } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { CurrentUser } from '../../infrastructure/security/current-user.decorator';
 import type { UsuarioAutenticado } from '../../infrastructure/security/current-user.decorator';
 

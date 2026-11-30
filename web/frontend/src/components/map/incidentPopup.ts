@@ -1,4 +1,4 @@
-import type { IncidentMapMarker } from './mapConfig'
+import { resolverPrioridadMapa, type IncidentMapMarker } from './mapConfig'
 
 /**
  * Utilidades del popup resumen de marcadores (#141) y navegación al detalle (#142).
@@ -23,6 +23,7 @@ export interface ResumenIncidentePopup {
   incidentId: string
   titulo: string
   categoria: string
+  prioridad: string
   estado: string
   fechaCreacion: string
 }
@@ -98,6 +99,17 @@ export function formatearFechaCreacion(valor?: string | null): string {
   return formateadorFecha.format(fecha)
 }
 
+/**
+ * Usa el mismo resolvedor que el marcador y la leyenda. Conserva el nivel
+ * numérico original para distinguir los niveles 1 y 2, agrupados como «Baja».
+ */
+export function formatearPrioridadPopup(prioridad?: number | null): string {
+  const { configuracion, nivelOriginal } = resolverPrioridadMapa(prioridad)
+  return nivelOriginal === null
+    ? configuracion.etiqueta
+    : `${configuracion.etiqueta} (nivel ${nivelOriginal})`
+}
+
 /** Resume los datos de un marcador para el popup, con respaldos legibles. */
 export function construirResumenIncidente(
   marcador: IncidentMapMarker,
@@ -106,6 +118,7 @@ export function construirResumenIncidente(
     incidentId: marcador.id,
     titulo: textoOpcional(marcador.titulo) ?? `Incidente ${marcador.id}`,
     categoria: textoOpcional(marcador.categoria) ?? TEXTO_CATEGORIA_DESCONOCIDA,
+    prioridad: formatearPrioridadPopup(marcador.prioridad),
     estado: textoOpcional(marcador.estado) ?? TEXTO_ESTADO_DESCONOCIDO,
     fechaCreacion: formatearFechaCreacion(marcador.fechaCreacion),
   }
@@ -117,6 +130,7 @@ export function construirCamposResumen(
 ): CampoResumenPopup[] {
   return [
     { etiqueta: 'Categoría', valor: resumen.categoria },
+    { etiqueta: 'Prioridad', valor: resumen.prioridad },
     { etiqueta: 'Estado', valor: resumen.estado },
     { etiqueta: 'Fecha de creación', valor: resumen.fechaCreacion },
   ]

@@ -1,12 +1,7 @@
 import { EvidenciaResponseDto } from '../dto/evidencia-response.dto';
+import type { EvidenciaMetadataEntity } from '../../domain/entities/incidente.entity';
 
-export interface EvidenciaMetadata {
-  id: string;
-  incidenteId: string;
-  tipoMime: string;
-  tamanoArchivo: number;
-  fechaCreacion: Date;
-}
+export type EvidenciaMetadata = EvidenciaMetadataEntity;
 
 export const evidenciaSelect = {
   id: true,

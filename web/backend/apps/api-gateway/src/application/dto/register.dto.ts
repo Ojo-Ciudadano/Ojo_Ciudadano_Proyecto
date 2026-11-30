@@ -10,7 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 
-export const TELEFONO_REGEX = /^\+?[0-9\s\-()]{7,20}$/;
+export const TELEFONO_REGEX = /^(?=(?:.*\d){7,15})\+?[0-9\s\-()]{7,20}$/;
 
 export class RegisterDto {
   @ApiProperty({

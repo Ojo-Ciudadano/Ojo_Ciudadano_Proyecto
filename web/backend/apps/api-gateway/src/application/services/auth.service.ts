@@ -1,64 +1,48 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { AxiosError } from 'axios';
-import { firstValueFrom } from 'rxjs';
+import { HttpException, Inject, Injectable } from '@nestjs/common';
+import {
+  AUTH_UPSTREAM_PORT,
+  AuthUpstreamResponseError,
+  AuthUpstreamUnavailableError,
+  type AuthUpstreamPort,
+} from '../ports/auth-upstream.port';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 
 /**
  * NO contiene lógica de negocio de autenticación
- * (eso vive en auth-usuarios, Tareas 3 y 4). Su única responsabilidad
- * es reenviar la petición y devolver la respuesta real del microservicio,
- * o lanzar un HttpException legible si el microservicio falla.
+ * (eso vive en auth-usuarios). Delega el transporte HTTP al puerto
+ * `AUTH_UPSTREAM_PORT` y traduce errores de upstream a `HttpException`.
  */
- 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-  private readonly authServiceUrl: string;
-
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.authServiceUrl = this.configService.get<string>(
-      'AUTH_SERVICE_URL',
-      'http://localhost:3001',
-    );
-  }
+    @Inject(AUTH_UPSTREAM_PORT)
+    private readonly authUpstream: AuthUpstreamPort,
+  ) {}
 
   async register(dto: RegisterDto) {
-    return this.forward('POST', '/auth/register', dto);
+    return this.forward('/auth/register', dto);
   }
 
   async login(dto: LoginDto) {
-    return this.forward('POST', '/auth/login', dto);
+    return this.forward('/auth/login', dto);
   }
 
-  private async forward(method: 'POST', path: string, body: unknown) {
-    const url = `${this.authServiceUrl}${path}`;
-    this.logger.log(`Proxied ${method} ${path} -> ${url}`);
-
+  private async forward(path: string, body: unknown) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.request({ method, url, data: body }),
-      );
-      return response.data;
+      return await this.authUpstream.post(path, body);
     } catch (error) {
-      const axiosError = error as AxiosError;
-
-      if (axiosError.response) {
-        // auth-usuarios respondió, pero con error (ej. 400 email duplicado)
-        // Se propaga tal cual para que el cliente vea el motivo real.
+      if (error instanceof AuthUpstreamResponseError) {
         throw new HttpException(
-          axiosError.response.data ?? 'Error en auth-usuarios',
-          axiosError.response.status,
+          error.data ?? 'Error en auth-usuarios',
+          error.status,
         );
       }
 
-      // auth-usuarios no respondió (caído, URL mal configurada, etc.)
-      this.logger.error(`No se pudo contactar a auth-usuarios: ${axiosError.message}`);
+      if (error instanceof AuthUpstreamUnavailableError) {
+        throw new HttpException('Auth service no disponible', 502);
+      }
+
       throw new HttpException('Auth service no disponible', 502);
     }
   }

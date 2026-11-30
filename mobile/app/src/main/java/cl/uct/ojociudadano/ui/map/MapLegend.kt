@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.map
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -49,6 +50,8 @@ internal fun MapLegendToggle(
                 modifier = Modifier.size(FilterChipDefaults.IconSize)
             )
         },
+        colors = mapFilterChipColors(),
+        border = mapFilterChipBorder(expanded),
         modifier = modifier.testTag(MapTestTags.LEGEND_TOGGLE)
     )
 }
@@ -70,8 +73,10 @@ internal fun MapLegendPanel(
             .fillMaxWidth()
             .testTag(MapTestTags.LEGEND_PANEL),
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = Spacing.medium, vertical = 12.dp),
@@ -159,7 +164,12 @@ private fun LegendStatusItem(
 ) {
     Row(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                MaterialTheme.shapes.small
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -185,7 +195,12 @@ private fun LegendPriorityItem(
 ) {
     Row(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.small)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                MaterialTheme.shapes.small
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -193,7 +208,11 @@ private fun LegendPriorityItem(
             modifier = Modifier
                 .size(20.dp)
                 .background(MaterialTheme.colorScheme.surface, CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(

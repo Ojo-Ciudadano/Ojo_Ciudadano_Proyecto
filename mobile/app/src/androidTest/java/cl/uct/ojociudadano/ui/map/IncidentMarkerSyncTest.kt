@@ -1,9 +1,11 @@
 package cl.uct.ojociudadano.ui.map
 
+import android.graphics.drawable.BitmapDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cl.uct.ojociudadano.domain.model.GeoCoordinate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -19,6 +21,7 @@ import org.osmdroid.views.overlay.Marker
 class IncidentMarkerSyncTest {
 
     private lateinit var mapView: MapView
+    private lateinit var iconCache: IncidentMarkerIconCache
 
     @Before
     fun setUp() {
@@ -29,6 +32,7 @@ class IncidentMarkerSyncTest {
                 context.getSharedPreferences("osmdroid-test", 0)
             )
             mapView = MapView(context)
+            iconCache = IncidentMarkerIconCache(context.resources)
         }
     }
 
@@ -54,6 +58,28 @@ class IncidentMarkerSyncTest {
         repeat(3) { sync(markers) }
 
         assertEquals(1, incidentMarkers().size)
+    }
+
+    @Test
+    fun changingThemeRecolorsExistingMarkerInPlace() {
+        val markers = listOf(
+            incidentMarker("first", status = "En revisión", priority = 3),
+            incidentMarker("second", status = "Resuelto", priority = 1)
+        )
+        sync(markers, selectedIncidentId = "first")
+        val marker = markerById("first")
+        val lightIcon = marker.icon as BitmapDrawable
+
+        sync(markers, selectedIncidentId = "first", darkTheme = true)
+
+        assertSame(marker, markerById("first"))
+        assertSame(marker, mapView.overlays.last())
+        assertTrue(marker.icon.intrinsicWidth > markerById("second").icon.intrinsicWidth)
+        assertFalse(lightIcon.bitmap.sameAs((marker.icon as BitmapDrawable).bitmap))
+
+        sync(markers, selectedIncidentId = "first")
+        assertSame(lightIcon, marker.icon)
+        assertEquals(4, iconCache.cachedIconCount)
     }
 
     @Test
@@ -141,6 +167,64 @@ class IncidentMarkerSyncTest {
     }
 
     @Test
+    fun nearbyMarkersAreGroupedIntoASingleClusterWhenEnabled() {
+        val markers = listOf(
+            IncidentMapMarker("first", -38.7359, -72.5904),
+            IncidentMapMarker("second", -38.7360, -72.5905)
+        )
+
+        sync(markers, clusterRadiusPx = 128.0)
+
+        val clusters = mapView.overlays.filterIsInstance<IncidentClusterMarker>()
+        assertEquals(1, clusters.size)
+        assertEquals(2, clusters.single().count)
+        assertEquals(listOf("first", "second"), clusters.single().clusterIds)
+        assertTrue(incidentMarkers().isEmpty())
+    }
+
+    @Test
+    fun changingTheFilteredMarkersRemovesStaleClusters() {
+        sync(
+            listOf(
+                IncidentMapMarker("first", -38.7359, -72.5904),
+                IncidentMapMarker("second", -38.7360, -72.5905)
+            ),
+            clusterRadiusPx = 128.0
+        )
+        assertEquals(1, mapView.overlays.filterIsInstance<IncidentClusterMarker>().size)
+
+        sync(listOf(IncidentMapMarker("first", -38.7359, -72.5904)), clusterRadiusPx = 128.0)
+
+        assertTrue(mapView.overlays.none { it is IncidentClusterMarker })
+        assertEquals(listOf("first"), incidentMarkers().map { it.relatedObject })
+    }
+
+    @Test
+    fun selectedMarkerIsGroupedAtFarZoomAndRestoredWhenPinsSeparate() {
+        val markers = listOf(
+            IncidentMapMarker("selected", -38.7359, -72.5904),
+            IncidentMapMarker("nearby-1", -38.7360, -72.5905),
+            IncidentMapMarker("nearby-2", -38.7361, -72.5906)
+        )
+
+        sync(markers, selectedIncidentId = "selected", clusterRadiusPx = 128.0)
+
+        val cluster = mapView.overlays.filterIsInstance<IncidentClusterMarker>().single()
+        assertEquals(3, cluster.count)
+        assertTrue(incidentMarkers().isEmpty())
+
+        onMainThread { mapView.controller.setZoom(22.0) }
+        sync(markers, selectedIncidentId = "selected", clusterRadiusPx = 1.0)
+
+        assertEquals(3, incidentMarkers().size)
+        assertTrue(
+            markerById("selected").icon.intrinsicWidth >
+                markerById("nearby-1").icon.intrinsicWidth
+        )
+        assertEquals("selected", (mapView.overlays.last() as Marker).relatedObject)
+    }
+
+    @Test
     fun userLocationMarkerIsCreatedOnceAndUpdatedInPlace() {
         onMainThread {
             syncUserLocationMarker(mapView, userLocation(-38.7359, -72.5904))
@@ -166,14 +250,15 @@ class IncidentMarkerSyncTest {
             syncUserLocationMarker(mapView, userLocation(-38.7359, -72.5904))
             syncIncidentMarkers(
                 mapView,
-                listOf(IncidentMapMarker("first", -38.7359, -72.5904))
+                listOf(IncidentMapMarker("first", -38.7359, -72.5904)),
+                iconCache = iconCache
             )
         }
 
         assertEquals(1, incidentMarkers().size)
         assertEquals(1, markerList().count { it.title == "Tu ubicación actual" })
 
-        onMainThread { syncIncidentMarkers(mapView, emptyList()) }
+        sync(emptyList())
 
         assertEquals(0, incidentMarkers().size)
         assertEquals(1, markerList().count { it.title == "Tu ubicación actual" })
@@ -225,14 +310,18 @@ class IncidentMarkerSyncTest {
     private fun sync(
         markers: List<IncidentMapMarker>,
         selectedIncidentId: String? = null,
-        cache: IncidentMarkerIconCache? = null
+        darkTheme: Boolean = false,
+        cache: IncidentMarkerIconCache = iconCache,
+        clusterRadiusPx: Double = 0.0
     ) {
         onMainThread {
             syncIncidentMarkers(
                 mapView = mapView,
                 desiredMarkers = markers,
                 selectedIncidentId = selectedIncidentId,
-                iconCache = cache ?: IncidentMarkerIconProvider.cacheFor(mapView.context)
+                darkTheme = darkTheme,
+                iconCache = cache,
+                clusterRadiusPx = clusterRadiusPx
             )
         }
     }

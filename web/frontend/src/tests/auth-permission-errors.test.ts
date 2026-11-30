@@ -9,7 +9,10 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import axios, {
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios'
 import {
   DEFAULT_PERMISSION_DENIED_MESSAGE,
   LOGIN_REDIRECT_PATH,
@@ -659,5 +662,29 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     await assert.rejects(() => pendingRequest)
 
     assert.equal(invalidatedEvents.length, 0)
+  })
+
+  it('preserva errores de cancelación de AbortController sin convertirlos en 500 ni invalidar la sesión', async () => {
+    startNewSession('token-valido-cancel', sampleUserA)
+
+    const invalidatedEvents: SessionInvalidatedEvent[] = []
+    onSessionInvalidated((event) => invalidatedEvents.push(event))
+
+    const controller = new AbortController()
+    apiClient.defaults.adapter = () =>
+      Promise.reject(new axios.CanceledError('canceled'))
+
+    controller.abort()
+
+    let capturedError: unknown
+    try {
+      await apiClient.get('/incidentes', { signal: controller.signal })
+    } catch (err) {
+      capturedError = err
+    }
+
+    assert.equal(axios.isCancel(capturedError), true)
+    assert.equal(invalidatedEvents.length, 0)
+    assert.equal(localStorage.getItem('access_token'), 'token-valido-cancel')
   })
 })

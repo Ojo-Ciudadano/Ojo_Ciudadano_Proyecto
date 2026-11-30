@@ -1,11 +1,18 @@
 import {
+  ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
-  ForbiddenException,
 } from '@nestjs/common';
-import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+
+import { USUARIOS_REPOSITORY } from '../ports/usuarios.repository.port';
+import type {
+  UsuarioAutenticacionEntity,
+  UsuarioEntity,
+} from '../../domain/entities/usuario.entity';
+import type { UsuariosRepository } from '../../domain/repositories/usuarios.repository';
 import { ListarUsuariosDto } from '../dto/listar-usuarios.dto';
-import { Role } from '../../infrastructure/security/roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 interface CrearUsuarioConHash {
   nombre: string;
@@ -14,67 +21,41 @@ interface CrearUsuarioConHash {
   telefono?: string;
 }
 
-const ROL_POR_DEFECTO = 'CIUDADANO';
+const ROL_POR_DEFECTO = Role.CIUDADANO;
 
 @Injectable()
 export class UsuariosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(USUARIOS_REPOSITORY)
+    private readonly usuariosRepository: UsuariosRepository,
+  ) {}
 
   // Buscar un usuario por su correo electrónico
-  async findByEmail(email: string) {
-    return this.prisma.usuario.findUnique({
-      where: { email },
-    });
+  findByEmail(email: string): Promise<UsuarioEntity | null> {
+    return this.usuariosRepository.buscarPorCorreo(email);
+  }
+
+  findByEmailConRoles(
+    email: string,
+  ): Promise<UsuarioAutenticacionEntity | null> {
+    return this.usuariosRepository.buscarPorCorreoConRoles(email);
   }
 
   // Crear un usuario y asignarle el rol CIUDADANO
-  async create(datos: CrearUsuarioConHash) {
-    const usuario = await this.prisma.usuario.create({
-      data: {
-        nombre: datos.nombre,
-        email: datos.email,
-        passwordHash: datos.passwordHash,
-        telefono: datos.telefono,
-      },
-    });
-
-    const rol = await this.prisma.rol.upsert({
-      where: { nombre: ROL_POR_DEFECTO },
-      update: {},
-      create: { nombre: ROL_POR_DEFECTO },
-    });
-
-    await this.prisma.usuarioRol.create({
-      data: {
-        usuarioId: usuario.id,
-        rolId: rol.id,
-      },
-    });
+  async create(datos: CrearUsuarioConHash): Promise<UsuarioEntity> {
+    const usuario = await this.usuariosRepository.crear(datos);
+    const rol = await this.usuariosRepository.buscarOCrearRol(
+      ROL_POR_DEFECTO,
+    );
+    await this.usuariosRepository.asignarRol(usuario.id, rol.id);
 
     return usuario;
   }
+
   // Obtener usuario por ID con sus roles vigentes (uso interno para validación entre microservicios)
   async obtenerUsuarioPorIdConRoles(usuarioId: string) {
-    const usuario = await this.prisma.usuario.findUnique({
-      where: {
-        id: usuarioId,
-      },
-      select: {
-        id: true,
-        nombre: true,
-        email: true,
-        telefono: true,
-        roles: {
-          select: {
-            rol: {
-              select: {
-                nombre: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const usuario =
+      await this.usuariosRepository.buscarPorIdConRoles(usuarioId);
 
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
@@ -88,6 +69,7 @@ export class UsuariosService {
       roles: usuario.roles.map((relacion) => relacion.rol.nombre),
     };
   }
+
   // Listar usuarios con paginación y filtro opcional por rol (Issue #121)
   async listarUsuarios(filtros: ListarUsuariosDto) {
     const page = filtros.page ?? 1;
@@ -95,61 +77,14 @@ export class UsuariosService {
 
     const skip = (page - 1) * limit;
 
-    const where = filtros.rol
-      ? {
-          roles: {
-            some: {
-              rol: {
-                nombre: filtros.rol,
-              },
-            },
-          },
-        }
-      : {};
-
-    const [usuarios, total] = await this.prisma.$transaction([
-      this.prisma.usuario.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: [
-          { fechaRegistro: 'desc' },
-          { id: 'asc' },
-        ],
-        select: {
-          id: true,
-          nombre: true,
-          email: true,
-          telefono: true,
-          fechaRegistro: true,
-          roles: {
-            select: {
-              rol: {
-                select: {
-                  nombre: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-
-      this.prisma.usuario.count({
-        where,
-      }),
-    ]);
-
-    const data = usuarios.map((usuario) => ({
-      id: usuario.id,
-      nombre: usuario.nombre,
-      email: usuario.email,
-      telefono: usuario.telefono,
-      fechaRegistro: usuario.fechaRegistro,
-      roles: usuario.roles.map((relacion) => relacion.rol.nombre),
-    }));
+    const { usuarios, total } = await this.usuariosRepository.listar({
+      skip,
+      take: limit,
+      rol: filtros.rol,
+    });
 
     return {
-      data,
+      data: usuarios,
       meta: {
         page,
         limit,
@@ -161,40 +96,13 @@ export class UsuariosService {
 
   // Obtener el perfil del usuario autenticado (Issue #118)
   async obtenerMiPerfil(usuarioId: string) {
-    const usuario = await this.prisma.usuario.findUnique({
-      where: {
-        id: usuarioId,
-      },
-      select: {
-        id: true,
-        nombre: true,
-        email: true,
-        telefono: true,
-        fechaRegistro: true,
-        roles: {
-          select: {
-            rol: {
-              select: {
-                nombre: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const usuario = await this.usuariosRepository.obtenerPerfil(usuarioId);
 
     if (!usuario) {
       throw new NotFoundException('Usuario no encontrado.');
     }
 
-    return {
-      id: usuario.id,
-      nombre: usuario.nombre,
-      email: usuario.email,
-      telefono: usuario.telefono,
-      fechaRegistro: usuario.fechaRegistro,
-      roles: usuario.roles.map((relacion) => relacion.rol.nombre),
-    };
+    return usuario;
   }
 
   // Cambiar el rol de un usuario (Issue #122)
@@ -203,24 +111,8 @@ export class UsuariosService {
     nuevoRol: Role,
     administradorId: string,
   ) {
-    // Ejecutar la actualización dentro de una transacción
-    return this.prisma.$transaction(async (tx) => {
-      // Buscar al usuario y sus roles actuales
-      const usuario = await tx.usuario.findUnique({
-        where: { id: usuarioId },
-        select: {
-          id: true,
-          roles: {
-            select: {
-              rol: {
-                select: {
-                  nombre: true,
-                },
-              },
-            },
-          },
-        },
-      });
+    return this.usuariosRepository.transaccion(async (repositorio) => {
+      const usuario = await repositorio.buscarPorIdConRoles(usuarioId);
 
       if (!usuario) {
         throw new NotFoundException('Usuario no encontrado.');
@@ -253,24 +145,9 @@ export class UsuariosService {
       }
 
       // Buscar o crear el rol solicitado
-      const rol = await tx.rol.upsert({
-        where: { nombre: nuevoRol },
-        update: {},
-        create: { nombre: nuevoRol },
-      });
-
-      // Eliminar los roles anteriores
-      await tx.usuarioRol.deleteMany({
-        where: { usuarioId },
-      });
-
-      // Asignar únicamente el nuevo rol
-      await tx.usuarioRol.create({
-        data: {
-          usuarioId,
-          rolId: rol.id,
-        },
-      });
+      const rol = await repositorio.buscarOCrearRol(nuevoRol);
+      await repositorio.eliminarRoles(usuarioId);
+      await repositorio.asignarRol(usuarioId, rol.id);
 
       // Respuesta sin información sensible
       return {

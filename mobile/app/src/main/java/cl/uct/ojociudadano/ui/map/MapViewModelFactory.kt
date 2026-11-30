@@ -7,7 +7,8 @@ import cl.uct.ojociudadano.domain.repository.LocationClient
 
 class MapViewModelFactory(
     private val incidentRepository: IncidentRepository,
-    private val locationClient: LocationClient = UnavailableLocationClient
+    private val locationClient: LocationClient = UnavailableLocationClient,
+    private val initialIncidentId: String? = null
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -15,7 +16,8 @@ class MapViewModelFactory(
         if (modelClass.isAssignableFrom(MapViewModel::class.java)) {
             return MapViewModel(
                 incidentRepository = incidentRepository,
-                locationClient = locationClient
+                locationClient = locationClient,
+                initialIncidentId = initialIncidentId
             ) as T
         }
 

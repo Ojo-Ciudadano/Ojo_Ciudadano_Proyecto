@@ -3,12 +3,13 @@ import { INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { FetchHttpProxyClient } from '../../infrastructure/clients/fetch-http-proxy.client';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
 import { ProxyController } from '../../presentation/controllers/proxy.controller';
+import { HTTP_PROXY_PORT } from '../ports/http-proxy.port';
 import { ProxyService } from './proxy.service';
 
 describe('ProxyService - filtros de incidentes (integracion)', () => {
@@ -17,7 +18,14 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ProxyService],
+      providers: [
+        FetchHttpProxyClient,
+        {
+          provide: HTTP_PROXY_PORT,
+          useExisting: FetchHttpProxyClient,
+        },
+        ProxyService,
+      ],
     }).compile();
 
     service = module.get<ProxyService>(ProxyService);
@@ -28,17 +36,6 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
     jest.restoreAllMocks();
   });
 
-  function crearMockResponse() {
-    const mockJson = jest.fn();
-    const mockStatus = jest.fn().mockReturnValue({ json: mockJson });
-    const mockRes = {
-      status: mockStatus,
-      json: mockJson,
-    } as unknown as Response;
-
-    return { mockJson, mockStatus, mockRes };
-  }
-
   it('reenvia los filtros de consulta incluyendo ciudad al microservicio de incidentes (#119, #315)', async () => {
     const datos = [{ id: 'inc-1' }];
 
@@ -48,7 +45,7 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       json: jest.fn().mockResolvedValue(datos),
     });
 
-    const mockReq = {
+    const response = await service.forward({
       path: '/api/v1/incidentes',
       query: {
         usuarioReportaId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12',
@@ -59,18 +56,14 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       },
       headers: { authorization: 'Bearer token-test' },
       method: 'GET',
-    } as unknown as Request;
-
-    const { mockJson, mockStatus, mockRes } = crearMockResponse();
-
-    await service.forward(mockReq, mockRes);
+    });
 
     expect(global.fetch).toHaveBeenCalledWith(
       'http://localhost:3002/incidentes?usuarioReportaId=b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12&estadoId=d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14&categoriaId=a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11&ciudad=Temuco&comuna=Padre+Las+Casas',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(mockStatus).toHaveBeenCalledWith(200);
-    expect(mockJson).toHaveBeenCalledWith(datos);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(datos);
   });
 
   it('reenvia ciudad y comuna combinados y conserva el resultado filtrado del microservicio (#315)', async () => {
@@ -82,7 +75,7 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       json: jest.fn().mockResolvedValue(datos),
     });
 
-    const mockReq = {
+    const response = await service.forward({
       path: '/api/v1/incidentes',
       query: {
         ciudad: 'Temuco',
@@ -90,18 +83,14 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       },
       headers: { authorization: 'Bearer token-test' },
       method: 'GET',
-    } as unknown as Request;
-
-    const { mockJson, mockStatus, mockRes } = crearMockResponse();
-
-    await service.forward(mockReq, mockRes);
+    });
 
     expect(global.fetch).toHaveBeenCalledWith(
       'http://localhost:3002/incidentes?ciudad=Temuco&comuna=Padre+Las+Casas',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(mockStatus).toHaveBeenCalledWith(200);
-    expect(mockJson).toHaveBeenCalledWith(datos);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(datos);
   });
 
   it('conserva el comportamiento vigente cuando se omite el filtro ciudad (#315)', async () => {
@@ -113,7 +102,7 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       json: jest.fn().mockResolvedValue(datos),
     });
 
-    const mockReq = {
+    const response = await service.forward({
       path: '/api/v1/incidentes',
       query: {
         estadoId: 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14',
@@ -121,18 +110,14 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       },
       headers: { authorization: 'Bearer token-test' },
       method: 'GET',
-    } as unknown as Request;
-
-    const { mockJson, mockStatus, mockRes } = crearMockResponse();
-
-    await service.forward(mockReq, mockRes);
+    });
 
     expect(global.fetch).toHaveBeenCalledWith(
       'http://localhost:3002/incidentes?estadoId=d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a14&comuna=Temuco',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(mockStatus).toHaveBeenCalledWith(200);
-    expect(mockJson).toHaveBeenCalledWith(datos);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(datos);
   });
 
   it('reenvia parametros repetidos sin concatenarlos con comas y omite cabeceras hop-by-hop', async () => {
@@ -142,7 +127,7 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
       json: jest.fn().mockResolvedValue([]),
     });
 
-    const mockReq = {
+    const response = await service.forward({
       path: '/api/v1/incidentes',
       query: {
         ciudad: ['Temuco', 'Villarrica'],
@@ -154,16 +139,12 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
         expect: '100-continue',
       },
       method: 'GET',
-    } as unknown as Request;
-
-    const { mockStatus, mockRes } = crearMockResponse();
-
-    await service.forward(mockReq, mockRes);
+    });
 
     const [url, options] = (global.fetch as jest.Mock).mock.calls[0];
     expect(url).toBe('http://localhost:3002/incidentes?ciudad=Temuco&ciudad=Villarrica');
     expect(options.headers).toEqual({ authorization: 'Bearer token-test' });
-    expect(mockStatus).toHaveBeenCalledWith(200);
+    expect(response.status).toBe(200);
   });
 });
 
@@ -224,6 +205,11 @@ describe('API Gateway HTTP - filtro ciudad y comuna en GET /api/v1/incidentes (#
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [ProxyController],
       providers: [
+        FetchHttpProxyClient,
+        {
+          provide: HTTP_PROXY_PORT,
+          useExisting: FetchHttpProxyClient,
+        },
         ProxyService,
         JwtAuthGuard,
         RolesGuard,
@@ -269,5 +255,16 @@ describe('API Gateway HTTP - filtro ciudad y comuna en GET /api/v1/incidentes (#
       .expect(200);
 
     expect(res.body).toHaveLength(3);
+  });
+
+  it('rechaza con 404 POST /api/v1/notificaciones desde el exterior (ruta solo interna entre microservicios)', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/notificaciones')
+      .send({
+        usuarioId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12',
+        incidenteId: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13',
+        mensaje: 'Notificación externa no autorizada',
+      })
+      .expect(404);
   });
 });

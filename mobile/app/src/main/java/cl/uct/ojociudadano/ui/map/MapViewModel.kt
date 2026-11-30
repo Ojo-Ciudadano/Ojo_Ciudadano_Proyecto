@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
  */
 class MapViewModel(
     private val incidentRepository: IncidentRepository,
-    private val locationClient: LocationClient = UnavailableLocationClient
+    private val locationClient: LocationClient = UnavailableLocationClient,
+    initialIncidentId: String? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MapUiState>(MapUiState.Loading)
@@ -37,6 +38,9 @@ class MapViewModel(
 
     private val _userLocation = MutableStateFlow<MapUserLocation?>(null)
     val userLocation = _userLocation.asStateFlow()
+
+    private val _incidentFocus = MutableStateFlow<MapIncidentFocus?>(null)
+    val incidentFocus = _incidentFocus.asStateFlow()
 
     private val _isLocatingUser = MutableStateFlow(false)
     val isLocatingUser = _isLocatingUser.asStateFlow()
@@ -52,6 +56,13 @@ class MapViewModel(
     private var locationJob: Job? = null
     private var filters = MapIncidentFilters()
 
+    /**
+     * Incidente solicitado al abrir el mapa desde un detalle. Solo se usa para
+     * la primera carga exitosa; las recargas posteriores conservan la selección
+     * vigente del usuario.
+     */
+    private val requestedIncidentId = initialIncidentId?.trim()?.takeIf { it.isNotEmpty() }
+
     init {
         loadIncidents()
     }
@@ -59,6 +70,7 @@ class MapViewModel(
     fun loadIncidents() {
         val previous = _uiState.value as? MapUiState.Success
         val previousSelectedId = previous?.selectedIncidentId
+            ?: requestedIncidentId.takeIf { previous == null }
         val previousFiltersVisible = previous?.filtersVisible ?: false
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -81,11 +93,16 @@ class MapViewModel(
                     filters = filters,
                     filtersVisible = previousFiltersVisible
                 )
-                _uiState.value = success.copy(
-                    selectedIncidentId = previousSelectedId?.takeIf { selectedId ->
-                        success.visibleMarkers.any { it.incidentId == selectedId }
+                val selectedId = previousSelectedId?.takeIf { selectedId ->
+                    success.visibleMarkers.any { it.incidentId == selectedId }
+                }
+                _uiState.value = success.copy(selectedIncidentId = selectedId)
+
+                if (previous == null && selectedId != null && selectedId == requestedIncidentId) {
+                    success.markers.firstOrNull { it.incidentId == selectedId }?.let {
+                        emitIncidentFocus(it)
                     }
-                )
+                }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -150,6 +167,15 @@ class MapViewModel(
         if (current.selectedIncidentId == null) return
 
         _uiState.value = current.copy(selectedIncidentId = null)
+    }
+
+    private fun emitIncidentFocus(marker: IncidentMapMarker) {
+        val nextRequestId = (_incidentFocus.value?.focusRequestId ?: 0L) + 1L
+        _incidentFocus.value = MapIncidentFocus(
+            incidentId = marker.incidentId,
+            coordinate = GeoCoordinate(marker.latitude, marker.longitude),
+            focusRequestId = nextRequestId
+        )
     }
 
     /**

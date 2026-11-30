@@ -52,6 +52,8 @@ async function bootstrap() {
     configService.get<string>('CORS_ORIGINS'),
   );
 
+  app.enableShutdownHooks();
+
   await app.listen(port);
   logger.log(
     `API Gateway corriendo en ${publicApiUrl}/api/v1 | Swagger en ${publicApiUrl}/${SWAGGER_DOCS_PATH} (CORS permitido para: ${allowedOrigins.join(', ')})`,

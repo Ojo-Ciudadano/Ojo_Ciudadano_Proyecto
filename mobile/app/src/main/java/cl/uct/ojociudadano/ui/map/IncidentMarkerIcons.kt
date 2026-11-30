@@ -11,33 +11,35 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.graphics.toArgb
 import cl.uct.ojociudadano.ui.theme.CitizenBlue
-import cl.uct.ojociudadano.ui.theme.incidentStatusTone
+import cl.uct.ojociudadano.ui.theme.DarkColorScheme
+import cl.uct.ojociudadano.ui.theme.IncidentTones
+import cl.uct.ojociudadano.ui.theme.LightColorScheme
 import kotlin.math.roundToInt
 
 /**
  * Caché en memoria de los íconos ya renderizados para los marcadores del mapa.
  *
- * Las combinaciones de estado, prioridad y selección son finitas; reutilizar la
+ * Las combinaciones de estado, prioridad, selección y tema son finitas. Reutilizar la
  * misma instancia evita crear bitmaps cada vez que osmdroid redibuja la capa de
  * marcadores o el estado de la pantalla se recompone.
  */
 internal class IncidentMarkerIconCache(private val resources: Resources) {
 
-    private val icons = HashMap<IncidentMarkerVisual, BitmapDrawable>()
+    private val icons = HashMap<Pair<IncidentMarkerVisual, Boolean>, BitmapDrawable>()
 
     /** Cantidad de íconos distintos renderizados; útil para verificar la caché. */
     val cachedIconCount: Int
         get() = icons.size
 
     /** Devuelve el ícono cacheado para [visual] o lo renderiza la primera vez. */
-    fun iconFor(visual: IncidentMarkerVisual): BitmapDrawable =
-        icons.getOrPut(visual) {
-            BitmapDrawable(resources, renderMarkerBitmap(visual)).apply {
+    fun iconFor(visual: IncidentMarkerVisual, darkTheme: Boolean = false): BitmapDrawable =
+        icons.getOrPut(visual to darkTheme) {
+            BitmapDrawable(resources, renderMarkerBitmap(visual, darkTheme)).apply {
                 isFilterBitmap = true
             }
         }
 
-    private fun renderMarkerBitmap(visual: IncidentMarkerVisual): Bitmap {
+    private fun renderMarkerBitmap(visual: IncidentMarkerVisual, darkTheme: Boolean): Bitmap {
         val metrics = resources.displayMetrics
         val density = metrics.density
         val width = (if (visual.selected) SELECTED_WIDTH_DP else NORMAL_WIDTH_DP) * density
@@ -66,10 +68,9 @@ internal class IncidentMarkerIconCache(private val resources: Resources) {
         canvas.drawPath(pinPath, fillPaint(Color.argb(45, 0, 0, 0)))
         canvas.restore()
 
-        // Se usan los mismos pares container/content que los badges de estado:
-        // el relleno claro identifica el estado y el borde/glifo oscuro garantiza
-        // legibilidad sobre el mapa.
-        val tone = incidentStatusTone(visual.status.backendName)
+        val tones = if (darkTheme) IncidentTones.Dark else IncidentTones.Light
+        val colors = if (darkTheme) DarkColorScheme else LightColorScheme
+        val tone = tones.status(visual.status.backendName)
         val fillColor = tone.container.toArgb()
         val contentColor = tone.content.toArgb()
 
@@ -78,7 +79,7 @@ internal class IncidentMarkerIconCache(private val resources: Resources) {
             // más grande para destacar sobre el resto de marcadores.
             canvas.drawPath(
                 pinPath,
-                strokePaint(CitizenBlue.toArgb(), SELECTED_OUTER_RING_DP * density)
+                strokePaint(colors.primary.toArgb(), SELECTED_OUTER_RING_DP * density)
             )
         }
         canvas.drawPath(
@@ -99,7 +100,7 @@ internal class IncidentMarkerIconCache(private val resources: Resources) {
 
         // Círculo central neutro: deja el glifo de prioridad legible sin alterar
         // el color que identifica el estado.
-        canvas.drawCircle(centerX, circleCenterY, radius * 0.55f, fillPaint(Color.WHITE))
+        canvas.drawCircle(centerX, circleCenterY, radius * 0.55f, fillPaint(colors.surface.toArgb()))
         val textPaint = fillPaint(contentColor).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
@@ -161,6 +162,97 @@ internal class IncidentMarkerIconCache(private val resources: Resources) {
 }
 
 /**
+ * Caché de los íconos que representan un clúster de incidentes.
+ *
+ * El contador es la única dimensión variable del ícono, por lo que basta con
+ * una entrada por cantidad distinta. El texto se abrevia a `999+` para que
+ * grupos muy numerosos sigan siendo legibles.
+ */
+internal class IncidentClusterIconCache(private val resources: Resources) {
+
+    private val icons = HashMap<Int, BitmapDrawable>()
+
+    /** Cantidad de íconos distintos renderizados; útil para verificar la caché. */
+    val cachedIconCount: Int
+        get() = icons.size
+
+    /** Devuelve el ícono cacheado para [count] o lo renderiza la primera vez. */
+    fun iconFor(count: Int): BitmapDrawable =
+        icons.getOrPut(count) {
+            BitmapDrawable(resources, renderClusterBitmap(count)).apply {
+                isFilterBitmap = true
+            }
+        }
+
+    private fun renderClusterBitmap(count: Int): Bitmap {
+        val density = resources.displayMetrics.density
+        val size = (CLUSTER_SIZE_DP * density).roundToInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            setDensity(
+                resources.displayMetrics.densityDpi.takeIf { it > 0 }
+                    ?: DEFAULT_DENSITY_DPI
+            )
+        }
+
+        val canvas = Canvas(bitmap)
+        val center = size / 2f
+        val radius = center - CLUSTER_PADDING_DP * density
+
+        // Sombra sutil para separar el clúster de mapas con colores claros.
+        canvas.drawCircle(
+            center,
+            center + density,
+            radius,
+            fillPaint(Color.argb(45, 0, 0, 0))
+        )
+        canvas.drawCircle(center, center, radius, fillPaint(Color.WHITE))
+        canvas.drawCircle(
+            center,
+            center,
+            radius - CLUSTER_BORDER_DP * density,
+            fillPaint(CitizenBlue.toArgb())
+        )
+
+        val label = if (count > MAX_DISPLAYED_COUNT) {
+            "$MAX_DISPLAYED_COUNT+"
+        } else {
+            count.toString()
+        }
+        val textPaint = fillPaint(Color.WHITE).apply {
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            textSize = when (label.length) {
+                1, 2 -> radius * 0.95f
+                3 -> radius * 0.72f
+                else -> radius * 0.56f
+            }
+        }
+        canvas.drawText(
+            label,
+            center,
+            center - (textPaint.ascent() + textPaint.descent()) / 2f,
+            textPaint
+        )
+
+        return bitmap
+    }
+
+    private fun fillPaint(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        style = Paint.Style.FILL
+        isDither = true
+    }
+
+    private companion object {
+        const val CLUSTER_SIZE_DP = 46f
+        const val CLUSTER_PADDING_DP = 2f
+        const val CLUSTER_BORDER_DP = 2.5f
+        const val MAX_DISPLAYED_COUNT = 999
+        const val DEFAULT_DENSITY_DPI = 160
+    }
+}
+
+/**
  * Proveedor del caché compartido por los mapas de la aplicación.
  *
  * Se recrea únicamente si cambia la densidad de pantalla, porque el tamaño en
@@ -169,7 +261,9 @@ internal class IncidentMarkerIconCache(private val resources: Resources) {
 internal object IncidentMarkerIconProvider {
 
     private var cache: IncidentMarkerIconCache? = null
+    private var clusterCache: IncidentClusterIconCache? = null
     private var densityDpi: Int = 0
+    private var clusterDensityDpi: Int = 0
 
     @Synchronized
     fun cacheFor(context: Context): IncidentMarkerIconCache {
@@ -181,6 +275,19 @@ internal object IncidentMarkerIconProvider {
         return IncidentMarkerIconCache(resources).also {
             cache = it
             densityDpi = currentDensity
+        }
+    }
+
+    @Synchronized
+    fun clusterCacheFor(context: Context): IncidentClusterIconCache {
+        val resources = context.applicationContext.resources
+        val currentDensity = resources.displayMetrics.densityDpi
+        val current = clusterCache
+        if (current != null && currentDensity == clusterDensityDpi) return current
+
+        return IncidentClusterIconCache(resources).also {
+            clusterCache = it
+            clusterDensityDpi = currentDensity
         }
     }
 }

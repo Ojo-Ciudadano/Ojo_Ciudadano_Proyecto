@@ -25,14 +25,16 @@ import {
   ARAUCANIA_BOUNDS,
   ARAUCANIA_CENTER,
   DEFAULT_ZOOM,
+  FIT_BOUNDS_MAX_ZOOM,
+  FIT_BOUNDS_PADDING,
   MAX_ZOOM,
   MIN_ZOOM,
   OSM_ATTRIBUTION,
   OSM_TILE_URL,
   TILE_ERROR_MESSAGE,
-  colorPorPrioridad,
   normalizarMarcadores,
   type IncidentMapMarker,
+  type SolicitudEncuadreMapa,
 } from './mapConfig'
 import {
   crearContenidoPopup,
@@ -40,8 +42,11 @@ import {
   resolverIncidenteNavegacion,
 } from './incidentPopup'
 import {
+  capturarViewportMapa,
+  crearElementoPrioridadMarcador,
   debeCerrarPopupMapa,
   sincronizarIncidenteSeleccionado,
+  type ViewportMapa,
 } from './incidentMarkers'
 import './IncidentMap.css'
 
@@ -72,20 +77,26 @@ interface IncidentMapProps {
   selectedMarkerId?: string | null
   /** Notifica cuando se abre o cierra el popup de un marcador. */
   onSelectMarker?: SelectorMarcador
+  /**
+   * Encuadre solicitado por un cambio de ubicación en `/mapa` (#321). Es
+   * opcional para que el inicio y el panel administrativo conserven su viewport.
+   */
+  encuadre?: SolicitudEncuadreMapa | null
   className?: string
 }
 
 /**
- * Icono DOM que reproduce el circleMarker original (radio 9, borde blanco de
- * 2 px y relleno por prioridad). MarkerCluster depende de `_icon` para
- * `zoomToShowLayer`, `getVisibleParent` y las animaciones, de modo que un
- * `L.Marker` con `DivIcon` es la alternativa compatible indicada para agrupar
- * sin perder la apariencia ni la reapertura de popups.
+ * Envuelve en un `DivIcon` la representación de prioridad construida por
+ * `incidentMarkers`. MarkerCluster depende de `_icon` para `zoomToShowLayer`,
+ * `getVisibleParent` y las animaciones, de modo que se conserva `L.Marker` con
+ * `L.divIcon` en lugar de volver al `circleMarker` incompatible.
+ *
+ * La clase de selección se agrega después al contenedor del icono, sin
+ * reconstruir el `DivIcon`: así se conserva el nodo enfocable y se evita un
+ * `setIcon` innecesario al abrir un popup con teclado.
  */
 function crearIconoIncidente(marcador: IncidentMapMarker): L.DivIcon {
-  const circulo = document.createElement('span')
-  circulo.className = 'incident-map__marker-circulo'
-  circulo.style.backgroundColor = colorPorPrioridad(marcador.prioridad)
+  const circulo = crearElementoPrioridadMarcador(marcador, document)
 
   return L.divIcon({
     className: 'incident-map__marker',
@@ -137,6 +148,7 @@ function ContenidoPopupSeguro({
 
 interface MarcadorIncidenteProps {
   marcador: IncidentMapMarker
+  seleccionado: boolean
   registrar: (id: string, layer: L.Marker | null) => void
   onPopupOpen: (id: string) => void
   onPopupClose: (id: string) => void
@@ -145,13 +157,18 @@ interface MarcadorIncidenteProps {
 
 function MarcadorIncidente({
   marcador,
+  seleccionado,
   registrar,
   onPopupOpen,
   onPopupClose,
   onVerDetalle,
 }: MarcadorIncidenteProps) {
+  const capaRef = useRef<L.Marker | null>(null)
   const asignarCapa = useCallback(
-    (layer: L.Marker | null) => registrar(marcador.id, layer),
+    (layer: L.Marker | null) => {
+      capaRef.current = layer
+      registrar(marcador.id, layer)
+    },
     [registrar, marcador.id],
   )
 
@@ -164,6 +181,22 @@ function MarcadorIncidente({
   )
 
   const icono = useMemo(() => crearIconoIncidente(marcador), [marcador])
+
+  // Leaflet hace foco en el contenedor del icono; modificar esa misma clase
+  // evita reemplazar el nodo y mantiene el estado visual de la selección.
+  useEffect(() => {
+    const elemento = capaRef.current?.getElement()
+    if (!elemento) {
+      return
+    }
+
+    elemento.classList.toggle(
+      'incident-map__marker--seleccionado',
+      seleccionado,
+    )
+    return () =>
+      elemento.classList.remove('incident-map__marker--seleccionado')
+  }, [seleccionado, icono])
 
   return (
     <Marker
@@ -198,6 +231,10 @@ interface SincronizadorMapaProps {
   ultimoIdMostradoRef: MutableRefObject<string | null>
   operacionPendienteRef: MutableRefObject<OperacionZoomPendiente | null>
   tokenOperacionRef: MutableRefObject<number>
+  encuadre?: SolicitudEncuadreMapa | null
+  ultimoEncuadreIdRef: MutableRefObject<number | null>
+  mapaRef: MutableRefObject<L.Map | null>
+  viewportRestauradoRef: MutableRefObject<ViewportMapa | null>
 }
 
 /** Mantiene el viewport, la selección y el popup sincronizados con las props. */
@@ -214,10 +251,24 @@ function SincronizadorMapa({
   ultimoIdMostradoRef,
   operacionPendienteRef,
   tokenOperacionRef,
+  encuadre,
+  ultimoEncuadreIdRef,
+  mapaRef,
+  viewportRestauradoRef,
 }: SincronizadorMapaProps) {
   const map = useMap()
 
   useEffect(() => {
+    mapaRef.current = map
+
+    // Un remontaje por error de tiles crea una instancia nueva de Leaflet:
+    // restaurar el viewport capturado evita volver al centro/zoom inicial.
+    const viewport = viewportRestauradoRef.current
+    if (viewport) {
+      viewportRestauradoRef.current = null
+      map.setView(viewport.centro, viewport.zoom, { animate: false })
+    }
+
     const contenedor = map.getContainer()
     contenedor.setAttribute('role', 'application')
     contenedor.setAttribute(
@@ -240,6 +291,9 @@ function SincronizadorMapa({
       cancelAnimationFrame(frame)
       resizeObserver?.disconnect()
       window.removeEventListener('resize', invalidateSize)
+      if (mapaRef.current === map) {
+        mapaRef.current = null
+      }
       // MarkerCluster no permite cancelar zoomToShowLayer: invalidar el token
       // hace inofensivo cualquier callback que llegue tras desmontar/reintentar.
       tokenOperacionRef.current += 1
@@ -250,6 +304,8 @@ function SincronizadorMapa({
   }, [
     map,
     retryKey,
+    mapaRef,
+    viewportRestauradoRef,
     tokenOperacionRef,
     operacionPendienteRef,
     ultimoIdSolicitadoRef,
@@ -373,6 +429,30 @@ function SincronizadorMapa({
     tokenOperacionRef,
   ])
 
+  useEffect(() => {
+    if (!encuadre || ultimoEncuadreIdRef.current === encuadre.id) {
+      return
+    }
+
+    ultimoEncuadreIdRef.current = encuadre.id
+
+    // El encuadre del filtro vigente gana sobre cualquier zoom de selección
+    // todavía pendiente: invalidar el token vuelve inofensivo su callback.
+    tokenOperacionRef.current += 1
+    operacionPendienteRef.current = null
+
+    map.fitBounds(encuadre.limites, {
+      padding: FIT_BOUNDS_PADDING,
+      maxZoom: FIT_BOUNDS_MAX_ZOOM,
+    })
+  }, [
+    map,
+    encuadre,
+    ultimoEncuadreIdRef,
+    tokenOperacionRef,
+    operacionPendienteRef,
+  ])
+
   return null
 }
 
@@ -406,6 +486,7 @@ export function IncidentMap({
   onOpenIncidentDetail,
   selectedMarkerId,
   onSelectMarker,
+  encuadre,
   className,
 }: IncidentMapProps) {
   const openPopupIncidentIdRef = useRef<string | null>(null)
@@ -416,6 +497,9 @@ export function IncidentMap({
   const ultimoIdMostradoRef = useRef<string | null>(null)
   const operacionPendienteRef = useRef<OperacionZoomPendiente | null>(null)
   const tokenOperacionRef = useRef(0)
+  const ultimoEncuadreIdRef = useRef<number | null>(null)
+  const mapaRef = useRef<L.Map | null>(null)
+  const viewportRestauradoRef = useRef<ViewportMapa | null>(null)
   const erroresTilesConsecutivosRef = useRef(0)
   const onSelectMarkerRef = useRef(onSelectMarker)
   const onOpenDetailRef = useRef(onOpenIncidentDetail)
@@ -443,6 +527,10 @@ export function IncidentMap({
     ultimoIdMostradoRef.current = null
     operacionPendienteRef.current = null
     tokenOperacionRef.current += 1
+    // Capturar el viewport real antes de desmontar permite restaurarlo en la
+    // instancia nueva. No se reinicia `ultimoEncuadreIdRef`: un remontaje por
+    // tiles no debe volver a encuadrar una petición que ya se aplicó.
+    viewportRestauradoRef.current = capturarViewportMapa(mapaRef.current)
     markerLayersRef.current = new Map<string, L.Marker>()
     clusterRef.current = null
     setTileError(false)
@@ -542,6 +630,7 @@ export function IncidentMap({
               <MarcadorIncidente
                 key={marcador.id}
                 marcador={marcador}
+                seleccionado={selectedMarkerId === marcador.id}
                 registrar={registrarMarcador}
                 onPopupOpen={manejarPopupOpen}
                 onPopupClose={manejarPopupClose}
@@ -563,6 +652,10 @@ export function IncidentMap({
             ultimoIdMostradoRef={ultimoIdMostradoRef}
             operacionPendienteRef={operacionPendienteRef}
             tokenOperacionRef={tokenOperacionRef}
+            encuadre={encuadre}
+            ultimoEncuadreIdRef={ultimoEncuadreIdRef}
+            mapaRef={mapaRef}
+            viewportRestauradoRef={viewportRestauradoRef}
           />
         </MapContainer>
       </MapErrorBoundary>
