@@ -11,4 +11,11 @@ class AppRoutesTest {
         assertNull(AppRoutes.incidentDetail(""))
         assertNull(AppRoutes.incidentDetail("   "))
     }
+
+    @Test
+    fun `blank and missing identifiers cannot build a map route`() {
+        assertNull(AppRoutes.mapIncident(null))
+        assertNull(AppRoutes.mapIncident(""))
+        assertNull(AppRoutes.mapIncident("   "))
+    }
 }

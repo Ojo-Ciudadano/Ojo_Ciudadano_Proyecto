@@ -555,6 +555,80 @@ class MapViewModelTest {
         assertTrue(model.uiState.value is MapUiState.Success)
     }
 
+    @Test
+    fun `requested incident is selected and focused after the initial load`() = runTest {
+        val repository = FakeIncidents(
+            rows = listOf(
+                incident("first"),
+                incident("second").copy(
+                    location = location(latitude = -38.74, longitude = -72.60)
+                )
+            )
+        )
+
+        val model = MapViewModel(repository, initialIncidentId = "second")
+
+        val success = model.uiState.value as MapUiState.Success
+        assertEquals("second", success.selectedIncidentId)
+        assertEquals("second", success.selectedMarker?.incidentId)
+        val focus = model.incidentFocus.value
+        assertEquals("second", focus?.incidentId)
+        assertEquals(-38.74, focus?.coordinate?.latitude ?: Double.NaN, 0.0)
+        assertEquals(-72.60, focus?.coordinate?.longitude ?: Double.NaN, 0.0)
+        assertEquals(1L, focus?.focusRequestId)
+        assertEquals(1, repository.allQueryCount)
+    }
+
+    @Test
+    fun `requested incident is focused only once and reloads keep the current selection`() = runTest {
+        val repository = FakeIncidents(rows = listOf(incident("first"), incident("second")))
+        val model = MapViewModel(repository, initialIncidentId = "second")
+        val initialFocus = model.incidentFocus.value
+
+        model.loadIncidents()
+
+        val success = model.uiState.value as MapUiState.Success
+        assertEquals("second", success.selectedIncidentId)
+        assertEquals(initialFocus, model.incidentFocus.value)
+        assertEquals(2, repository.allQueryCount)
+    }
+
+    @Test
+    fun `reload after clearing the requested selection does not select it again`() = runTest {
+        val repository = FakeIncidents(rows = listOf(incident("first"), incident("second")))
+        val model = MapViewModel(repository, initialIncidentId = "second")
+        model.clearSelection()
+
+        model.loadIncidents()
+
+        val success = model.uiState.value as MapUiState.Success
+        assertNull(success.selectedIncidentId)
+    }
+
+    @Test
+    fun `unknown requested incident leaves the map without selection or focus`() = runTest {
+        val model = MapViewModel(
+            incidentRepository = FakeIncidents(rows = listOf(incident("first"))),
+            initialIncidentId = "missing"
+        )
+
+        val success = model.uiState.value as MapUiState.Success
+        assertNull(success.selectedIncidentId)
+        assertNull(model.incidentFocus.value)
+    }
+
+    @Test
+    fun `blank requested incident behaves like a regular map opening`() = runTest {
+        val model = MapViewModel(
+            incidentRepository = FakeIncidents(rows = listOf(incident("first"))),
+            initialIncidentId = "   "
+        )
+
+        val success = model.uiState.value as MapUiState.Success
+        assertNull(success.selectedIncidentId)
+        assertNull(model.incidentFocus.value)
+    }
+
     private fun incident(id: String) = Incident(
         id = id,
         title = "Poste caído",

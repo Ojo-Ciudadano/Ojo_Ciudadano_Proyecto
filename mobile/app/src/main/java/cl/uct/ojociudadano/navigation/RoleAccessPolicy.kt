@@ -21,6 +21,7 @@ object RoleAccessPolicy {
         AppRoutes.CREATE_REPORT to setOf(InitialDestination.CITIZEN),
         AppRoutes.NOTIFICATIONS to setOf(InitialDestination.CITIZEN),
         AppRoutes.MAP to setOf(InitialDestination.CITIZEN),
+        AppRoutes.MAP_INCIDENT to setOf(InitialDestination.CITIZEN),
         AppRoutes.PROFILE to setOf(InitialDestination.CITIZEN, InitialDestination.ADMINISTRATOR)
     )
 
@@ -32,6 +33,8 @@ object RoleAccessPolicy {
             route != null && adminIncidentRoute.matches(route) -> AppRoutes.ADMIN_INCIDENT_DETAIL
             route == AppRoutes.INCIDENT_DETAIL -> route
             route != null && incidentRoute.matches(route) -> AppRoutes.INCIDENT_DETAIL
+            route == AppRoutes.MAP_INCIDENT -> route
+            route != null && mapIncidentRoute.matches(route) -> AppRoutes.MAP_INCIDENT
             else -> route
         }
         return resolveInitialDestination(state) in audiences[destination].orEmpty()
@@ -43,4 +46,5 @@ object RoleAccessPolicy {
 
     private val incidentRoute = Regex("incident/[^/?#]+")
     private val adminIncidentRoute = Regex("admin/incidents/[^/?#]+")
+    private val mapIncidentRoute = Regex("map\\?incidentId=[^/?#&]+")
 }

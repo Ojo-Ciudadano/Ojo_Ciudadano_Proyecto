@@ -18,9 +18,14 @@ import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.ui.components.IncidentPriorityBadge
 import cl.uct.ojociudadano.ui.components.IncidentStatusBadge
 import cl.uct.ojociudadano.ui.theme.Spacing
+import cl.uct.ojociudadano.domain.model.isValidGeographicCoordinate
 
 @Composable
-fun IncidentDetailScreen(id: String, onBack: () -> Unit) {
+fun IncidentDetailScreen(
+    id: String,
+    onBack: () -> Unit,
+    onViewOnMap: ((String) -> Unit)? = null
+) {
     val application = LocalContext.current.applicationContext as OjoCiudadanoApplication
     val model: IncidentDetailViewModel = viewModel(key = "detail:$id", factory = remember(application, id) {
         object : ViewModelProvider.Factory {
@@ -37,14 +42,26 @@ fun IncidentDetailScreen(id: String, onBack: () -> Unit) {
         } else Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.page), verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
             IncidentLoadState(state.status, model::load)
             state.incident?.let { incident ->
-                IncidentInformation(incident)
+                IncidentInformation(
+                    incident = incident,
+                    onViewOnMap = onViewOnMap?.let { callback ->
+                        { callback(incident.id) }
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-internal fun IncidentInformation(incident: Incident) {
+internal fun IncidentInformation(
+    incident: Incident,
+    onViewOnMap: (() -> Unit)? = null
+) {
+    val location = incident.location
+    val canOpenOnMap = incident.id.isNotBlank() &&
+        isValidGeographicCoordinate(location.latitude, location.longitude)
+
     Text(incident.category.name, color = MaterialTheme.colorScheme.primary)
     Text(incident.title, style = MaterialTheme.typography.headlineSmall)
     IncidentStatusBadge(incident.status.name)
@@ -54,8 +71,16 @@ internal fun IncidentInformation(incident: Incident) {
     Text(incident.description, style = MaterialTheme.typography.bodyLarge)
     HorizontalDivider()
     Text("Ubicación", style = MaterialTheme.typography.titleMedium)
-    Text(listOfNotNull(incident.location.referenceAddress, incident.location.commune, incident.location.region)
+    Text(listOfNotNull(location.referenceAddress, location.commune, location.region)
         .filter { it.isNotBlank() }.joinToString(" · "))
+    if (canOpenOnMap && onViewOnMap != null) {
+        OutlinedButton(
+            onClick = onViewOnMap,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Ver en el mapa")
+        }
+    }
     Text("Reportado el "+incidentDate(incident.createdAt), style = MaterialTheme.typography.bodySmall)
     Text("Actualizado el "+incidentDate(incident.updatedAt), style = MaterialTheme.typography.bodySmall)
 }

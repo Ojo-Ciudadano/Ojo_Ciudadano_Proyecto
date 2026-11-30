@@ -12,6 +12,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.navOptions
 import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.data.session.SessionState
@@ -56,6 +58,8 @@ object AppRoutes {
     const val CREATE_REPORT = "create_report"
     const val NOTIFICATIONS = "notifications"
     const val MAP = "map"
+    const val MAP_INCIDENT = "map?incidentId={incidentId}"
+    const val MAP_INCIDENT_ID_ARG = "incidentId"
     const val PROFILE = "profile"
     const val REGISTER = "register"
     const val LOGIN = "login"
@@ -69,6 +73,17 @@ object AppRoutes {
     fun incidentDetail(id: String?): String? {
         val normalized = id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return "incident/${Uri.encode(normalized)}"
+    }
+
+    /**
+     * Construye la ruta del mapa centrada en un incidente concreto.
+     *
+     * Devuelve `null` cuando no hay un identificador utilizable, de modo que el
+     * detalle no ofrece una acción que terminaría en el mapa sin objetivo.
+     */
+    fun mapIncident(id: String?): String? {
+        val normalized = id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return "$MAP?$MAP_INCIDENT_ID_ARG=${Uri.encode(normalized)}"
     }
 }
 
@@ -91,7 +106,11 @@ fun AppNavigation(
         AppRoutes.incidentDetail(id)?.let(::navigate)
     }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    val currentDestinationRoute = navBackStackEntry?.destination?.route
+    val currentRoute = when (currentDestinationRoute) {
+        AppRoutes.MAP_INCIDENT -> AppRoutes.MAP
+        else -> currentDestinationRoute
+    }
     fun navigateToHome() {
         if (!RoleAccessPolicy.allows(sessionManager.state.value, AppRoutes.HOME)) return
         if (!navController.popBackStack(AppRoutes.HOME, inclusive = false)) {
@@ -214,6 +233,9 @@ fun AppNavigation(
                         ) {
                             navController.navigate(AppRoutes.ADMIN_INCIDENTS) { launchSingleTop = true }
                         }
+                    },
+                    onViewOnMap = { incidentId ->
+                        AppRoutes.mapIncident(incidentId)?.let(::navigate)
                     }
                 )
             }
@@ -250,7 +272,13 @@ fun AppNavigation(
                 )
             }
             protectedComposable(sessionManager, navController, AppRoutes.INCIDENT_DETAIL) { entry ->
-                IncidentDetailScreen(entry.arguments?.getString("id").orEmpty(), onBack = { navController.navigateUp() })
+                IncidentDetailScreen(
+                    id = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { navController.navigateUp() },
+                    onViewOnMap = { incidentId ->
+                        AppRoutes.mapIncident(incidentId)?.let(::navigate)
+                    }
+                )
             }
             protectedComposable(sessionManager, navController, AppRoutes.CREATE_REPORT) {
                 CreateReportScreen(
@@ -273,8 +301,22 @@ fun AppNavigation(
                     }
                 )
             }
-            protectedComposable(sessionManager, navController, AppRoutes.MAP) {
-                MapScreen(onIncidentDetail = ::navigateToIncidentDetail)
+            protectedComposable(
+                sessionManager,
+                navController,
+                AppRoutes.MAP_INCIDENT,
+                arguments = listOf(
+                    navArgument(AppRoutes.MAP_INCIDENT_ID_ARG) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { entry ->
+                MapScreen(
+                    initialIncidentId = entry.arguments?.getString(AppRoutes.MAP_INCIDENT_ID_ARG),
+                    onIncidentDetail = ::navigateToIncidentDetail
+                )
             }
             protectedComposable(sessionManager, navController, AppRoutes.PROFILE) {
                 ProfileScreen(
@@ -323,5 +365,6 @@ fun AppNavigation(
 
 private val citizenRoutes = setOf(
     AppRoutes.HOME, AppRoutes.REPORTS, AppRoutes.CREATE_REPORT,
-    AppRoutes.NOTIFICATIONS, AppRoutes.MAP, AppRoutes.PROFILE, AppRoutes.INCIDENT_DETAIL
+    AppRoutes.NOTIFICATIONS, AppRoutes.MAP, AppRoutes.MAP_INCIDENT,
+    AppRoutes.PROFILE, AppRoutes.INCIDENT_DETAIL
 )

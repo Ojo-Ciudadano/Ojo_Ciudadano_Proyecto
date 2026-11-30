@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Incident
+import cl.uct.ojociudadano.domain.model.isValidGeographicCoordinate
 import cl.uct.ojociudadano.ui.components.CitizenHeader
 import cl.uct.ojociudadano.ui.components.CitizenMessage
 import cl.uct.ojociudadano.ui.components.LoadingContent
@@ -39,7 +40,11 @@ import cl.uct.ojociudadano.ui.components.IncidentCardSurface
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 @Composable
-fun AdminIncidentDetailScreen(id: String?, onBack: () -> Unit) {
+fun AdminIncidentDetailScreen(
+    id: String?,
+    onBack: () -> Unit,
+    onViewOnMap: ((String) -> Unit)? = null
+) {
     val application = LocalContext.current.applicationContext as OjoCiudadanoApplication
     // The navigation entry owns this ViewModel. Restored route arguments recreate it
     // after process death; recompositions and configuration changes reuse it.
@@ -73,7 +78,8 @@ fun AdminIncidentDetailScreen(id: String?, onBack: () -> Unit) {
         onRetryHistory = model::retryHistory,
         onSelectStatus = model::selectStatus, onObservationChanged = model::editObservation,
         onConfirmChange = model::confirmChange, onCancelChange = model::cancelChange,
-        onRetrySynchronization = model::retrySynchronization)
+        onRetrySynchronization = model::retrySynchronization,
+        onViewOnMap = onViewOnMap)
 }
 
 @Composable
@@ -89,7 +95,8 @@ fun AdminIncidentDetailContent(
     onObservationChanged: (String) -> Unit = {},
     onConfirmChange: () -> Unit = {},
     onCancelChange: () -> Unit = {},
-    onRetrySynchronization: () -> Unit = {}
+    onRetrySynchronization: () -> Unit = {},
+    onViewOnMap: ((String) -> Unit)? = null
 ) {
     if (state.selectedStatus != null && onSelectStatus != null) {
         AlertDialog(
@@ -160,7 +167,12 @@ fun AdminIncidentDetailContent(
                             }
                         }
                     }
-                    AdminIncidentInformation(it)
+                    AdminIncidentInformation(
+                        incident = it,
+                        onViewOnMap = onViewOnMap?.let { callback ->
+                            { callback(it.id) }
+                        }
+                    )
                     AdminIncidentAssignmentSection(
                         assignment = it.activeAssignment,
                         state = state,
@@ -182,7 +194,10 @@ fun AdminIncidentDetailContent(
 }
 
 @Composable
-private fun AdminIncidentInformation(incident: Incident) {
+private fun AdminIncidentInformation(
+    incident: Incident,
+    onViewOnMap: (() -> Unit)? = null
+) {
     DetailSection("Identificación") {
         Text(
             incident.title.ifBlank { "Incidente" },
@@ -198,14 +213,22 @@ private fun AdminIncidentInformation(incident: Incident) {
     }
     DetailSection("Ubicación") {
         val location = incident.location
+        val hasValidCoordinates =
+            isValidGeographicCoordinate(location.latitude, location.longitude)
         DetailField("Dirección", location.referenceAddress)
         if (location.sector.isNotBlank()) DetailField("Sector", location.sector)
         if (location.commune.isNotBlank()) DetailField("Comuna", location.commune)
         if (location.region.isNotBlank()) DetailField("Región", location.region)
-        if (location.latitude.isFinite() && location.latitude in -90.0..90.0 &&
-            location.longitude.isFinite() && location.longitude in -180.0..180.0
-        ) {
+        if (hasValidCoordinates) {
             DetailField("Coordenadas", "${location.latitude}, ${location.longitude}")
+            if (incident.id.isNotBlank() && onViewOnMap != null) {
+                OutlinedButton(
+                    onClick = onViewOnMap,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ver en el mapa")
+                }
+            }
         }
     }
     DetailSection("Fechas") {

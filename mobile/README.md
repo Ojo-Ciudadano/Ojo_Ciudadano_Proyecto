@@ -242,3 +242,24 @@ Validación local:
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.map.IncidentMarkerIconCacheTest,cl.uct.ojociudadano.ui.map.IncidentMarkerSyncTest,cl.uct.ojociudadano.ui.map.MapLegendTest,cl.uct.ojociudadano.ui.map.MapScreenTest,cl.uct.ojociudadano.ui.map.MapCenterLocationFabTest
 ```
+
+## Abrir el mapa desde el detalle del incidente (#306)
+
+La sección «Ubicación» del detalle de incidente, tanto en el flujo Ciudadano
+como en el Administrador, incorpora la acción «Ver en el mapa»:
+
+- La acción solo se muestra cuando el incidente tiene un identificador y
+  coordenadas geográficas válidas.
+- Al pulsarla se abre el mapa principal con la cámara centrada en el incidente,
+  un nivel de acercamiento cercano y su marcador seleccionado automáticamente.
+- La ruta del mapa recibe opcionalmente el identificador del incidente; abrir el
+  mapa desde la navegación habitual mantiene el comportamiento anterior.
+- Volver desde el mapa regresa al detalle del incidente que originó la acción.
+
+Validación local:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.reports.IncidentDetailMapActionTest,cl.uct.ojociudadano.ui.admin.AdminIncidentDetailScreenTest,cl.uct.ojociudadano.ui.map.MapScreenTest
+```

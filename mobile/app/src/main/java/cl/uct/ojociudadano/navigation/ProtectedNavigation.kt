@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -29,9 +30,10 @@ internal fun NavGraphBuilder.protectedComposable(
     sessionManager: SessionManager,
     navController: NavHostController,
     route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
 ) {
-    composable(route) { entry ->
+    composable(route, arguments) { entry ->
         val state by sessionManager.state.collectAsState()
         if (RoleAccessPolicy.allows(state, route)) {
             content(entry)
