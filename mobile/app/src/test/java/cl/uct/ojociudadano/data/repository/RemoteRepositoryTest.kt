@@ -2,6 +2,9 @@ package cl.uct.ojociudadano.data.repository
 
 import cl.uct.ojociudadano.data.model.CreateIncidentInput
 import cl.uct.ojociudadano.data.model.CreateIncidentLocationInput
+import cl.uct.ojociudadano.data.media.CompressedEvidence
+import cl.uct.ojociudadano.data.media.EvidenceImageCompressor
+import cl.uct.ojociudadano.data.model.EvidenceUploadConstraints
 import cl.uct.ojociudadano.data.model.IncidentFilters
 import cl.uct.ojociudadano.data.model.Notification
 import cl.uct.ojociudadano.data.remote.ApiService
@@ -18,11 +21,23 @@ import cl.uct.ojociudadano.data.remote.dto.NotificationDto
 import cl.uct.ojociudadano.data.session.TokenSnapshot
 import cl.uct.ojociudadano.data.session.testSession
 import cl.uct.ojociudadano.data.session.testSessionManager
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import java.io.File
+import kotlinx.coroutines.test.runCurrent
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.Response
+import retrofit2.HttpException
 import cl.uct.ojociudadano.data.remote.dto.*
+import cl.uct.ojociudadano.data.remote.error.ApiException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import okio.Buffer
 import org.junit.Test
 import cl.uct.ojociudadano.data.remote.dto.RegisterRequestDto
 import cl.uct.ojociudadano.data.remote.dto.RegisterResponseDto
@@ -247,9 +262,9 @@ class RemoteRepositoryTest {
         val apiService = FakeApiService(
             notifications = listOf(sampleNotificationDto())
         )
-        val repository = RemoteNotificationRepository(apiService, testSessionManager())
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
 
-        val notifications = repository.getNotifications()
+        val notifications = repository.refresh()
 
         assertEquals(testSession().accessToken, apiService.lastNotificationsSession?.value)
         assertEquals(1, notifications.size)
@@ -266,11 +281,218 @@ class RemoteRepositoryTest {
     @Test
     fun `getNotifications maps empty response to empty list`() = runTest {
         val apiService = FakeApiService(notifications = emptyList())
-        val repository = RemoteNotificationRepository(apiService, testSessionManager())
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
 
-        val notifications = repository.getNotifications()
+        val notifications = repository.refresh()
 
         assertEquals(emptyList<Notification>(), notifications)
+    }
+
+    @Test
+    fun `markAsRead forwards the id and token and updates the unread count`() = runTest {
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto()))
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+        repository.refresh()
+        assertEquals(1, repository.unreadCount.value)
+
+        repository.markAsRead("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+
+        assertEquals("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", apiService.lastMarkReadId)
+        assertEquals(testSession().accessToken, apiService.lastMarkReadSession?.value)
+        assertTrue(repository.notifications.value.single().isRead)
+        assertEquals(0, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `markAsRead keeps the notification unread when the backend rejects it`() = runTest {
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto()))
+            .apply { markReadStatus = 404 }
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+        repository.refresh()
+
+        val failure = runCatching {
+            repository.markAsRead("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+        }.exceptionOrNull()
+
+        assertTrue(failure is ApiException.Http)
+        assertFalse(repository.notifications.value.single().isRead)
+        assertEquals(1, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `markAllAsRead uses the bulk endpoint and publishes every row as read`() = runTest {
+        val second = sampleNotificationDto().copy(id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto(), second))
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+        repository.refresh()
+
+        val marked = repository.markAllAsRead()
+
+        assertEquals(1, apiService.markAllCalls)
+        assertEquals(testSession().accessToken, apiService.lastMarkAllSession?.value)
+        assertEquals(2, marked)
+        assertTrue(repository.notifications.value.all { it.isRead })
+        assertEquals(0, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `markAllAsRead does not mutate the list when the backend rejects the bulk call`() = runTest {
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto()))
+            .apply { markAllStatus = 500 }
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+        repository.refresh()
+
+        val failure = runCatching { repository.markAllAsRead() }.exceptionOrNull()
+
+        assertTrue(failure is ApiException.Http)
+        assertFalse(repository.notifications.value.single().isRead)
+        assertEquals(1, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `a stale refresh cannot revert a confirmed read`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto()))
+            .apply { refreshGate = gate }
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+
+        // El refresco retiene el lock; el marcado debe esperar y publicar después.
+        val refreshJob = launch { repository.refresh() }
+        runCurrent()
+        val markJob = launch { repository.markAsRead("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa") }
+        runCurrent()
+
+        gate.complete(Unit)
+        refreshJob.join()
+        markJob.join()
+
+        assertTrue(repository.notifications.value.single().isRead)
+        assertEquals(0, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `markAllAsRead does not deadlock with an in-flight refresh`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val second = sampleNotificationDto().copy(id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto(), second))
+            .apply { refreshGate = gate }
+        val repository = RemoteNotificationRepository(apiService, testSessionManager(), backgroundScope)
+
+        val refreshJob = launch { repository.refresh() }
+        runCurrent()
+        var marked = 0
+        val markAllJob = launch { marked = repository.markAllAsRead() }
+
+        gate.complete(Unit)
+        refreshJob.join()
+        markAllJob.join()
+
+        assertEquals(2, marked)
+        assertTrue(repository.notifications.value.all { it.isRead })
+        assertEquals(0, repository.unreadCount.value)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `closing the session clears the published notifications`() = runTest {
+        val sessionManager = testSessionManager()
+        val apiService = FakeApiService(notifications = listOf(sampleNotificationDto()))
+        val repository = RemoteNotificationRepository(apiService, sessionManager, backgroundScope)
+        repository.refresh()
+        assertEquals(1, repository.notifications.value.size)
+
+        sessionManager.logout()
+        runCurrent()
+
+        assertTrue(repository.notifications.value.isEmpty())
+        assertEquals(0, repository.unreadCount.value)
+    }
+
+    @Test
+    fun `uploadEvidence sends the archivo field with a valid filename and mime type`() = runTest {
+        val apiService = FakeApiService()
+        val repository = RemoteIncidentRepository(apiService, testSessionManager())
+        val incidentId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        val file = File.createTempFile("evidencia", ".jpg").apply {
+            writeBytes(byteArrayOf(1, 2, 3, 4))
+        }
+
+        try {
+            val evidence = repository.uploadEvidence(incidentId, file, "image/jpeg")
+
+            val part = requireNotNull(apiService.lastUploadPart) { "El archivo no se envió" }
+            val disposition = requireNotNull(part.headers?.get("Content-Disposition"))
+            assertTrue(
+                "El campo multipart debe llamarse archivo: $disposition",
+                disposition.contains("name=\"archivo\"")
+            )
+            assertTrue(
+                "El nombre de archivo debe conservar la extensión: $disposition",
+                disposition.contains("filename=\"${file.name}\"")
+            )
+            assertEquals("image/jpeg", part.body.contentType().toString())
+            assertEquals(incidentId, apiService.lastUploadIncidentId)
+            assertEquals(testSession().accessToken, apiService.lastUploadSession?.value)
+            assertEquals("evidencia-1", evidence.id)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun `uploadEvidence sends the compressed copy and deletes the temporary file`() = runTest {
+        val apiService = FakeApiService()
+        val compressed = File.createTempFile("evidence_upload_", ".jpg").apply {
+            writeBytes(byteArrayOf(9, 9))
+        }
+        val compressor = object : EvidenceImageCompressor {
+            override suspend fun compress(file: File, mimeType: String): CompressedEvidence {
+                assertEquals("image/jpeg", mimeType)
+                return CompressedEvidence(compressed, "image/jpeg", isTemporary = true)
+            }
+        }
+        val repository = RemoteIncidentRepository(apiService, testSessionManager(), compressor)
+        val original = File.createTempFile("evidencia", ".jpg").apply {
+            writeBytes(ByteArray(2_048))
+        }
+
+        try {
+            repository.uploadEvidence("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", original, "image/jpeg")
+
+            assertEquals(2, requireNotNull(apiService.lastUploadBytes).size)
+            assertFalse("El archivo temporal debe eliminarse", compressed.exists())
+        } finally {
+            original.delete()
+            compressed.delete()
+        }
+    }
+
+    @Test
+    fun `uploadEvidence rejects an oversized source before compressing`() = runTest {
+        val apiService = FakeApiService()
+        var compressed = false
+        val compressor = object : EvidenceImageCompressor {
+            override suspend fun compress(file: File, mimeType: String): CompressedEvidence {
+                compressed = true
+                return CompressedEvidence(file, mimeType, isTemporary = false)
+            }
+        }
+        val repository = RemoteIncidentRepository(apiService, testSessionManager(), compressor)
+        val file = File.createTempFile("evidencia", ".jpg")
+        file.writeBytes(ByteArray(0))
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(EvidenceUploadConstraints.MAX_SOURCE_FILE_SIZE_BYTES + 1) }
+
+        try {
+            val failure = runCatching {
+                repository.uploadEvidence("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", file, "image/jpeg")
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalArgumentException)
+            assertFalse("No debe comprimirse un archivo rechazado", compressed)
+            assertNull(apiService.lastUploadPart)
+        } finally {
+            file.delete()
+        }
     }
 
     private class FakeApiService(
@@ -293,12 +515,35 @@ class RemoteRepositoryTest {
             return loginResponse
         }
 
+        var lastUploadIncidentId: String? = null
+            private set
+
+        var lastUploadPart: okhttp3.MultipartBody.Part? = null
+            private set
+
+        var lastUploadSession: TokenSnapshot? = null
+            private set
+
+        var lastUploadBytes: ByteArray? = null
+            private set
+
         override suspend fun uploadEvidence(
             incidenteId: String,
-            file: okhttp3.MultipartBody.Part,
+            archivo: okhttp3.MultipartBody.Part,
             expectedSession: TokenSnapshot?
-        ): cl.uct.ojociudadano.data.remote.dto.EvidenceDto {
-            throw NotImplementedError("No implementado para esta prueba")
+        ): EvidenceDto {
+            lastUploadIncidentId = incidenteId
+            lastUploadPart = archivo
+            lastUploadSession = expectedSession
+            lastUploadBytes = Buffer().also { buffer -> archivo.body.writeTo(buffer) }.readByteArray()
+            return EvidenceDto(
+                id = "evidencia-1",
+                incidenteId = incidenteId,
+                tipoMime = "image/jpeg",
+                tamanoArchivo = 4L,
+                fechaCreacion = "2026-09-24T01:00:00.000Z",
+                url = "/evidencias/evidencia-1/archivo"
+            )
         }
 
         override suspend fun getEvidencesByIncident(incidenteId: String, expectedSession: TokenSnapshot?): List<cl.uct.ojociudadano.data.remote.dto.EvidenceDto> {
@@ -376,9 +621,65 @@ class RemoteRepositoryTest {
         var lastNotificationsSession: TokenSnapshot? = null
             private set
 
+        /** Permite retener un refresco para probar la serialización con el marcado. */
+        var refreshGate: CompletableDeferred<Unit>? = null
+
         override suspend fun getNotifications(expectedSession: TokenSnapshot?): List<NotificationDto> {
             lastNotificationsSession = expectedSession
+            refreshGate?.await()
             return notifications
+        }
+
+        var lastMarkReadId: String? = null
+            private set
+        var lastMarkReadSession: TokenSnapshot? = null
+            private set
+        var markReadStatus: Int? = null
+        var failMarkReadIds: Set<String> = emptySet()
+
+        var lastMarkAllSession: TokenSnapshot? = null
+            private set
+        var markAllCalls: Int = 0
+            private set
+        var markAllStatus: Int? = null
+        var markAllResponse: MarcarTodasLeidasDto = MarcarTodasLeidasDto(
+            marcadas = notifications.count { !it.leido }
+        )
+
+        override suspend fun markNotificationAsRead(
+            id: String,
+            expectedSession: TokenSnapshot?
+        ): Response<Unit> {
+            lastMarkReadId = id
+            lastMarkReadSession = expectedSession
+            val status = markReadStatus
+            return when {
+                status != null -> Response.error(
+                    status,
+                    "".toResponseBody("application/json".toMediaType())
+                )
+                id in failMarkReadIds -> Response.error(
+                    500,
+                    "".toResponseBody("application/json".toMediaType())
+                )
+                else -> Response.success(Unit)
+            }
+        }
+
+        override suspend fun markAllNotificationsAsRead(
+            expectedSession: TokenSnapshot?
+        ): MarcarTodasLeidasDto {
+            lastMarkAllSession = expectedSession
+            markAllCalls++
+            markAllStatus?.let { status ->
+                throw HttpException(
+                    Response.error<MarcarTodasLeidasDto>(
+                        status,
+                        "".toResponseBody("application/json".toMediaType())
+                    )
+                )
+            }
+            return markAllResponse
         }
 
         override suspend fun getUsuarios(
@@ -389,6 +690,12 @@ class RemoteRepositoryTest {
         ): PaginatedResponseDto<UsuarioDto> {
             throw NotImplementedError()
         }
+
+        override suspend fun updateUserRole(
+            userId: String,
+            request: UpdateUserRoleRequestDto,
+            expectedSession: TokenSnapshot?
+        ): UpdateUserRoleResponseDto = error("Unused")
 
         override suspend fun getIncidentHistory(
             incidentId: String,

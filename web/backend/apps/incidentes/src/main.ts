@@ -2,7 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IncidentesModule } from './incidentes.module';
-import { HttpExceptionFilter } from './filters/http-exception.filter';
+import { HttpExceptionFilter } from './presentation/filters/http-exception.filter';
 
 export const BODY_PARSER_LIMIT = '12mb';
 
@@ -25,6 +25,8 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  app.enableShutdownHooks();
 
   const port = process.env.PORT ?? process.env.port ?? 3002;
   await app.listen(port);

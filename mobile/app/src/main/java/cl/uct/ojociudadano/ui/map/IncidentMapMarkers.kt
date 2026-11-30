@@ -1,6 +1,7 @@
 package cl.uct.ojociudadano.ui.map
 
 import cl.uct.ojociudadano.data.model.Incident
+import cl.uct.ojociudadano.domain.model.isValidGeographicCoordinate
 
 /**
  * Información resumida del incidente asociado a un marcador.
@@ -17,7 +18,8 @@ data class IncidentMapSummary(
     val statusId: String? = null,
     val statusName: String? = null,
     val createdAt: String? = null,
-    val referenceAddress: String? = null
+    val referenceAddress: String? = null,
+    val priorityLevel: Int? = null
 )
 
 /**
@@ -45,14 +47,13 @@ private fun Incident.toMapSummary(): IncidentMapSummary = IncidentMapSummary(
     statusId = status.id.cleanedOrNull(),
     statusName = status.name.cleanedOrNull(),
     createdAt = createdAt.cleanedOrNull(),
-    referenceAddress = location.referenceAddress.cleanedOrNull()
+    referenceAddress = location.referenceAddress.cleanedOrNull(),
+    priorityLevel = priorityLevel
 )
 
 /** Verifica que las coordenadas sean finitas y estén dentro del rango geográfico válido. */
-fun isValidMapCoordinate(latitude: Double, longitude: Double): Boolean {
-    if (!latitude.isFinite() || !longitude.isFinite()) return false
-    return latitude in -90.0..90.0 && longitude in -180.0..180.0
-}
+fun isValidMapCoordinate(latitude: Double, longitude: Double): Boolean =
+    isValidGeographicCoordinate(latitude, longitude)
 
 /**
  * Convierte un incidente en un marcador.

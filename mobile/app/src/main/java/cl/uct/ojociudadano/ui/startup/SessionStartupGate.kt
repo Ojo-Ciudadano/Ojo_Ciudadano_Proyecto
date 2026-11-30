@@ -37,6 +37,7 @@ import androidx.navigation.compose.rememberNavController
 import cl.uct.ojociudadano.ui.registration.RegistrationRoute
 import cl.uct.ojociudadano.ui.registration.RegistrationViewModel
 import cl.uct.ojociudadano.ui.registration.RegistrationViewModelFactory
+import cl.uct.ojociudadano.ui.theme.Spacing
 
 @Composable
 fun SessionStartupGate(
@@ -70,7 +71,8 @@ fun SessionStartupGate(
         }
         InitialDestination.AUTHENTICATION -> LoginNavigation(
             sessionManager = sessionManager,
-            authRepository = authRepository
+            authRepository = authRepository,
+            expiredSession = state as? SessionState.Expired
         )
     }
 }
@@ -78,7 +80,8 @@ fun SessionStartupGate(
 @Composable
 private fun LoginNavigation(
     sessionManager: SessionManager,
-    authRepository: AuthRepository
+    authRepository: AuthRepository,
+    expiredSession: SessionState.Expired?
 ) {
     val authViewModel: AuthViewModel = viewModel(
         factory = remember(authRepository, sessionManager) {
@@ -90,6 +93,9 @@ private fun LoginNavigation(
     var registrationSucceeded by rememberSaveable {
         mutableStateOf(false)
     }
+    val dismissExpiration = expiredSession?.let { expired ->
+        { sessionManager.dismissExpiration(expired) }
+    }
     AppNavigation(
         sessionManager = sessionManager,
         navController = navController,
@@ -99,9 +105,12 @@ private fun LoginNavigation(
                 viewModel = authViewModel,
                 onRegister = {
                     registrationSucceeded = false
-                    navController.navigateIfAllowed(sessionManager, AppRoutes.REGISTER)
+                    if (navController.navigateIfAllowed(sessionManager, AppRoutes.REGISTER)) {
+                        dismissExpiration?.invoke()
+                    }
                 },
-                registrationSucceeded = registrationSucceeded
+                registrationSucceeded = registrationSucceeded,
+                onDismissExpiration = dismissExpiration
             )
         },
         registrationContent = { onBack ->
@@ -138,7 +147,7 @@ private fun StartupContainer(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .padding(24.dp),
+            .padding(Spacing.large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
             space = 16.dp,

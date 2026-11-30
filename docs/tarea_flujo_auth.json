@@ -10,28 +10,6 @@
         "type": "json",
         "raw": "{\n  \"email\": \"maria@ojociudadano.cl\",\n  \"password\": \"password-seguro\"\n}"
       }
-    },
-    {
-      "name": "2. Acceso Denegado (403)",
-      "url": "http://localhost:3000/auth/admin-only",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Authorization",
-          "value": "Bearer <TOKEN_CIUDADANO>"
-        }
-      ]
-    },
-    {
-      "name": "3. Acceso Permitido Admin (200)",
-      "url": "http://localhost:3000/auth/admin-only",
-      "method": "GET",
-      "headers": [
-        {
-          "name": "Authorization",
-          "value": "Bearer <TOKEN_ADMIN>"
-        }
-      ]
     }
   ]
 }

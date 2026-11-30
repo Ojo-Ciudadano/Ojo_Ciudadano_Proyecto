@@ -16,6 +16,8 @@ import {
   type ErrorMapa,
 } from '../components/map/incidentMarkers'
 import type { IncidentMapMarker } from '../components/map/mapConfig'
+import { CIUDADES_INCIDENTES } from '../config/ciudadesIncidentes'
+import { resolverCambioCiudad } from '../components/incidentes/incidentFilterBar.utils'
 import type {
   FiltrosMapaIncidentes,
   Incidente,
@@ -32,6 +34,7 @@ export interface IncidentesMapaState {
   categorias: OpcionCatalogoMapa[]
   hayFiltros: boolean
   cambiarFiltro: (campo: keyof FiltrosMapaIncidentes, valor: string) => void
+  cambiarFiltros: (filtros: FiltrosMapaIncidentes) => void
   restablecerFiltros: () => void
   incidenteSeleccionadoId: string | null
   seleccionarIncidente: (id: string | null) => void
@@ -64,8 +67,8 @@ export function aplicarResultadoConsultaMapa(
   datos: readonly Incidente[],
   filtros: Partial<FiltrosMapaIncidentes>,
 ): EstadoDatosMapa {
-  const { estadoId, categoriaId } = normalizarFiltrosMapa(filtros)
-  const sinFiltrosActivos = !estadoId && !categoriaId
+  const filtrosNormalizados = normalizarFiltrosMapa(filtros)
+  const sinFiltrosActivos = !tieneFiltrosMapaActivos(filtrosNormalizados)
   const nuevosMarcadores = mapearIncidentesAMarcadores(datos)
 
   return {
@@ -97,16 +100,16 @@ export function crearControladorIncidentesMapa() {
 
   async function ejecutarConsulta(): Promise<void> {
     const consulta = coordinador.iniciarConsulta()
-    const { estadoId, categoriaId } = normalizarFiltrosMapa(filtros)
+    const filtrosNormalizados = normalizarFiltrosMapa(filtros)
 
     cargando = true
     error = null
 
     try {
-      const datos = await obtenerIncidentesParaMapa(consulta.signal, {
-        estadoId,
-        categoriaId,
-      })
+      const datos = await obtenerIncidentesParaMapa(
+        consulta.signal,
+        filtrosNormalizados,
+      )
 
       if (!consulta.esVigente()) {
         return
@@ -119,7 +122,7 @@ export function crearControladorIncidentesMapa() {
           incidenteSeleccionadoId,
         },
         datos,
-        { estadoId, categoriaId },
+        filtrosNormalizados,
       )
 
       incidentes = siguienteEstado.incidentes
@@ -148,10 +151,14 @@ export function crearControladorIncidentesMapa() {
       campo: keyof FiltrosMapaIncidentes,
       valor: string,
     ): Promise<void> {
-      filtros = {
-        ...filtros,
-        [campo]: valor,
-      }
+      filtros =
+        campo === 'ciudad'
+          ? resolverCambioCiudad(filtros, valor, CIUDADES_INCIDENTES)
+          : { ...filtros, [campo]: valor }
+      return ejecutarConsulta()
+    },
+    cambiarFiltros(nuevosFiltros: FiltrosMapaIncidentes): Promise<void> {
+      filtros = normalizarFiltrosMapa(nuevosFiltros)
       return ejecutarConsulta()
     },
     restablecerFiltros(): Promise<void> {
@@ -217,23 +224,33 @@ export function useIncidentesMapa(): IncidentesMapaState {
 
   const coordinadorRef = useRef(crearCoordinadorConsultasMapa())
 
-  const { estadoId, categoriaId } = normalizarFiltrosMapa(filtros)
-  const hayFiltros = tieneFiltrosMapaActivos({ estadoId, categoriaId })
+  const filtrosNormalizados = normalizarFiltrosMapa(filtros)
+  const { ciudad, comuna, estadoId, categoriaId } = filtrosNormalizados
+  const hayFiltros = tieneFiltrosMapaActivos(filtrosNormalizados)
 
-  const claveConsulta = JSON.stringify([estadoId, categoriaId, intento])
+  // La clave incluye los cuatro filtros: un cambio rápido de ubicación, estado
+  // o categoría debe cancelar la consulta anterior antes de aceptar una respuesta.
+  const claveConsulta = JSON.stringify([
+    ciudad,
+    comuna,
+    estadoId,
+    categoriaId,
+    intento,
+  ])
 
   useEffect(() => {
     const consulta = coordinadorRef.current.iniciarConsulta()
+    const filtrosConsulta = { ciudad, comuna, estadoId, categoriaId }
 
     async function cargarIncidentes() {
       setCargandoConsulta(true)
       setErrorConsulta(null)
 
       try {
-        const datos = await obtenerIncidentesParaMapa(consulta.signal, {
-          estadoId,
-          categoriaId,
-        })
+        const datos = await obtenerIncidentesParaMapa(
+          consulta.signal,
+          filtrosConsulta,
+        )
 
         if (!consulta.esVigente()) {
           return
@@ -246,7 +263,7 @@ export function useIncidentesMapa(): IncidentesMapaState {
           actualizarColeccionCatalogoMapa(
             actual,
             datos,
-            !estadoId && !categoriaId,
+            !tieneFiltrosMapaActivos(filtrosConsulta),
           ),
         )
         setIncidenteSeleccionadoId((seleccionActual) =>
@@ -276,7 +293,7 @@ export function useIncidentesMapa(): IncidentesMapaState {
     return () => {
       consulta.cancelar()
     }
-  }, [estadoId, categoriaId, claveConsulta])
+  }, [ciudad, comuna, estadoId, categoriaId, claveConsulta])
 
   const estados = useMemo(
     () => obtenerOpcionesFiltroMapa(coleccionOpciones, 'estado'),
@@ -303,13 +320,21 @@ export function useIncidentesMapa(): IncidentesMapaState {
 
   const cambiarFiltro = useCallback(
     (campo: keyof FiltrosMapaIncidentes, valor: string) => {
-      setFiltros((actuales) => ({
-        ...actuales,
-        [campo]: valor,
-      }))
+      setFiltros((actuales) =>
+        campo === 'ciudad'
+          ? resolverCambioCiudad(actuales, valor, CIUDADES_INCIDENTES)
+          : { ...actuales, [campo]: valor },
+      )
     },
     [],
   )
+
+  // La barra compartida es la única fuente de verdad: entrega los cuatro
+  // valores ya coherentes (incluida la cascada ciudad/comuna) y el hook solo
+  // los normaliza antes de consultar.
+  const cambiarFiltros = useCallback((siguientes: FiltrosMapaIncidentes) => {
+    setFiltros(normalizarFiltrosMapa(siguientes))
+  }, [])
 
   const restablecerFiltros = useCallback(() => {
     setFiltros(restablecerFiltrosMapa())
@@ -336,6 +361,7 @@ export function useIncidentesMapa(): IncidentesMapaState {
     categorias,
     hayFiltros,
     cambiarFiltro,
+    cambiarFiltros,
     restablecerFiltros,
     incidenteSeleccionadoId: incidenteSeleccionadoVigente,
     seleccionarIncidente,

@@ -1,0 +1,89 @@
+name: Kubero Main Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  REPO: ojo-ciudadano/ojo_ciudadano_proyecto
+
+jobs:
+  build-backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api-gateway, auth-usuarios, incidentes, notificaciones]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.app }}:main
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web/backend
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.REPO }}/${{ matrix.app }}:main
+          build-args: |
+            APP_NAME=${{ matrix.app }}
+
+  build-frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push web:main
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web/frontend
+          file: ./web/frontend/Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.REPO }}/web:main
+          build-args: |
+            VITE_API_URL=https://ojociudadano.inf.uct.cl
+            API_UPSTREAM=api-gateway-kuberoapp:80
+
+  redeploy-kubero:
+      needs: [build-backend, build-frontend]
+      runs-on: ubuntu-latest
+      steps:
+        - name: Reiniciar las 5 apps en Kubero
+          env:
+            KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
+          run: |
+            if [ -z "$KUBERO_TOKEN" ]; then
+              echo "KUBERO_TOKEN no configurado; omitiendo reinicio automático."
+              exit 0
+            fi
+            for app in auth-usuarios incidentes notificaciones api-gateway web-frontend; do
+              echo "Redesplegando $app..."
+              code=$(curl -s -o /dev/null -w "%{http_code}" -X GET \
+                "https://kubero.inf.uct.cl/api/apps/ojo-ciudadano/production/${app}/restart" \
+                -H "Authorization: Bearer ${KUBERO_TOKEN}")
+              echo "$app -> HTTP $code"
+              test "$code" -eq 200
+            done

@@ -2,7 +2,11 @@ package cl.uct.ojociudadano.ui.report
 
 import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.data.model.IncidentPhotoEvidence
+import cl.uct.ojociudadano.domain.model.GeoCoordinate
+import cl.uct.ojociudadano.domain.model.LocationResult
+import cl.uct.ojociudadano.domain.model.ReverseGeocodedAddress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -246,6 +250,187 @@ class CreateReportFormStateTest {
         assertNull(updatedState.activePhotoOperation)
         assertEquals("Se necesita permiso de cámara", updatedState.photoError)
         assertEquals(listOf(samplePhoto), updatedState.evidencePhotos)
+    }
+
+    @Test
+    fun `manual location stores coordinates and clears location errors`() {
+        val state = CreateReportFormState(
+            location = LocationResult.Error("GPS no disponible"),
+            isLoadingLocation = true,
+            locationError = "GPS no disponible"
+        )
+
+        val updatedState = state.updateManualLocation(
+            GeoCoordinate(latitude = -38.7396, longitude = -72.5984)
+        )
+
+        assertEquals(
+            LocationResult.Success(latitude = -38.7396, longitude = -72.5984),
+            updatedState.location
+        )
+        assertEquals(LocationSelectionSource.MANUAL, updatedState.locationSource)
+        assertFalse(updatedState.isLoadingLocation)
+        assertNull(updatedState.locationError)
+        assertTrue(updatedState.hasValidLocation)
+    }
+
+    @Test
+    fun `invalid manual location keeps the previous location and reports the problem`() {
+        val previous = LocationResult.Success(latitude = -38.7359, longitude = -72.5904)
+        val state = CreateReportFormState(
+            location = previous,
+            locationSource = LocationSelectionSource.DEVICE
+        )
+
+        val updatedState = state.updateManualLocation(
+            GeoCoordinate(latitude = 91.0, longitude = -72.5904)
+        )
+
+        assertEquals(previous, updatedState.location)
+        assertEquals(LocationSelectionSource.DEVICE, updatedState.locationSource)
+        assertEquals(
+            CreateReportLocationErrors.INVALID_COORDINATES,
+            updatedState.locationError
+        )
+    }
+
+    @Test
+    fun `device location is identified as such and clears a previous manual source`() {
+        val state = CreateReportFormState(
+            locationSource = LocationSelectionSource.MANUAL,
+            location = LocationResult.Success(-38.7359, -72.5904)
+        )
+
+        val updatedState = state.updateLocation(
+            LocationResult.Success(latitude = -33.4489, longitude = -70.6693)
+        )
+
+        assertEquals(LocationSelectionSource.DEVICE, updatedState.locationSource)
+        assertNull(updatedState.locationError)
+    }
+
+    @Test
+    fun `a failed gps request keeps the manual coordinate and reports the problem`() {
+        val manualLocation = LocationResult.Success(-38.7359, -72.5904)
+        val state = CreateReportFormState(
+            location = manualLocation,
+            locationSource = LocationSelectionSource.MANUAL,
+            isLoadingLocation = true
+        )
+
+        val updatedState = state.updateLocation(LocationResult.NotAvailable)
+
+        assertEquals(manualLocation, updatedState.location)
+        assertEquals(LocationSelectionSource.MANUAL, updatedState.locationSource)
+        assertFalse(updatedState.isLoadingLocation)
+        assertTrue(updatedState.hasValidLocation)
+        assertEquals(
+            CreateReportLocationErrors.NOT_AVAILABLE,
+            updatedState.locationError
+        )
+    }
+
+    @Test
+    fun `reverse geocoded address fills only the empty location fields`() {
+        val state = CreateReportFormState(
+            referenceAddress = "",
+            commune = "Comuna escrita por el usuario",
+            region = "",
+            sector = "Centro",
+            title = "Poste dañado"
+        )
+
+        val updatedState = state.applyReverseGeocodedAddress(
+            ReverseGeocodedAddress(
+                referenceAddress = "Av. Alemania 123",
+                commune = "Temuco",
+                region = "La Araucanía"
+            )
+        )
+
+        assertEquals("Av. Alemania 123", updatedState.referenceAddress)
+        assertEquals("Comuna escrita por el usuario", updatedState.commune)
+        assertEquals("La Araucanía", updatedState.region)
+        assertEquals("Centro", updatedState.sector)
+        assertEquals("Poste dañado", updatedState.title)
+        assertFalse(updatedState.isAutocompletingAddress)
+        assertNull(updatedState.addressAutofillError)
+    }
+
+    @Test
+    fun `reverse geocoded address never overwrites manual location details`() {
+        val state = CreateReportFormState(
+            referenceAddress = "Mi referencia",
+            commune = "Mi comuna",
+            region = "Mi región",
+            sector = "Mi sector"
+        )
+
+        val updatedState = state.applyReverseGeocodedAddress(
+            ReverseGeocodedAddress(
+                referenceAddress = "Otra referencia",
+                commune = "Otra comuna",
+                region = "Otra región"
+            )
+        )
+
+        assertEquals("Mi referencia", updatedState.referenceAddress)
+        assertEquals("Mi comuna", updatedState.commune)
+        assertEquals("Mi región", updatedState.region)
+        assertEquals("Mi sector", updatedState.sector)
+    }
+
+    @Test
+    fun `new reverse geocoded address updates previous autofill but keeps manual edits`() {
+        val firstAddress = ReverseGeocodedAddress(
+            referenceAddress = "Av. Alemania 123",
+            commune = "Temuco",
+            region = "La Araucanía"
+        )
+        val state = CreateReportFormState()
+            .applyReverseGeocodedAddress(firstAddress)
+            .updateLocationDetails(
+                referenceAddress = "Av. Alemania 123",
+                commune = "Comuna escrita por el usuario",
+                region = "La Araucanía",
+                sector = "Centro"
+            )
+
+        val updatedState = state.applyReverseGeocodedAddress(
+            ReverseGeocodedAddress(
+                referenceAddress = "Camino rural km 4",
+                commune = "Villarrica",
+                region = "Los Ríos"
+            )
+        )
+
+        assertEquals("Camino rural km 4", updatedState.referenceAddress)
+        assertEquals("Comuna escrita por el usuario", updatedState.commune)
+        assertEquals("Los Ríos", updatedState.region)
+        assertEquals("Centro", updatedState.sector)
+    }
+
+    @Test
+    fun `empty reverse geocoding result finishes autofill without changing fields`() {
+        val state = CreateReportFormState(referenceAddress = "Mi referencia")
+            .startAddressAutofill()
+
+        val updatedState = state.applyReverseGeocodedAddress(ReverseGeocodedAddress())
+
+        assertEquals(state.copy(isAutocompletingAddress = false), updatedState)
+    }
+
+    @Test
+    fun `address autofill failure is informative and does not become a validation error`() {
+        val state = CreateReportFormState(referenceAddress = "Mi referencia")
+            .startAddressAutofill()
+
+        val updatedState = state.failAddressAutofill("Sin resultados")
+
+        assertEquals("Mi referencia", updatedState.referenceAddress)
+        assertEquals("Sin resultados", updatedState.addressAutofillError)
+        assertNull(updatedState.locationDetailsError)
+        assertFalse(updatedState.isAutocompletingAddress)
     }
 }
 

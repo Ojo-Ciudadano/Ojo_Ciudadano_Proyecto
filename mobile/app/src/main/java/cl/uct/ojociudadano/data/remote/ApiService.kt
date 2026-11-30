@@ -6,11 +6,13 @@ import cl.uct.ojociudadano.data.remote.dto.CreateIncidentRequestDto
 import cl.uct.ojociudadano.data.remote.dto.IncidentDto
 import cl.uct.ojociudadano.data.remote.dto.LoginRequestDto
 import cl.uct.ojociudadano.data.remote.dto.LoginResponseDto
+import cl.uct.ojociudadano.data.remote.dto.MarcarTodasLeidasDto
 import cl.uct.ojociudadano.data.remote.dto.NotificationDto
 import cl.uct.ojociudadano.data.remote.dto.EvidenceDto
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import cl.uct.ojociudadano.data.remote.dto.UpdateIncidentStatusRequestDto
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
@@ -29,6 +31,8 @@ import cl.uct.ojociudadano.data.remote.dto.HistorialEstadoDto
 import cl.uct.ojociudadano.data.remote.dto.AsignacionDto
 import cl.uct.ojociudadano.data.remote.dto.AssignResponsibleRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePriorityRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleResponseDto
 
 interface ApiService {
 
@@ -77,7 +81,7 @@ interface ApiService {
     @POST("api/v1/incidentes/{incidenteId}/evidencias")
     suspend fun uploadEvidence(
         @Path("incidenteId") incidenteId: String,
-        @Part file: MultipartBody.Part,
+        @Part archivo: MultipartBody.Part,
         @Tag expectedSession: TokenSnapshot? = null
     ): EvidenceDto
 
@@ -105,6 +109,29 @@ interface ApiService {
         @Tag expectedSession: TokenSnapshot? = null
     ): List<NotificationDto>
 
+    /**
+     * Marca una notificación como leída.
+     *
+     * El backend responde con el registro actualizado; se usa [Response] para
+     * aceptar tanto 200 con cuerpo como 204 sin contenido.
+     */
+    @PATCH("api/v1/notificaciones/{id}/leida")
+    suspend fun markNotificationAsRead(
+        @Path("id") id: String,
+        @Tag expectedSession: TokenSnapshot? = null
+    ): Response<Unit>
+
+    /**
+     * Marca todas las notificaciones pendientes del usuario autenticado.
+     *
+     * El backend (#327) responde `{ marcadas: n }` con 200; el cuerpo tipado
+     * evita un refetch para confirmar el conteo.
+     */
+    @PATCH("api/v1/notificaciones/leidas")
+    suspend fun markAllNotificationsAsRead(
+        @Tag expectedSession: TokenSnapshot? = null
+    ): MarcarTodasLeidasDto
+
     @GET("api/v1/usuarios")
     suspend fun getUsuarios(
         @Query("page") page: Int? = 1,
@@ -112,6 +139,13 @@ interface ApiService {
         @Query("rol") rol: String? = null,
         @Tag expectedSession: TokenSnapshot? = null
     ): PaginatedResponseDto<UsuarioDto>
+
+    @PATCH("api/v1/usuarios/{id}/rol")
+    suspend fun updateUserRole(
+        @Path("id") userId: String,
+        @Body request: UpdateUserRoleRequestDto,
+        @Tag expectedSession: TokenSnapshot? = null
+    ): UpdateUserRoleResponseDto
 
     @GET("api/v1/usuarios/me")
     suspend fun getMyProfile(
