@@ -1,10 +1,10 @@
 # Guía de Convenciones y Arquitectura - Ojo Ciudadano
 
-**Responsable:** Martín Maier  
-**Actualizado por:** Bernardo Sandoval (Issue #394: Clean Architecture, repositorios y puertos)<br>
-**Tarea:** MM-02 — Definir la estructura modular y las convenciones de carpetas  
-**Proyecto:** Ojo Ciudadano  
-**Versión:** 1.6.0 — Sprint 3 (Clean Architecture)
+- **Responsable:** Martín Maier
+- **Actualizado por:** Bernardo Sandoval (Issue #394: Clean Architecture, repositorios y puertos)
+- **Tarea:** MM-02 — Definir la estructura modular y las convenciones de carpetas
+- **Proyecto:** Ojo Ciudadano
+- **Versión:** 1.6.0 — Sprint 3 (Clean Architecture)
 
 ---
 
@@ -243,10 +243,10 @@ Cada caso de uso del **Diagrama Oficial de Casos de Uso** (actores **Ciudadano**
 | :--- | :---: | :--- | :--- | :--- |
 | **Iniciar sesión** | `auth-usuarios` | `AuthController.login` (`POST /auth/login`) | `AuthService.login`, `LoginDto` | `Role`, puerto `AccessTokenGenerator`, `JwtAccessTokenGenerator`, `PrismaUsuariosRepository` |
 | **Crear reporte**<br>• `<<include>>` Seleccionar categoría<br>• `<<include>>` Ingresar descripción<br>• `<<include>>` Registrar ubicación<br>• `<<extend>>` Obtener ubicación GPS | `incidentes` | `IncidentesController.create` (`POST /incidentes`) | `IncidentesService.create`, `CreateIncidenteDto`, `UbicacionDto`, `toIncidenteResponse` | `IncidentesRepository`, `PrismaIncidentesRepository` (`Incidente`, `Ubicacion`, `HistorialEstado`) |
-| **Adjuntar fotografía/evidencia** (`<<extend>>` de Crear reporte) | `incidentes` | `EvidenciasController.subirEvidencia` (`POST /incidentes/:id/evidencias`) | `EvidenciasService.subirEvidencia`, `EvidenciaResponseDto`, `evidencia.mapper.ts` | Puerto `EvidenciasStoragePort`, `StorageService`, `EvidenciasRepository`, `PrismaEvidenciasRepository` |
+| **Adjuntar fotografía/evidencia** (`<<extend>>` de Crear reporte) | `incidentes` | `EvidenciasController.subirPorIncidente` (`POST /incidentes/:incidenteId/evidencias`) | `EvidenciasService.subirEvidencia`, `EvidenciaResponseDto`, `evidencia.mapper.ts` | Puerto `EvidenciasStoragePort`, `StorageService`, `EvidenciasRepository`, `PrismaEvidenciasRepository` |
 | **Consultar mis reportes** y **Consultar estado del reporte**<br>• `<<extend>>` Ver detalle de mi reporte<br>• `<<extend>>` Ver historial del reporte | `incidentes` | `IncidentesController.findAll` (`GET /incidentes?usuarioReportaId=...`), `findOne` (`GET /incidentes/:id`), `findHistorial` (`GET /incidentes/:id/historial`) | `IncidentesService.findAll`, `findOne`, `findHistorial`, `toIncidenteDetalleResponse`, `toHistorialEstadoResponse` | `IncidentesRepository`, `PrismaIncidentesRepository` |
 | **Consultar notificaciones** | `notificaciones` | `NotificacionesController.obtenerMisNotificaciones` (`GET /notificaciones`) | `NotificacionesService.obtenerMisNotificaciones`, `NotificacionResponseDto` | `NOTIFICACION_LEIDA_DEFAULT`, `JwtAuthGuard`, `NotificacionesRepository`, `PrismaNotificacionesRepository` |
-| **Gestionar perfil** | `auth-usuarios` | `UsuariosController.obtenerMiPerfil` (`GET /usuarios/me`) | `UsuariosService.obtenerPerfilPorId`, `PerfilUsuarioDto` | `JwtStrategy`, `UsuariosRepository`, `PrismaUsuariosRepository` |
+| **Gestionar perfil** | `auth-usuarios` | `UsuariosController.obtenerMiPerfil` (`GET /usuarios/me`) | `UsuariosService.obtenerMiPerfil`, `PerfilUsuarioDto` | `JwtStrategy`, `UsuariosRepository`, `PrismaUsuariosRepository` |
 
 #### B. Actor: Administrador (`Role.ADMIN`)
 
@@ -259,8 +259,8 @@ Cada caso de uso del **Diagrama Oficial de Casos de Uso** (actores **Ciudadano**
 | **Priorizar incidente**<br>• `<<include>>` Aplicar reglas de priorización | `incidentes` | `IncidentesController.updatePrioridad` (`PATCH /incidentes/:id/prioridad`) | `IncidentesService.updatePrioridad`, `UpdatePrioridadDto` | `IncidentesRepository`, `PrismaIncidentesRepository`, reglas de `domain/prioridad/` |
 | **Asignar responsable** y **Supervisar asignaciones**<br>• `<<include>>` Sugerir responsable según reglas<br>• `<<extend>>` Reasignar incidente | `incidentes` | `IncidentesController.asignarResponsable` (`PATCH /incidentes/:id/asignacion`) | `IncidentesService.asignarResponsable`, `AsignarResponsableDto`, `toAsignacionResponse` | Puerto `AuthUsuariosPort`, puerto `IncidentesNotificacionesPort`, `IncidentesRepository` |
 | **Ver avance de reportes abiertos** y **Ver estadísticas** | `incidentes` | `IncidentesController.findAll` (`GET /incidentes`) | `IncidentesService.findAll`, `FindIncidentesQueryDto` | `domain/estado/transiciones-incidente.constants.ts` |
-| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.findAll` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`) | `UsuariosService.findAll`, `actualizarRolUsuario`, `UpdateUsuarioRolDto` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `UsuariosRepository`, `PrismaUsuariosRepository` |
-| **Gestionar categorías de emergencias**, **estados del flujo** y **reglas de priorización/asignación** | `incidentes` | `CategoriasController` (`GET /categorias`, `POST /categorias`) | `CategoriasService.findAll`, `create` | `CategoriasRepository`, `PrismaCategoriasRepository`, reglas de `domain/estado/` y `domain/prioridad/` |
+| **Gestionar usuarios** | `auth-usuarios` | `UsuariosController.listarUsuarios` (`GET /usuarios`), `actualizarRol` (`PATCH /usuarios/:id/rol`) | `UsuariosService.listarUsuarios`, `actualizarRolUsuario`, `UpdateUsuarioRolDto` | `domain/roles/role.enum.ts` (`Role.ADMIN`), `RolesGuard`, `UsuariosRepository`, `PrismaUsuariosRepository` |
+| **Consultar categorías de emergencias** | `incidentes` | `CategoriasController.findAll` (`GET /categorias`) | `CategoriasService.findAll` | `CategoriasRepository`, `PrismaCategoriasRepository` |
 
 ---
 
