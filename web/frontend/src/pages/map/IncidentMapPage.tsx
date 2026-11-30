@@ -2,17 +2,15 @@ import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IncidentMap } from '../../components/map/IncidentMap'
 import {
+  CONFIGURACION_SIN_PRIORIDAD,
+  PRIORIDADES_VISUALES_MAPA,
+} from '../../components/map/mapConfig'
+import {
   ORIGEN_NAVEGACION_MAPA,
   construirRutaDetalleIncidente,
 } from '../../components/map/incidentPopup'
 import { useIncidentesMapa } from '../../hooks/useIncidentesMapa'
 import './IncidentMapPage.css'
-
-const LEYENDA = [
-  { color: '#dc2626', etiqueta: 'Prioridad alta' },
-  { color: '#f97316', etiqueta: 'Prioridad media' },
-  { color: '#1d4ed8', etiqueta: 'Prioridad baja' },
-]
 
 function resumenIncidentes(
   totalGeorreferenciados: number,
@@ -193,18 +191,34 @@ export function IncidentMapPage() {
       </div>
 
       <div className="mapa-pie">
+        {/* La leyenda reutiliza la configuración de los marcadores para que
+            colores y símbolos no puedan divergir del mapa. El respaldo se
+            muestra aparte para no agregar una quinta prioridad oficial. */}
         <ul className="mapa-leyenda" aria-label="Leyenda de prioridades">
-          {LEYENDA.map((item) => (
-            <li key={item.etiqueta}>
+          {PRIORIDADES_VISUALES_MAPA.map((prioridad) => (
+            <li key={prioridad.categoria}>
               <span
-                className="mapa-leyenda__punto"
-                style={{ backgroundColor: item.color }}
+                className="mapa-leyenda__simbolo"
+                style={{ backgroundColor: prioridad.color }}
                 aria-hidden="true"
-              />
-              {item.etiqueta}
+              >
+                {prioridad.simbolo}
+              </span>
+              {prioridad.etiqueta}
             </li>
           ))}
         </ul>
+
+        <p className="mapa-leyenda__fallback">
+          <span
+            className="mapa-leyenda__simbolo mapa-leyenda__simbolo--sin-prioridad"
+            style={{ backgroundColor: CONFIGURACION_SIN_PRIORIDAD.color }}
+            aria-hidden="true"
+          >
+            {CONFIGURACION_SIN_PRIORIDAD.simbolo}
+          </span>
+          {CONFIGURACION_SIN_PRIORIDAD.etiqueta}
+        </p>
 
         <p className="mapa-nota">
           {resumenIncidentes(

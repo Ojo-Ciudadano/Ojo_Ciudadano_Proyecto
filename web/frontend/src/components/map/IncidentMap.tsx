@@ -30,7 +30,6 @@ import {
   OSM_ATTRIBUTION,
   OSM_TILE_URL,
   TILE_ERROR_MESSAGE,
-  colorPorPrioridad,
   normalizarMarcadores,
   type IncidentMapMarker,
 } from './mapConfig'
@@ -40,6 +39,7 @@ import {
   resolverIncidenteNavegacion,
 } from './incidentPopup'
 import {
+  crearElementoPrioridadMarcador,
   debeCerrarPopupMapa,
   sincronizarIncidenteSeleccionado,
 } from './incidentMarkers'
@@ -76,16 +76,17 @@ interface IncidentMapProps {
 }
 
 /**
- * Icono DOM que reproduce el circleMarker original (radio 9, borde blanco de
- * 2 px y relleno por prioridad). MarkerCluster depende de `_icon` para
- * `zoomToShowLayer`, `getVisibleParent` y las animaciones, de modo que un
- * `L.Marker` con `DivIcon` es la alternativa compatible indicada para agrupar
- * sin perder la apariencia ni la reapertura de popups.
+ * Envuelve en un `DivIcon` la representación de prioridad construida por
+ * `incidentMarkers`. MarkerCluster depende de `_icon` para `zoomToShowLayer`,
+ * `getVisibleParent` y las animaciones, de modo que se conserva `L.Marker` con
+ * `L.divIcon` en lugar de volver al `circleMarker` incompatible.
+ *
+ * La clase de selección se agrega después al contenedor del icono, sin
+ * reconstruir el `DivIcon`: así se conserva el nodo enfocable y se evita un
+ * `setIcon` innecesario al abrir un popup con teclado.
  */
 function crearIconoIncidente(marcador: IncidentMapMarker): L.DivIcon {
-  const circulo = document.createElement('span')
-  circulo.className = 'incident-map__marker-circulo'
-  circulo.style.backgroundColor = colorPorPrioridad(marcador.prioridad)
+  const circulo = crearElementoPrioridadMarcador(marcador, document)
 
   return L.divIcon({
     className: 'incident-map__marker',
@@ -137,6 +138,7 @@ function ContenidoPopupSeguro({
 
 interface MarcadorIncidenteProps {
   marcador: IncidentMapMarker
+  seleccionado: boolean
   registrar: (id: string, layer: L.Marker | null) => void
   onPopupOpen: (id: string) => void
   onPopupClose: (id: string) => void
@@ -145,13 +147,18 @@ interface MarcadorIncidenteProps {
 
 function MarcadorIncidente({
   marcador,
+  seleccionado,
   registrar,
   onPopupOpen,
   onPopupClose,
   onVerDetalle,
 }: MarcadorIncidenteProps) {
+  const capaRef = useRef<L.Marker | null>(null)
   const asignarCapa = useCallback(
-    (layer: L.Marker | null) => registrar(marcador.id, layer),
+    (layer: L.Marker | null) => {
+      capaRef.current = layer
+      registrar(marcador.id, layer)
+    },
     [registrar, marcador.id],
   )
 
@@ -164,6 +171,22 @@ function MarcadorIncidente({
   )
 
   const icono = useMemo(() => crearIconoIncidente(marcador), [marcador])
+
+  // Leaflet hace foco en el contenedor del icono; modificar esa misma clase
+  // evita reemplazar el nodo y mantiene el estado visual de la selección.
+  useEffect(() => {
+    const elemento = capaRef.current?.getElement()
+    if (!elemento) {
+      return
+    }
+
+    elemento.classList.toggle(
+      'incident-map__marker--seleccionado',
+      seleccionado,
+    )
+    return () =>
+      elemento.classList.remove('incident-map__marker--seleccionado')
+  }, [seleccionado, icono])
 
   return (
     <Marker
@@ -542,6 +565,7 @@ export function IncidentMap({
               <MarcadorIncidente
                 key={marcador.id}
                 marcador={marcador}
+                seleccionado={selectedMarkerId === marcador.id}
                 registrar={registrarMarcador}
                 onPopupOpen={manejarPopupOpen}
                 onPopupClose={manejarPopupClose}

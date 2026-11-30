@@ -3,22 +3,24 @@ import assert from 'node:assert/strict'
 import {
   ARAUCANIA_BOUNDS,
   ARAUCANIA_CENTER,
-  DEFAULT_MARKER_COLOR,
+  CONFIGURACION_SIN_PRIORIDAD,
   DEFAULT_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   OSM_ATTRIBUTION,
   OSM_TILE_URL,
+  PRIORIDADES_VISUALES_MAPA,
   TILE_ERROR_MESSAGE,
-  colorPorPrioridad,
   esCoordenadaValida,
   normalizarMarcadores,
+  resolverPrioridadMapa,
   type IncidentMapMarker,
 } from '../components/map/mapConfig'
 import {
   FILTROS_MAPA_INICIALES,
   actualizarColeccionCatalogoMapa,
   crearCoordinadorConsultasMapa,
+  crearElementoPrioridadMarcador,
   debeCerrarPopupMapa,
   interpretarErrorMapa,
   mapearIncidenteAMarcador,
@@ -40,6 +42,7 @@ import {
   crearContenidoPopup,
   crearContenidoTooltip,
   formatearFechaCreacion,
+  formatearPrioridadPopup,
   reducirSeleccionPopup,
   resolverIncidenteNavegacion,
   type DocumentoPopup,
@@ -163,6 +166,7 @@ interface ElementoFalso {
   className: string
   textContent: string
   atributos: Record<string, string>
+  style: { backgroundColor: string }
   hijos: ElementoFalso[]
   listeners: Record<string, Array<() => void>>
   appendChild(hijo: ElementoFalso): void
@@ -177,6 +181,7 @@ function crearElementoFalso(tagName: string): ElementoFalso {
     className: '',
     textContent: '',
     atributos: {},
+    style: { backgroundColor: '' },
     hijos: [],
     listeners: {},
     appendChild(hijo: ElementoFalso) {
@@ -279,15 +284,116 @@ describe('Validación de coordenadas y marcadores', () => {
   })
 })
 
-describe('Colores por prioridad de los marcadores', () => {
-  it('asigna un color por nivel y un respaldo para valores desconocidos', () => {
-    assert.equal(colorPorPrioridad(1), '#dc2626')
-    assert.equal(colorPorPrioridad(2), '#f97316')
-    assert.equal(colorPorPrioridad(3), '#1d4ed8')
-    assert.equal(colorPorPrioridad(4), DEFAULT_MARKER_COLOR)
-    assert.equal(colorPorPrioridad(null), DEFAULT_MARKER_COLOR)
-    assert.equal(colorPorPrioridad(undefined), DEFAULT_MARKER_COLOR)
-    assert.equal(colorPorPrioridad(Number.NaN), DEFAULT_MARKER_COLOR)
+describe('Representación visual de prioridades del mapa (#320)', () => {
+  it('resuelve categoría, etiqueta, color y símbolo de los cinco niveles del dominio', () => {
+    const casos = [
+      [5, 'critica', 'Crítica', '#B91C1C', '!!'],
+      [4, 'alta', 'Alta', '#C2410C', '!'],
+      [3, 'media', 'Media', '#1D4ED8', '–'],
+      [2, 'baja', 'Baja', '#15803D', '↓'],
+      [1, 'baja', 'Baja', '#15803D', '↓'],
+    ] as const
+
+    for (const [nivel, categoria, etiqueta, color, simbolo] of casos) {
+      const resultado = resolverPrioridadMapa(nivel)
+      assert.equal(resultado.nivelOriginal, nivel)
+      assert.equal(resultado.configuracion.categoria, categoria)
+      assert.equal(resultado.configuracion.etiqueta, etiqueta)
+      assert.equal(resultado.configuracion.color, color)
+      assert.equal(resultado.configuracion.simbolo, simbolo)
+    }
+  })
+
+  it('agrupa 1 y 2 como Baja sin perder el nivel numérico original', () => {
+    const nivelUno = resolverPrioridadMapa(1)
+    const nivelDos = resolverPrioridadMapa(2)
+
+    assert.equal(nivelUno.configuracion.categoria, 'baja')
+    assert.equal(nivelDos.configuracion.categoria, 'baja')
+    assert.equal(nivelUno.configuracion, nivelDos.configuracion)
+    assert.notEqual(nivelUno.nivelOriginal, nivelDos.nivelOriginal)
+    assert.equal(formatearPrioridadPopup(1), 'Baja (nivel 1)')
+    assert.equal(formatearPrioridadPopup(2), 'Baja (nivel 2)')
+  })
+
+  it('aplica el respaldo neutral a prioridades nulas, ausentes o inválidas', () => {
+    const entradas: unknown[] = [
+      null,
+      undefined,
+      0,
+      6,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '5',
+      {},
+    ]
+
+    for (const entrada of entradas) {
+      const resultado = resolverPrioridadMapa(entrada as number | null | undefined)
+      assert.equal(resultado.configuracion, CONFIGURACION_SIN_PRIORIDAD)
+      assert.equal(resultado.configuracion.etiqueta, 'Sin prioridad')
+      assert.equal(resultado.nivelOriginal, null)
+      assert.equal(formatearPrioridadPopup(entrada as number | null), 'Sin prioridad')
+    }
+  })
+
+  it('define cuatro categorías ordenadas con símbolos y colores diferenciados', () => {
+    assert.deepEqual(
+      PRIORIDADES_VISUALES_MAPA.map((item) => item.categoria),
+      ['critica', 'alta', 'media', 'baja'],
+    )
+    assert.deepEqual(
+      PRIORIDADES_VISUALES_MAPA.map((item) => item.orden),
+      [1, 2, 3, 4],
+    )
+    assert.equal(
+      new Set(PRIORIDADES_VISUALES_MAPA.map((item) => item.simbolo)).size,
+      4,
+    )
+    assert.equal(
+      new Set(PRIORIDADES_VISUALES_MAPA.map((item) => item.color)).size,
+      4,
+    )
+    assert.ok(
+      PRIORIDADES_VISUALES_MAPA.every(
+        (item) => item.categoria !== CONFIGURACION_SIN_PRIORIDAD.categoria,
+      ),
+    )
+  })
+
+  it('usa la misma configuración para marcador y leyenda en cada nivel válido', () => {
+    for (const nivel of [5, 4, 3, 2, 1]) {
+      const resuelto = resolverPrioridadMapa(nivel)
+      const entradaLeyenda = PRIORIDADES_VISUALES_MAPA.find(
+        (item) => item.categoria === resuelto.configuracion.categoria,
+      )
+
+      assert.ok(entradaLeyenda)
+      assert.equal(entradaLeyenda.color, resuelto.configuracion.color)
+      assert.equal(entradaLeyenda.simbolo, resuelto.configuracion.simbolo)
+      assert.equal(entradaLeyenda.etiqueta, resuelto.configuracion.etiqueta)
+    }
+  })
+
+  it('construye el icono desde la configuración sin interpretar datos del incidente', () => {
+    const icono = comoElementoFalso(
+      crearElementoPrioridadMarcador(
+        {
+          ...marcadorBase,
+          prioridad: 5,
+          titulo: '<img src=x onerror=alert(1)>',
+        },
+        crearDocumentoFalso(),
+      ),
+    )
+
+    assert.equal(icono.className, 'incident-map__marker-circulo')
+    assert.equal(icono.style.backgroundColor, '#B91C1C')
+    assert.equal(icono.textContent, '!!')
+    assert.equal(icono.atributos['data-prioridad'], 'critica')
+    assert.equal(icono.atributos['role'], 'img')
+    assert.equal(icono.atributos['aria-label'], 'Prioridad Crítica, nivel 5')
   })
 })
 
@@ -404,11 +510,12 @@ describe('Mapeo de incidentes a marcadores (#140)', () => {
 })
 
 describe('Popup resumen del marcador (#141)', () => {
-  it('resume título, categoría, estado y fecha de creación', () => {
+  it('resume título, categoría, prioridad, estado y fecha de creación', () => {
     const resumen = construirResumenIncidente(marcadorBase)
     assert.equal(resumen.incidentId, 'INC-1')
     assert.equal(resumen.titulo, 'Incendio forestal')
     assert.equal(resumen.categoria, 'Incendios')
+    assert.equal(resumen.prioridad, 'Baja (nivel 1)')
     assert.equal(resumen.estado, 'Reportado')
     assert.notEqual(resumen.fechaCreacion, TEXTO_FECHA_DESCONOCIDA)
     assert.match(resumen.fechaCreacion, /2026/)
@@ -424,6 +531,7 @@ describe('Popup resumen del marcador (#141)', () => {
     assert.equal(resumen.incidentId, 'INC-1')
     assert.equal(resumen.titulo, 'Incendio forestal')
     assert.equal(resumen.categoria, 'Incendio forestal')
+    assert.equal(resumen.prioridad, 'Baja (nivel 1)')
     assert.equal(resumen.estado, 'Nuevo')
     assert.notEqual(resumen.fechaCreacion, TEXTO_FECHA_DESCONOCIDA)
   })
@@ -433,11 +541,13 @@ describe('Popup resumen del marcador (#141)', () => {
       ...marcadorBase,
       titulo: '   ',
       categoria: null,
+      prioridad: null,
       estado: '',
       fechaCreacion: 'no-es-fecha',
     })
     assert.equal(resumen.titulo, 'Incidente INC-1')
     assert.equal(resumen.categoria, TEXTO_CATEGORIA_DESCONOCIDA)
+    assert.equal(resumen.prioridad, 'Sin prioridad')
     assert.equal(resumen.estado, TEXTO_ESTADO_DESCONOCIDO)
     assert.equal(resumen.fechaCreacion, TEXTO_FECHA_DESCONOCIDA)
     assert.equal(formatearFechaCreacion(null), TEXTO_FECHA_DESCONOCIDA)
@@ -460,11 +570,17 @@ describe('Popup resumen del marcador (#141)', () => {
       [
         'dt:Categoría',
         'dd:Incendios',
+        'dt:Prioridad',
+        'dd:Baja (nivel 1)',
         'dt:Estado',
         'dd:Reportado',
         'dt:Fecha de creación',
         `dd:${construirResumenIncidente(marcadorBase).fechaCreacion}`,
       ],
+    )
+    assert.equal(
+      datos.hijos.filter((hijo) => hijo.textContent === 'Estado').length,
+      1,
     )
     assert.equal(boton.tagName, 'button')
     assert.equal(boton.textContent, TEXTO_ACCION_DETALLE)

@@ -30,14 +30,92 @@ export const OSM_ATTRIBUTION =
 export const TILE_ERROR_MESSAGE =
   'No se pudo cargar la cartografía base. Revisa tu conexión e inténtalo nuevamente.'
 
-/** Color de respaldo cuando el incidente no informa prioridad. */
-export const DEFAULT_MARKER_COLOR = '#64748b'
+/**
+ * Representación visual de la prioridad en el mapa web (#320).
+ *
+ * La API conserva la escala del dominio: 1 mínima … 5 crítica. El mapa agrupa
+ * visualmente los niveles 1 y 2 en «Baja» para cumplir las cuatro categorías
+ * solicitadas por el Issue, sin alterar el valor numérico del incidente.
+ */
+export type CategoriaPrioridadMapa =
+  | 'critica'
+  | 'alta'
+  | 'media'
+  | 'baja'
+  | 'sin-prioridad'
 
-/** Paleta por nivel de prioridad (1 = más urgente). */
-export const PRIORITY_COLORS: Readonly<Record<number, string>> = {
-  1: '#dc2626',
-  2: '#f97316',
-  3: '#1d4ed8',
+export interface ConfiguracionPrioridadMapa {
+  readonly categoria: CategoriaPrioridadMapa
+  readonly etiqueta: string
+  readonly color: string
+  readonly simbolo: string
+  readonly orden: number
+}
+
+export interface ResolucionPrioridadMapa {
+  readonly configuracion: ConfiguracionPrioridadMapa
+  /** Nivel 1…5 recibido, o `null` cuando es ausente o inválido. */
+  readonly nivelOriginal: number | null
+}
+
+const CRITICA: ConfiguracionPrioridadMapa = {
+  categoria: 'critica',
+  etiqueta: 'Crítica',
+  color: '#B91C1C',
+  simbolo: '!!',
+  orden: 1,
+}
+
+const ALTA: ConfiguracionPrioridadMapa = {
+  categoria: 'alta',
+  etiqueta: 'Alta',
+  color: '#C2410C',
+  simbolo: '!',
+  orden: 2,
+}
+
+const MEDIA: ConfiguracionPrioridadMapa = {
+  categoria: 'media',
+  etiqueta: 'Media',
+  color: '#1D4ED8',
+  simbolo: '–',
+  orden: 3,
+}
+
+const BAJA: ConfiguracionPrioridadMapa = {
+  categoria: 'baja',
+  etiqueta: 'Baja',
+  color: '#15803D',
+  simbolo: '↓',
+  orden: 4,
+}
+
+/** Respaldo neutral: no se cuenta como una quinta prioridad válida. */
+export const CONFIGURACION_SIN_PRIORIDAD: ConfiguracionPrioridadMapa = {
+  categoria: 'sin-prioridad',
+  etiqueta: 'Sin prioridad',
+  color: '#64748B',
+  simbolo: '?',
+  orden: 5,
+}
+
+/**
+ * Única fuente de verdad de los marcadores, la leyenda y el popup.
+ * El orden de este arreglo es el orden en que se muestran las cuatro categorías.
+ */
+export const PRIORIDADES_VISUALES_MAPA: readonly ConfiguracionPrioridadMapa[] = [
+  CRITICA,
+  ALTA,
+  MEDIA,
+  BAJA,
+]
+
+const CONFIGURACION_POR_NIVEL: Readonly<Record<number, ConfiguracionPrioridadMapa>> = {
+  5: CRITICA,
+  4: ALTA,
+  3: MEDIA,
+  2: BAJA,
+  1: BAJA,
 }
 
 /**
@@ -98,10 +176,26 @@ export function normalizarMarcadores(
   return resultado
 }
 
-/** Devuelve el color del marcador según su nivel de prioridad. */
-export function colorPorPrioridad(prioridad?: number | null): string {
-  if (typeof prioridad !== 'number' || !Number.isFinite(prioridad)) {
-    return DEFAULT_MARKER_COLOR
+/**
+ * Resuelve la categoría visual sin perder el nivel original.
+ *
+ * Los valores no enteros, fuera de 1…5, nulos o ausentes caen al respaldo
+ * neutral; nunca se convierten en una prioridad baja válida.
+ */
+export function resolverPrioridadMapa(
+  prioridad?: number | null,
+): ResolucionPrioridadMapa {
+  if (
+    typeof prioridad !== 'number' ||
+    !Number.isInteger(prioridad) ||
+    prioridad < 1 ||
+    prioridad > 5
+  ) {
+    return { configuracion: CONFIGURACION_SIN_PRIORIDAD, nivelOriginal: null }
   }
-  return PRIORITY_COLORS[Math.trunc(prioridad)] ?? DEFAULT_MARKER_COLOR
+
+  return {
+    configuracion: CONFIGURACION_POR_NIVEL[prioridad],
+    nivelOriginal: prioridad,
+  }
 }

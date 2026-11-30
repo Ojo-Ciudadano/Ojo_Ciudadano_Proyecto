@@ -1,6 +1,7 @@
 import {
   esCoordenadaValida,
   normalizarMarcadores,
+  resolverPrioridadMapa,
   type IncidentMapMarker,
 } from './mapConfig'
 import { normalizarFiltrosMapa } from '../../services/incidentes.service'
@@ -25,6 +26,43 @@ export interface ConsultaMapaActiva {
   readonly signal: AbortSignal
   esVigente: () => boolean
   cancelar: () => void
+}
+
+/** Subconjunto de `Document` requerido para dibujar el icono del marcador. */
+export interface DocumentoIconoMapa {
+  createElement(tagName: string): HTMLElement
+}
+
+/**
+ * Construye la representación visual del marcador con APIs seguras del DOM.
+ *
+ * Color y símbolo provienen exclusivamente de la configuración interna de
+ * `mapConfig`; ningún dato del incidente se interpola en HTML. El valor
+ * numérico original se mantiene solo en el texto accesible para distinguir
+ * los niveles 1 y 2, que comparten la categoría visual «Baja».
+ */
+export function crearElementoPrioridadMarcador(
+  marcador: IncidentMapMarker,
+  documento: DocumentoIconoMapa,
+): HTMLElement {
+  const { configuracion, nivelOriginal } = resolverPrioridadMapa(
+    marcador.prioridad,
+  )
+
+  const circulo = documento.createElement('span')
+  circulo.className = 'incident-map__marker-circulo'
+  circulo.style.backgroundColor = configuracion.color
+  circulo.textContent = configuracion.simbolo
+  circulo.setAttribute('data-prioridad', configuracion.categoria)
+  circulo.setAttribute('role', 'img')
+  circulo.setAttribute(
+    'aria-label',
+    nivelOriginal === null
+      ? configuracion.etiqueta
+      : `Prioridad ${configuracion.etiqueta}, nivel ${nivelOriginal}`,
+  )
+
+  return circulo
 }
 
 function textoOpcional(valor: unknown): string | undefined {
