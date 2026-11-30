@@ -88,17 +88,20 @@ internal object MapTestTags {
 fun MapScreen(
     modifier: Modifier = Modifier,
     onIncidentDetail: (String) -> Unit = {},
+    initialIncidentId: String? = null,
     mapViewModel: MapViewModel? = null
 ) {
     val application = LocalContext.current.applicationContext as OjoCiudadanoApplication
-    val model: MapViewModel = mapViewModel ?: viewModel(factory = remember(application) {
+    val model: MapViewModel = mapViewModel ?: viewModel(factory = remember(application, initialIncidentId) {
         MapViewModelFactory(
             incidentRepository = application.container.incidentRepository,
-            locationClient = application.container.locationClient
+            locationClient = application.container.locationClient,
+            initialIncidentId = initialIncidentId
         )
     })
     val state by model.uiState.collectAsState()
     val userLocation by model.userLocation.collectAsState()
+    val incidentFocus by model.incidentFocus.collectAsState()
     val isLocatingUser by model.isLocatingUser.collectAsState()
     val success = state as? MapUiState.Success
     val markers = success?.visibleMarkers.orEmpty()
@@ -128,6 +131,7 @@ fun MapScreen(
             markers = markers,
             selectedIncidentId = selectedMarker?.incidentId,
             userLocation = userLocation,
+            incidentFocus = incidentFocus,
             onMarkerClick = model::selectIncident,
             onMapClick = model::clearSelection,
             modifier = Modifier.fillMaxSize()
@@ -228,6 +232,7 @@ private fun IncidentMap(
     markers: List<IncidentMapMarker>,
     selectedIncidentId: String?,
     userLocation: MapUserLocation?,
+    incidentFocus: MapIncidentFocus?,
     onMarkerClick: (String) -> Unit,
     onMapClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -271,6 +276,13 @@ private fun IncidentMap(
         val target = userLocation ?: return@LaunchedEffect
         mapView.post {
             animateMapToUserLocation(mapView, target.coordinate)
+        }
+    }
+
+    LaunchedEffect(mapView, incidentFocus?.focusRequestId) {
+        val target = incidentFocus ?: return@LaunchedEffect
+        mapView.post {
+            animateMapToIncident(mapView, target.coordinate)
         }
     }
 
