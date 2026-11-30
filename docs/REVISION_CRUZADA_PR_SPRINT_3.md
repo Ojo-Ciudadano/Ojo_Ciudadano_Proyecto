@@ -1,8 +1,8 @@
 # Revisión cruzada y CI — Sprint 3
 
-Registro elaborado el 26 de noviembre de 2026 para la Issue [#356](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/356), aplicando el checklist de [CHECKLIST_REVISION_CRUZADA_PR.md](CHECKLIST_REVISION_CRUZADA_PR.md). Se incluyeron los PRs del Sprint 3 dirigidos a `integration` identificados en GitHub: #312, #313 y #361–#386.
+Registro iniciado el 26 de noviembre y actualizado al 30 de noviembre de 2026 para la Issue [#356](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/356), aplicando el checklist de [CHECKLIST_REVISION_CRUZADA_PR.md](CHECKLIST_REVISION_CRUZADA_PR.md). El registro incluye 41 PRs del Sprint 3 dirigidos a `integration`: #312, #313, #361–#398 (excepto #394, que es una Issue y no un PR) y #400–#401. El PR #399 se referencia aparte porque es un ajuste de CI sin vínculo a una Issue del Sprint 3.
 
-Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones y ejecuciones de Actions. No sustituye una inspección independiente de los 28 diffs: los PRs sin revisión formal siguen pendientes de revisión de contenido y de registrar el resultado en GitHub.
+Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones y ejecuciones de Actions. No sustituye una inspección independiente de los 41 diffs: los PRs sin revisión formal siguen pendientes de revisión de contenido y de registrar el resultado en GitHub.
 
 ## Revisión actualizada — 29 de noviembre de 2026
 
@@ -21,13 +21,23 @@ Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones 
 - Frontend CI: no tuvo ejecución previa al merge. La ausencia no representa una falla ni una omisión posterior verificable, sino una limitación histórica del pipeline.
 - Conclusión: el estado de la revisión cruzada sigue válido y aprobatorio; no se detectaron observaciones nuevas ni comentarios abiertos desde la revisión anterior.
 
+## Revisión actualizada — 30 de noviembre de 2026
+
+- Los PRs #381, #385 y #386, antes abiertos, ahora están fusionados. #381 y #386 tienen aprobación formal registrada; #385 no tiene una revisión formal registrada.
+- #387, #390, #391 y #392 también se fusionaron sin una revisión formal registrada.
+- #393 sigue abierto con una revisión en estado `CHANGES_REQUESTED` que solicita resolver conflictos con `integration`; no se encontró aprobación posterior.
+- #395, #396 y #397 tienen aprobación formal. #396 tuvo un fallo de `backend-ci` corregido: la corrida posterior quedó verde con 60/60 suites y 495/495 pruebas.
+- #388, #389 y #398 siguen abiertos sin revisión formal registrada.
+- #400 y #401 siguen abiertos con revisiones `CHANGES_REQUESTED`. Sus ejecuciones de `frontend-ci` están verdes, pero eso no resuelve las observaciones funcionales/de alcance. Para #400 y #401, el job de despliegue aparece como `skipped` porque solo se ejecuta en `push`; el check aplicable del PR sí finalizó en verde.
+- #399 es un ajuste de CI fuera del conjunto de PRs vinculados a Issues del Sprint 3. La ejecución de `backend-ci` en `integration` tras su merge está verde: [run 46350118165](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46350118165).
+
 ## Resumen
 
-- Los PRs consultados apuntan a `integration`.
-- Hay revisión formal registrada en 12 de los 28 PRs consultados. No se encontró una revisión formal para #312, #364, #365, #369–#373, #377, #380–#384, #385 ni #386.
-- Los checks `backend-ci / pr-checks` están en verde para los PRs de backend #312, #367, #368, #375, #376 y #381.
-- `frontend-ci` se incorporó en #379. Por ello, no hubo check previo al merge para los PRs web anteriores (#361–#366 y #374); #378 tampoco tuvo check del PR. El check de PR de #379 está en verde.
-- #381, #385 y #386 continúan abiertos y no tienen revisión formal registrada; no deben considerarse listos para fusionar.
+- Los 41 PRs consultados apuntan a `integration`.
+- Hay revisión formal registrada en 20 de los 41 PRs, contando tanto aprobaciones como solicitudes de cambios. No se encontró una revisión formal para #312, #364, #365, #369–#373, #377, #380, #382–#385, #387–#392 y #398.
+- Los checks `backend-ci / pr-checks` están en verde para los PRs de backend #312, #367, #368, #375, #376, #381 y #396. En #396 hubo una ejecución fallida y una posterior exitosa para el commit corregido.
+- `frontend-ci` se incorporó en #379. No hubo check previo al merge para los PRs web anteriores (#361–#366 y #374); #378 tampoco tuvo check del PR. Los checks de PR de #379, #395, #397, #400 y #401 están en verde.
+- Siguen abiertos #388, #389, #393, #398, #400 y #401. Ninguno está listo para fusionarse según la evidencia actual: #388, #389 y #398 no tienen revisión formal; #393, #400 y #401 tienen cambios solicitados pendientes.
 - #377 se cerró sin fusionarse.
 
 ## Evidencia por PR
@@ -58,26 +68,41 @@ Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones 
 | [#378](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/378) | #317 | Fusionado | Sí | N/A (rutas) | Sin check del PR; [éxito post-merge](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45741975983) |
 | [#379](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/379) | #349 | Fusionado | Sí | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45741369090) |
 | [#380](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/380) | #303 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#381](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/381) | #275 | Abierto | No encontrada | [Éxito](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45577442034) | N/A (rutas) |
+| [#381](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/381) | #275 | Fusionado | Sí | [Éxito](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45577442034) | N/A (rutas) |
 | [#382](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/382) | #293 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#383](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/383) | #297 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#384](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/384) | #291 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#385](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/385) | #278, #280 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#386](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/386) | #304 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#385](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/385) | #278, #280 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#386](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/386) | #304 | Fusionado | Sí | N/A (rutas) | N/A (rutas) |
+| [#387](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/387) | #302 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#388](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/388) | #286 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#389](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/389) | #283, #284 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#390](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/390) | #296 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#391](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/391) | #294 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#392](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/392) | #298 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#393](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/393) | #305 | Abierto | Cambios solicitados | N/A (rutas) | N/A (rutas) |
+| [#395](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/395) | #320 | Fusionado | Aprobada | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46334095778) |
+| [#396](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/396) | #394 | Fusionado | Aprobada tras correcciones | [Éxito tras corrección](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46340937256) | N/A (rutas) |
+| [#397](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/397) | #321 | Fusionado | Aprobada | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46343082881) |
+| [#398](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/398) | #306 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#400](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/400) | #337 | Abierto | Cambios solicitados | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46363966604) |
+| [#401](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/401) | #318 | Abierto | Cambios solicitados | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46370804053) |
 
 ## Fallos, observaciones y pendientes
 
-1. **Revisiones formales pendientes:** #381, #385 y #386 siguen abiertos sin aprobación/revisión formal. Los PRs ya fusionados sin revisión registrada (#312, #364, #365, #369–#373, #380, #382–#384) quedan como incumplimiento histórico del criterio de trazabilidad; no es posible reconstruir una aprobación anterior al merge.
+1. **Revisiones formales pendientes:** siguen abiertos sin revisión formal #388, #389 y #398. #393, #400 y #401 tienen revisiones formales con cambios solicitados, todavía sin aprobación. Los PRs fusionados sin revisión registrada (#312, #364, #365, #369–#373, #377, #380, #382–#385 y #387–#392) quedan como incumplimiento histórico del criterio de trazabilidad; no es posible reconstruir una aprobación anterior al merge.
 2. **Trazabilidad:** #365 cierra #281 y #282, pero no incluye `Closes #285` aunque el cuerpo describe trabajo de esa Issue. #377 menciona #288 sin `Closes #288` y se cerró sin merge. #386 describe la implementación de #304, pero no incluye `Closes #304`.
-3. **Convención de rama:** el checklist exige `feature/<número-issue>-<slug>`. #312 usa `refactor/clean-architecture-backend`; varios otros usan `feature/s3-*` en vez del número inicial de Issue, entre ellos #313, #364, #365, #369–#373, #377, #380, #382–#386. Es una desviación registrada; no se modificaron ramas.
+3. **Convención de rama:** el checklist exige `feature/<número-issue>-<slug>`. #312 usa `refactor/clean-architecture-backend`; varios otros usan `feature/s3-*` en vez del número inicial de Issue, entre ellos #313, #364, #365, #369–#373, #377, #380, #382–#393 y #398. Es una desviación registrada; no se modificaron ramas.
 4. **Frontend CI previo a #379:** los PRs web #361–#366 y #374 no tuvieron ejecución de `frontend-ci` antes de fusionarse, porque el workflow se agregó posteriormente en #379. Para #378 solo se encontró un check exitoso posterior al merge, no una ejecución de preintegración.
 5. **Despliegue de #379:** además del check verde del PR, el workflow de `push` a `integration` tuvo una ejecución fallida: [run 45741692677](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45741692677). La ejecución exitosa [45741975983](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45741975983) corresponde a otro SHA (merge de #378), por lo que no se registra como reintento verificado del mismo commit.
 6. **Correcciones observadas en PRs de backend:** #367 y #375 tuvieron observaciones bloqueantes en revisiones previas; sus revisiones finales aprobaron las correcciones y `backend-ci / pr-checks` terminó en verde para ambos.
+7. **Observaciones abiertas actuales:** #393 debe resolver conflictos con `integration`; #400 debe resolver los puntos funcionales, de alcance y licencia indicados en su revisión; #401 debe completar los cuatro filtros, restituir/justificar el buscador y corregir el alcance, entre otros puntos señalados por el revisor. Sus checks de frontend en verde no equivalen a aprobación.
+8. **Vínculos faltantes o no canónicos:** #386 no incluye `Closes #304`; #397 no incorpora un cierre automático de #321 (la revisión sugiere cerrar la Issue tras el merge); #401 no incluye `Closes #318`. En #395 se usó `Closed #320`, que GitHub reconoce para cerrar, aunque no coincide literalmente con la forma `Closes` del checklist.
 
 ## Criterio de preparación para merge
 
-- **Aptos por evidencia disponible:** #367, #368, #375, #376 y #379 tienen el check aplicable de backend/frontend en verde y revisión formal registrada.
-- **No fusionar aún:** #381, #385 y #386, hasta que tengan revisión cruzada formal registrada. #386 además debe agregar el vínculo `Closes #304`.
+- **Aptos por evidencia disponible en este registro histórico:** #367, #368, #375, #376, #379, #381, #395, #396 y #397 cuentan con revisión aprobatoria y el check aplicable en verde.
+- **No fusionar aún:** #388, #389 y #398, hasta que tengan revisión formal; #393, #400 y #401, hasta resolver las observaciones solicitadas y obtener aprobación. #401 además debe agregar el vínculo `Closes #318`.
 - **Limitación histórica de evidencia:** los PRs web fusionados antes de activar `frontend-ci` no tienen una corrida previa al merge; el éxito post-merge de #378 no reemplaza esa evidencia.
 
 Los checks de Android no se incluyen como sustituto: el alcance de esta revisión pide `backend-ci` y `frontend-ci`. `backend-ci` solo se activa con cambios bajo `web/backend/**` o en su workflow; `frontend-ci` solo con cambios bajo `web/frontend/**` o en su workflow. Los jobs `build-and-push`, `migrate-prisma` y `deploy` que aparecen como `skipped` en ejecuciones de PR son esperados por sus condiciones `push`/`workflow_dispatch`; el job aplicable de PR es `pr-checks` para backend y `Frontend - lint, tests y build` para frontend.
