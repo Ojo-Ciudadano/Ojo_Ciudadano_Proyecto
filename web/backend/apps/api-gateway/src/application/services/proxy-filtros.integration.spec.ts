@@ -5,9 +5,11 @@ import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { FetchHttpProxyClient } from '../../infrastructure/clients/fetch-http-proxy.client';
 import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
 import { ProxyController } from '../../presentation/controllers/proxy.controller';
+import { HTTP_PROXY_PORT } from '../ports/http-proxy.port';
 import { ProxyService } from './proxy.service';
 
 describe('ProxyService - filtros de incidentes (integracion)', () => {
@@ -16,7 +18,14 @@ describe('ProxyService - filtros de incidentes (integracion)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ProxyService],
+      providers: [
+        FetchHttpProxyClient,
+        {
+          provide: HTTP_PROXY_PORT,
+          useExisting: FetchHttpProxyClient,
+        },
+        ProxyService,
+      ],
     }).compile();
 
     service = module.get<ProxyService>(ProxyService);
@@ -196,6 +205,11 @@ describe('API Gateway HTTP - filtro ciudad y comuna en GET /api/v1/incidentes (#
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [ProxyController],
       providers: [
+        FetchHttpProxyClient,
+        {
+          provide: HTTP_PROXY_PORT,
+          useExisting: FetchHttpProxyClient,
+        },
         ProxyService,
         JwtAuthGuard,
         RolesGuard,
@@ -241,5 +255,16 @@ describe('API Gateway HTTP - filtro ciudad y comuna en GET /api/v1/incidentes (#
       .expect(200);
 
     expect(res.body).toHaveLength(3);
+  });
+
+  it('rechaza con 404 POST /api/v1/notificaciones desde el exterior (ruta solo interna entre microservicios)', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/notificaciones')
+      .send({
+        usuarioId: 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12',
+        incidenteId: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13',
+        mensaje: 'Notificación externa no autorizada',
+      })
+      .expect(404);
   });
 });

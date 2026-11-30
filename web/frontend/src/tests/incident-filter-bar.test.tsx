@@ -3,6 +3,8 @@ import { registerHooks } from 'node:module'
 import { afterEach, describe, it } from 'node:test'
 import { createElement, useState } from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
+import { CIUDADES_INCIDENTES } from '../config/ciudadesIncidentes'
+import { REGIONES_COMUNAS } from '../config/regionesComunas'
 import {
   contarFiltrosActivos,
   crearFiltrosBarraVacios,
@@ -519,6 +521,26 @@ describe('IncidentFilterBar (#316)', () => {
         'data-testid': 'incident-filter-bar-categoria',
       }).props.disabled,
       true,
+    )
+  })
+
+  it('expone las 32 comunas de La Araucanía en CIUDADES_INCIDENTES manteniendo la cascada de Temuco y Villarrica', () => {
+    const comunasEsperadas = REGIONES_COMUNAS[0]?.comunas ?? []
+    const comunasCatalogo = obtenerComunasDisponibles(CIUDADES_INCIDENTES, '')
+
+    assert.equal(comunasCatalogo.length, comunasEsperadas.length)
+    assert.equal(comunasCatalogo.length, 32)
+    assert.deepEqual(
+      obtenerComunasDisponibles(CIUDADES_INCIDENTES, 'Temuco'),
+      ['Padre Las Casas', 'Temuco'],
+    )
+    assert.deepEqual(
+      obtenerComunasDisponibles(CIUDADES_INCIDENTES, 'Villarrica'),
+      ['Pucón', 'Villarrica'],
+    )
+    assert.deepEqual(
+      obtenerComunasDisponibles(CIUDADES_INCIDENTES, 'Angol'),
+      ['Angol'],
     )
   })
 })

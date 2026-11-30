@@ -8,6 +8,10 @@ import { ProxyController } from './presentation/controllers/proxy.controller';
 import { ApiGatewayService } from './application/services/api-gateway.service';
 import { AuthService } from './application/services/auth.service';
 import { ProxyService } from './application/services/proxy.service';
+import { AUTH_UPSTREAM_PORT } from './application/ports/auth-upstream.port';
+import { HTTP_PROXY_PORT } from './application/ports/http-proxy.port';
+import { HttpAuthUpstreamClient } from './infrastructure/clients/http-auth-upstream.client';
+import { FetchHttpProxyClient } from './infrastructure/clients/fetch-http-proxy.client';
 import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
 import { RolesGuard } from './infrastructure/security/roles.guard';
 
@@ -29,6 +33,16 @@ import { RolesGuard } from './infrastructure/security/roles.guard';
   controllers: [ApiGatewayController, AuthController, ProxyController],
   providers: [
     ApiGatewayService,
+    HttpAuthUpstreamClient,
+    {
+      provide: AUTH_UPSTREAM_PORT,
+      useExisting: HttpAuthUpstreamClient,
+    },
+    FetchHttpProxyClient,
+    {
+      provide: HTTP_PROXY_PORT,
+      useExisting: FetchHttpProxyClient,
+    },
     AuthService,
     ProxyService,
     JwtAuthGuard,
