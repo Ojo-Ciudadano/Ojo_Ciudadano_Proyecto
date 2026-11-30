@@ -68,17 +68,22 @@ jobs:
             API_UPSTREAM=api-gateway-kuberoapp:80
 
   redeploy-kubero:
-    needs: [build-backend, build-frontend]
-    if: ${{ secrets.KUBERO_TOKEN != '' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Reiniciar las 5 apps en Kubero
-        run: |
-          for app in auth-usuarios incidentes notificaciones api-gateway web-frontend; do
-            echo "Redesplegando $app..."
-            code=$(curl -s -o /dev/null -w "%{http_code}" -X GET \
-              "https://kubero.inf.uct.cl/api/apps/ojo-ciudadano/production/${app}/restart" \
-              -H "Authorization: Bearer ${{ secrets.KUBERO_TOKEN }}")
-            echo "$app -> HTTP $code"
-            test "$code" -eq 200
-          done
+      needs: [build-backend, build-frontend]
+      runs-on: ubuntu-latest
+      steps:
+        - name: Reiniciar las 5 apps en Kubero
+          env:
+            KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
+          run: |
+            if [ -z "$KUBERO_TOKEN" ]; then
+              echo "KUBERO_TOKEN no configurado; omitiendo reinicio automático."
+              exit 0
+            fi
+            for app in auth-usuarios incidentes notificaciones api-gateway web-frontend; do
+              echo "Redesplegando $app..."
+              code=$(curl -s -o /dev/null -w "%{http_code}" -X GET \
+                "https://kubero.inf.uct.cl/api/apps/ojo-ciudadano/production/${app}/restart" \
+                -H "Authorization: Bearer ${KUBERO_TOKEN}")
+              echo "$app -> HTTP $code"
+              test "$code" -eq 200
+            done
