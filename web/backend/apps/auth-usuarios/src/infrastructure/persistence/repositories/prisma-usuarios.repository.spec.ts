@@ -64,7 +64,17 @@ describe('PrismaUsuariosRepository', () => {
 
     await repository.crear(usuario);
 
-    expect(prisma.usuario.create).toHaveBeenCalledWith({ data: usuario });
+    expect(prisma.usuario.create).toHaveBeenCalledWith({
+      data: usuario,
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        passwordHash: true,
+        telefono: true,
+        fechaRegistro: true,
+      },
+    });
   });
 
   it('obtiene un usuario con roles sin cargar el hash de contraseña', async () => {
