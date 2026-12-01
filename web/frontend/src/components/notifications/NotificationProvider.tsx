@@ -1,6 +1,17 @@
-import { type ReactNode,  useState,  useCallback,  useEffect,  createContext,  useContext,} from 'react'
+
+import {
+  type ReactNode,
+  useState,
+  useCallback,
+  useEffect,
+  createContext,
+  useContext,
+} from 'react'
 import { Snackbar, Alert, type AlertColor } from '@mui/material'
-import { onPermissionDenied, onSessionInvalidated } from '../../services/api'
+import {
+  onPermissionDenied,
+  onSessionInvalidated,
+} from '../../services/api'
 
 interface NotificationContextType {
   showNotification: (message: string, severity?: AlertColor) => void
@@ -24,10 +35,12 @@ export function useNotification() {
 
 interface NotificationProviderProps {
   children: ReactNode
+  disableSnackbar?: boolean
 }
 
 export function NotificationProvider({
   children,
+  disableSnackbar = false,
 }: NotificationProviderProps) {
   const [notification, setNotification] = useState<{
     message: string
@@ -43,11 +56,17 @@ export function NotificationProvider({
 
   useEffect(() => {
     const unsubscribe401 = onSessionInvalidated((event) => {
-      setNotification({ message: event.message, severity: 'warning' })
+      setNotification({
+        message: event.message,
+        severity: 'warning',
+      })
     })
 
     const unsubscribe403 = onPermissionDenied((event) => {
-      setNotification({ message: event.message, severity: 'error' })
+      setNotification({
+        message: event.message,
+        severity: 'error',
+      })
     })
 
     return () => {
@@ -64,23 +83,25 @@ export function NotificationProvider({
     <NotificationContext.Provider value={{ showNotification }}>
       {children}
 
-      <Snackbar
-        open={notification !== null}
-        autoHideDuration={4000}
-        onClose={handleClose}
-        anchorOrigin={{
-          vertical: 'top',
-          horizontal: 'right',
-        }}
-      >
-        <Alert
+      {!disableSnackbar && (
+        <Snackbar
+          open={notification !== null}
+          autoHideDuration={4000}
           onClose={handleClose}
-          severity={notification?.severity ?? 'info'}
-          sx={{ width: '100%' }}
+          anchorOrigin={{
+            vertical: 'top',
+            horizontal: 'right',
+          }}
         >
-          {notification?.message ?? ''}
-        </Alert>
-      </Snackbar>
+          <Alert
+            onClose={handleClose}
+            severity={notification?.severity ?? 'info'}
+            sx={{ width: '100%' }}
+          >
+            {notification?.message ?? ''}
+          </Alert>
+        </Snackbar>
+      )}
     </NotificationContext.Provider>
   )
 }

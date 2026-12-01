@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict'
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it, mock } from 'node:test'
 import { createElement } from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 import type { AxiosAdapter, AxiosResponse } from 'axios'
@@ -37,6 +37,12 @@ const notificacionB = {
   id: 'notificacion-b',
   usuarioId: 'usuario-b',
   mensaje: 'Notificación del usuario B',
+}
+
+const notificacionC = {
+  ...notificacionA,
+  id: 'notificacion-c',
+  mensaje: 'Segunda notificación del usuario A',
 }
 
 const almacenamiento = new Map<string, string>()
@@ -80,6 +86,29 @@ function respuesta(
     headers: {},
     config,
   }
+}
+
+function crearDocumentoFalso() {
+  const oyentes = new Set<() => void>()
+
+  const doc = {
+    visibilityState: 'visible' as 'visible' | 'hidden',
+
+    addEventListener: (tipo: string, fn: () => void) => {
+      if (tipo === 'visibilitychange') oyentes.add(fn)
+    },
+
+    removeEventListener: (_tipo: string, fn: () => void) => {
+      oyentes.delete(fn)
+    },
+
+    cambiarVisibilidad(estado: 'visible' | 'hidden') {
+      doc.visibilityState = estado
+      oyentes.forEach((fn) => fn())
+    },
+  }
+
+  return doc
 }
 
 let auth: ReturnType<typeof useAuth>
@@ -389,7 +418,6 @@ describe('Hook de notificaciones - Issue #144', () => {
       [notificacionB],
     )
 
-    // La respuesta antigua llega después de cargar la cuenta B.
     await act(async () => {
       resolverConsultaA?.(
         respuesta(
@@ -402,7 +430,6 @@ describe('Hook de notificaciones - Issue #144', () => {
       )
     })
 
-    // Debe conservar únicamente las notificaciones de B.
     assert.deepEqual(
       notificaciones.notificaciones,
       [notificacionB],
@@ -411,5 +438,150 @@ describe('Hook de notificaciones - Issue #144', () => {
     assert.equal(notificaciones.error, null)
 
     await desmontar(renderer)
+  })
+
+  // Issue #335: polling con visibilidad de pestaña.
+
+  it('pausa las consultas con la pestaña oculta y las reanuda al volver', async () => {
+    const doc = crearDocumentoFalso()
+
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: doc,
+    })
+
+    mock.timers.enable({ apis: ['setInterval'] })
+
+    let consultas = 0
+
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url === '/usuarios/me') {
+        return respuesta(config, usuarioA)
+      }
+
+      if (config.url === '/notificaciones') {
+        consultas += 1
+        return respuesta(config, [notificacionA])
+      }
+
+      return respuesta(config, [])
+    }
+
+    startNewSession('token-a')
+
+    let renderer: TestRenderer.ReactTestRenderer | undefined
+
+    try {
+      renderer = await montar()
+
+      assert.equal(consultas, 1)
+
+      await act(async () => {
+        mock.timers.tick(30_000)
+      })
+      assert.equal(consultas, 2)
+
+      await act(async () => {
+        doc.cambiarVisibilidad('hidden')
+      })
+
+      await act(async () => {
+        mock.timers.tick(120_000)
+      })
+      assert.equal(consultas, 2)
+
+      await act(async () => {
+        doc.cambiarVisibilidad('visible')
+      })
+      assert.equal(consultas, 3)
+
+      await act(async () => {
+        mock.timers.tick(30_000)
+      })
+      assert.equal(consultas, 4)
+    } finally {
+      if (renderer) {
+        await desmontar(renderer)
+      }
+
+      mock.timers.reset()
+      Reflect.deleteProperty(globalThis, 'document')
+    }
+  })
+
+  // Issue #335: lectura individual y masiva.
+
+  describe('marcado como leída', () => {
+    let consultasLista = 0
+
+    beforeEach(() => {
+      consultasLista = 0
+
+      apiClient.defaults.adapter = async (config) => {
+        const metodo = (config.method ?? 'get').toLowerCase()
+
+        if (config.url === '/usuarios/me') {
+          return respuesta(config, usuarioA)
+        }
+
+        // Listado inicial: dos notificaciones sin leer.
+        if (metodo === 'get' && config.url === '/notificaciones') {
+          consultasLista += 1
+          return respuesta(config, [notificacionA, notificacionC])
+        }
+
+        // Marcar todas como leídas.
+        if (
+          metodo === 'patch' &&
+          config.url === '/notificaciones/leidas'
+        ) {
+          return respuesta(config, { marcadas: 2 })
+        }
+
+        // Marcar una como leída.
+        if (
+          metodo === 'patch' &&
+          config.url === `/notificaciones/${notificacionA.id}/leida`
+        ) {
+          return respuesta(config, { ...notificacionA, leido: true })
+        }
+
+        return respuesta(config, {})
+      }
+
+      startNewSession('token-a')
+    })
+
+    it('marcar una actualiza «No leídas» sin recargar la lista', async () => {
+      const renderer = await montar()
+
+      assert.equal(notificaciones.noLeidas, 2)
+
+      await act(async () => {
+        await notificaciones.marcarComoLeida(notificacionA.id)
+      })
+
+      assert.equal(notificaciones.noLeidas, 1)
+      assert.equal(notificaciones.errorAccion, null)
+      assert.equal(consultasLista, 1)
+
+      await desmontar(renderer)
+    })
+
+    it('marcar todas deja «No leídas» en 0 sin recargar la lista', async () => {
+      const renderer = await montar()
+
+      assert.equal(notificaciones.noLeidas, 2)
+
+      await act(async () => {
+        await notificaciones.marcarTodasComoLeidas()
+      })
+
+      assert.equal(notificaciones.noLeidas, 0)
+      assert.equal(notificaciones.errorAccion, null)
+      assert.equal(consultasLista, 1)
+
+      await desmontar(renderer)
+    })
   })
 })
