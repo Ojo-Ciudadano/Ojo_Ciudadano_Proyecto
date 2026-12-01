@@ -21,6 +21,7 @@ export default defineConfig({
       'src/tests/nuevo-incidente-ubicacion.integration.test.tsx',
       'src/tests/ubicacion-manual.test.ts',
       'src/tests/galeria-evidencias.test.tsx',
+      'src/tests/login-etiquetas.integration.test.tsx',
     ],
     setupFiles: ['./src/tests/vitest.setup.ts'],
     testTimeout: 15_000,
