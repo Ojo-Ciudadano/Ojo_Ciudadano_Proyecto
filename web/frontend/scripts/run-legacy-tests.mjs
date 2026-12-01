@@ -1,3 +1,4 @@
+
 /**
  * Descubre y ejecuta las pruebas legacy del frontend con node:test vía tsx.
  *
@@ -28,6 +29,8 @@ const EXCLUSIONES_VITEST = new Set([
   'galeria-evidencias.test.tsx',
   'reutilizacion-fotografia-evidencia.integration.test.tsx',
   'login-etiquetas.integration.test.tsx',
+  'PerfilPage.test.tsx',
+  'RegisterPage.test.tsx',
   'perfil-navegacion-estabilidad.integration.test.tsx',
 ])
 

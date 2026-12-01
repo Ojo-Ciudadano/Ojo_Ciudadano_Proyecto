@@ -1,6 +1,17 @@
-import { type ReactNode,  useState,  useCallback,  useEffect,  createContext,  useContext,} from 'react'
+
+import {
+  type ReactNode,
+  useState,
+  useCallback,
+  useEffect,
+  createContext,
+  useContext,
+} from 'react'
 import { Snackbar, Alert, type AlertColor } from '@mui/material'
-import { onPermissionDenied, onSessionInvalidated } from '../../services/api'
+import {
+  onPermissionDenied,
+  onSessionInvalidated,
+} from '../../services/api'
 
 interface NotificationContextType {
   showNotification: (message: string, severity?: AlertColor) => void
@@ -26,9 +37,7 @@ interface NotificationProviderProps {
   children: ReactNode
 }
 
-export function NotificationProvider({
-  children,
-}: NotificationProviderProps) {
+export function NotificationProvider({ children }: NotificationProviderProps) {
   const [notification, setNotification] = useState<{
     message: string
     severity: AlertColor
@@ -43,11 +52,17 @@ export function NotificationProvider({
 
   useEffect(() => {
     const unsubscribe401 = onSessionInvalidated((event) => {
-      setNotification({ message: event.message, severity: 'warning' })
+      setNotification({
+        message: event.message,
+        severity: 'warning',
+      })
     })
 
     const unsubscribe403 = onPermissionDenied((event) => {
-      setNotification({ message: event.message, severity: 'error' })
+      setNotification({
+        message: event.message,
+        severity: 'error',
+      })
     })
 
     return () => {
