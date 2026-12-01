@@ -5,7 +5,7 @@
 | Issue | #327 |
 | Endpoint individual | `PATCH /api/v1/notificaciones/:id/leida` |
 | Endpoint masivo | `PATCH /api/v1/notificaciones/leidas` |
-| Autorización | JWT válido con rol `ADMIN` o `CIUDADANO` |
+| Autorización | JWT válido (sin restricción de rol) |
 | Validación | UUID de notificación en la ruta; usuario tomado del JWT |
 | Dependencias | #113 (persistencia) y #114 (consulta de notificaciones propias) |
 
@@ -65,9 +65,15 @@ No requiere body.
 
 ## Comportamiento
 
-- **Propiedad:** una notificación ajena se rechaza con `403` y no se modifica.
+- **Alcance individual:** solo se modifica una notificación perteneciente a la
+  cuenta autenticada. Si el UUID no corresponde a una notificación de la
+  cuenta autenticada, la API responde `403` y no la modifica. El servicio
+  consulta por UUID y usuario en una sola operación, así que también responde
+  `403` para un UUID inexistente; no distingue ambos casos mediante el código.
 - **Idempotencia:** repetir la operación individual devuelve `200` con la notificación ya leída; repetir la masiva devuelve `{"marcadas": 0}`.
-- **Aislamiento:** la operación masiva filtra por `usuarioId` y `leido: false`; no afecta notificaciones de otras cuentas ni notificaciones ya leídas.
+- **Alcance masivo:** marca únicamente las notificaciones pendientes de la
+  cuenta autenticada (`usuarioId` derivado del JWT y `leido: false`). No afecta
+  otras cuentas ni notificaciones ya leídas. No requiere cuerpo.
 - **Sin cambios de esquema:** se usa el campo `leido` existente; no hay migración nueva.
 
 ## Errores
@@ -76,7 +82,7 @@ No requiere body.
 |---|---|
 | `400` | El `id` de la ruta no es un UUID válido. |
 | `401` | Falta el token o está inválido/expirado. |
-| `403` | La notificación no pertenece al usuario autenticado (solo operación individual). |
+| `403` | La notificación no existe o no pertenece al usuario autenticado (no se distinguen ambos casos; solo operación individual). |
 | `500` | Error al persistir el cambio. |
 
 ## API Gateway

@@ -15,22 +15,28 @@ Routing** para que la Web y el API Gateway compartan el mismo origen:
 
 | Ruta | Backend | Puerto |
 | :--- | :--- | :---: |
-| `/api` | `api-gateway-svc` | `3000` |
-| `/` | `web-frontend-svc` | `80` |
+| `/` | `web-frontend-svc` (Nginx sirve la SPA y proxifica `/api/` al API Gateway) | `80` |
 
-Esto evita CORS, permite reutilizar el certificado TLS autofirmado del Ingress y
-habilita el contexto seguro (`https`) que exige la geolocalización del navegador.
+La Web y la API usan el mismo origen HTTPS, lo que evita CORS. El host
+configurado es `ojociudadano.dev.censei.cl`; el certificado TLS actualmente
+observado es autofirmado y no confiable para clientes públicos estrictos (ver
+sección 10), por lo que el contexto HTTPS no debe considerarse validado solo
+por la configuración del Ingress.
 
 ### Archivos involucrados
 
 | Archivo | Función |
 | :--- | :--- |
-| `web/frontend/Dockerfile` | Build multi-etapa: `node:20-alpine` → `nginx:stable-alpine`. |
+| `web/frontend/Dockerfile` | Build multi-etapa: `node:20-alpine` compila el bundle; `nginx:stable-alpine` sirve los activos. |
 | `web/frontend/nginx.conf` | SPA fallback (`try_files $uri $uri/ /index.html`), gzip, caché de `/assets` y `/healthz`. |
 | `web/frontend/.dockerignore` | Excluye `node_modules`, `dist` y archivos `.env` del contexto de build. |
 | `infrastructure/k8s/config/web-frontend-config.yaml` | ConfigMap `web-frontend-config` con `VITE_API_URL`. |
 | `infrastructure/k8s/services/web-frontend.yaml` | Deployment `web-frontend` + Service `web-frontend-svc`. |
-| `infrastructure/k8s/services/api-gateway-ingress.yaml` | Ingress Single-Host (`/api` y `/`). |
+| `infrastructure/k8s/services/api-gateway-ingress.yaml` | Ingress de host único hacia Nginx; Nginx sirve `/` y proxifica `/api/` al Gateway. |
+
+El runtime Node depende del flujo: el Dockerfile compila el bundle con
+`node:20-alpine`, mientras el workflow de GitHub Actions ejecuta CI con Node
+24. Son entornos distintos; la imagen desplegada ejecuta Nginx, no Node.
 
 > **Importante:** `VITE_API_URL` se incrusta en el bundle **en tiempo de
 > compilación**. El ConfigMap mantiene la configuración declarativa en el
@@ -160,17 +166,22 @@ kubectl describe pod -n "${NAMESPACE}" -l app=web-frontend
 kubectl logs -n "${NAMESPACE}" -l app=web-frontend --tail=50
 ```
 
-### 5.2 Acceso HTTP
+### 5.2 Acceso HTTPS (validación del certificado)
+
+Usar `curl` sin desactivar la validación del certificado. En el host UCT
+actual, el certificado observado es autofirmado y estas solicitudes fallarán
+con clientes que no confíen en él; no agregar `-k` para convertirlas en una
+validación exitosa. Ver la sección 10.
 
 ```bash
 # Raíz de la SPA
-curl -I -k https://ojociudadano.dev.censei.cl/
+curl -I https://ojociudadano.dev.censei.cl/
 
 # Ruta de React Router accedida directamente: debe responder 200 con index.html
-curl -I -k https://ojociudadano.dev.censei.cl/login
+curl -I https://ojociudadano.dev.censei.cl/login
 
 # API Gateway bajo el mismo host
-curl -k https://ojociudadano.dev.censei.cl/api/v1
+curl https://ojociudadano.dev.censei.cl/api/v1
 ```
 
 Resultados esperados:
@@ -181,9 +192,11 @@ Resultados esperados:
 
 ### 5.3 Verificación en navegador
 
-1. Abrir `https://ojociudadano.dev.censei.cl` y aceptar el certificado
-   autofirmado (`uct-ingress-tls`).
-2. Navegar a `/login` y recargar con `F5`: no debe aparecer un 404 de Nginx.
+1. Abrir `https://ojociudadano.dev.censei.cl` y comprobar el certificado. El
+   certificado autofirmado actual no acredita HTTPS válido; no omitir la
+   advertencia como resultado satisfactorio (ver sección 10).
+2. Con un certificado confiable, navegar a `/login` y recargar con `F5`: no
+   debe aparecer un 404 de Nginx.
 3. Iniciar sesión con un usuario válido: la petición debe ir a
    `https://ojociudadano.dev.censei.cl/api/v1/auth/login` sin errores CORS.
 4. En DevTools → Network, confirmar que los activos se cargan desde `/assets/`
@@ -265,3 +278,92 @@ kubectl get pod -n "${NAMESPACE}" -l app=web-frontend -o jsonpath='{.items[0].st
 - [CONFIGURACION_ENTORNOS_CORS.md](CONFIGURACION_ENTORNOS_CORS.md) — variables por entorno (#127).
 - Issue #78 — infraestructura backend en Kubernetes UCT.
 - Issue #129 — construcción de la imagen y despliegue Web.
+
+---
+
+## 10. CI/CD del frontend y validación en Kubernetes UCT (#349 / #350)
+
+El workflow [`.github/workflows/frontend-ci.yml`](../.github/workflows/frontend-ci.yml)
+define el flujo automatizado. Los despliegues a `student-daalvarez` modifican un
+entorno compartido: **coordinar previamente con [@diegoa18](https://github.com/diegoa18)**
+antes de integrar cambios que vayan a activar el despliegue. No asumir que una
+ejecución de CI autoriza el despliegue.
+
+### Pull Requests y despliegues desde `integration`
+
+| Evento | Condición | Qué ejecuta |
+|---|---|---|
+| Pull Request hacia `integration` | Cambios bajo `web/frontend/**` o en `frontend-ci.yml` | Node 24, `npm ci`, lint, pruebas y compilación (`npm run build`). Registra el resultado en el PR. No despliega. |
+| `push` a `integration` | Los mismos filtros de rutas | Ejecuta primero las verificaciones de frontend. Si todas pasan, construye y publica la imagen en GHCR con tags `latest` y el SHA completo; después actualiza `deployment/web-frontend` en `student-daalvarez` y espera el rollout hasta 180 segundos. |
+
+El job de despliegue depende del éxito de `frontend-ci` y solo corre en un
+`push`; no hay `workflow_dispatch`. El workflow usa `GITHUB_TOKEN` para GHCR y
+los secretos `K8S_CA` y `K8S_TOKEN` para Kubernetes. La imagen se construye con
+`VITE_API_URL=https://ojociudadano.dev.censei.cl`. El job actualiza la imagen
+del Deployment; no aplica ni modifica Deployment, Service, ConfigMap o
+Ingress. Cambios exclusivos bajo `infrastructure/k8s/**` tampoco activan este
+workflow.
+
+### Evidencia y límites de lo verificado
+
+- El PR [#379](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/379),
+  que incorporó el pipeline, registró sus verificaciones de frontend en verde:
+  [ejecución](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/45741369090).
+- La validación posterior registró la ejecución
+  [46573045835](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46573045835)
+  desde `integration`: CI, publicación de imagen, actualización del Deployment
+  y `rollout status` terminaron correctamente. El rollout exitoso no demuestra
+  por sí solo el `imageID` efectivo de los pods ni una prueba externa de HTTPS.
+- La configuración versionada declara readiness y liveness en `/healthz`
+  (puerto 80); Nginx sirve esa ruta con respuesta `200`. Readiness usa inicio
+  de 3 s, periodo de 10 s, timeout de 2 s y umbral de 3 fallos; liveness usa
+  10 s, 20 s, 2 s y 3 fallos, respectivamente. La coherencia de las probes
+  con Nginx y el YAML fue revisada estáticamente. El registro de validación no
+  tenía contexto `kubectl` para comprobar el estado actual de pods, eventos o
+  probes en el clúster; no se afirma que esas comprobaciones remotas se hayan
+  completado.
+- Ingress y Nginx sirven la Web bajo `https://ojociudadano.dev.censei.cl` y
+  encaminan `/api/` hacia el Gateway interno. El bundle debe construirse con
+  ese mismo host, que llama a la API bajo `/api/v1`; así Web y API comparten
+  origen. La verificación pública estricta de TLS falló porque el certificado
+  observado para el host es autofirmado/no confiable. No usar `curl -k` como
+  evidencia de HTTPS válido: hasta instalar un certificado confiable, el
+  criterio de TLS válido queda pendiente.
+- El [registro de validación de #350](VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md)
+  tiene corte de evidencia a las 04:17 UTC del 1 de diciembre de 2026, antes
+  del cierre de la Issue. En ese corte quedaron pendientes la coordinación
+  previa con @diegoa18, la lectura del estado efectivo del clúster y la
+  confirmación de HTTPS con certificado confiable. El cierre posterior de la
+  Issue no añade por sí solo evidencia técnica nueva a ese registro.
+
+### Comprobaciones tras un despliegue autorizado
+
+Ejecutar estas comprobaciones después de coordinar el despliegue. Los comandos
+de `curl` usan la validación TLS normal; no añadir `-k`:
+
+```bash
+kubectl rollout status deployment/web-frontend \
+  -n student-daalvarez --timeout=180s
+kubectl get pods -n student-daalvarez -l app=web-frontend
+kubectl describe pods -n student-daalvarez -l app=web-frontend
+kubectl get deployment web-frontend -n student-daalvarez \
+  -o jsonpath='{.spec.template.spec.containers[?(@.name=="web-frontend")].image}'
+kubectl get pods -n student-daalvarez -l app=web-frontend \
+  -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].imageID}{"\n"}{end}'
+
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  https://ojociudadano.dev.censei.cl/
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  https://ojociudadano.dev.censei.cl/login
+curl -sS -D - -o /dev/null \
+  https://ojociudadano.dev.censei.cl/api/v1/categorias
+```
+
+Esperar pods `Ready`, imagen del Deployment con el SHA de la ejecución, y
+respuestas `200` para `/` y `/login`. La ruta de API sin token debe responder
+desde el Gateway (por ejemplo, `401` JSON), no devolver el HTML de la SPA.
+Confirmar además en DevTools que la Web solicita `/api/v1/...` bajo el mismo
+host HTTPS, sin errores CORS ni solicitudes a un host separado. Si TLS no
+valida, registrar el fallo y detener la aceptación de HTTPS; no se considera
+superado por una respuesta obtenida desactivando la verificación del
+certificado.

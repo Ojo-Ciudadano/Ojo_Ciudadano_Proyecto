@@ -14,8 +14,13 @@ Ojo_Ciudadano_Proyecto/
 │   ├── CHECKLIST_REVISION_CRUZADA_PR.md
 │   ├── CONVENCIONES_ARQUITECTURA.md
 │   ├── CONFIGURACION_ENTORNOS_CORS.md
+│   ├── API_FILTROS_INCIDENTES.md
+│   ├── API_NOTIFICACIONES_LEIDAS.md
+│   ├── API_PERFIL_USUARIO.md
+│   ├── DESPLIEGUE_WEB_K8S_GHCR.md
 │   ├── ESTRATEGIA_DESPLIEGUE_WEB_K8S.md
 │   ├── INFORME_FINAL_SPRINT_2.md
+│   ├── VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md
 │   └── MIGRACIONES_PRISMA.md
 ├── mobile/                    # Aplicación Móvil Android (4° Año) - Kotlin nativo, GPS, Cámara
 ├── web/                       # Plataforma Web y Backend de Microservicios (2° Año)
@@ -56,7 +61,7 @@ Ojo_Ciudadano_Proyecto/
 ## Inicio Rápido (Backend Web)
 
 ### 1. Requisitos Previos
-* **Node.js**: v20 o superior
+* **Node.js**: v20 o superior (requisito de desarrollo para backend; el workflow CI del frontend usa Node 24).
 * **npm**: v10 o superior
 * **Docker Desktop** (en ejecución para las bases de datos)
 
@@ -157,3 +162,12 @@ npm run lint
 * **Estrategia de Despliegue Web en Kubernetes UCT (#128):** [docs/ESTRATEGIA_DESPLIEGUE_WEB_K8S.md](docs/ESTRATEGIA_DESPLIEGUE_WEB_K8S.md)
 * **Configuración de Orígenes CORS y URLs por Entorno (#127):** [docs/CONFIGURACION_ENTORNOS_CORS.md](docs/CONFIGURACION_ENTORNOS_CORS.md)
 * **Migraciones de Base de Datos con Prisma:** [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md)
+
+### Contratos API y Operación del Frontend — Sprint 3
+* **Filtros de incidentes por ciudad y comuna (#314, #315):** [docs/API_FILTROS_INCIDENTES.md](docs/API_FILTROS_INCIDENTES.md)
+* **Actualizar perfil, subir avatar y cambiar contraseña (#325):** [docs/API_PERFIL_USUARIO.md](docs/API_PERFIL_USUARIO.md)
+* **Marcar notificaciones como leídas (#327):** [docs/API_NOTIFICACIONES_LEIDAS.md](docs/API_NOTIFICACIONES_LEIDAS.md)
+* **Despliegue y verificación del frontend en Kubernetes UCT (#349, #350):** [docs/DESPLIEGUE_WEB_K8S_GHCR.md](docs/DESPLIEGUE_WEB_K8S_GHCR.md)
+* **Evidencia detallada de validación del despliegue (#350):** [docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md](docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md)
+
+> **Postman:** #347 sigue pendiente y la colección disponible es la [colección Sprint 2](web/backend/postman/Ojo_Ciudadano_Sprint_2.postman_collection.json). Los ejemplos Sprint 3 de estas referencias se contrastaron con los controladores y el Gateway; todavía no pueden verificarse contra una colección Sprint 3.
