@@ -13,7 +13,11 @@ import {
   getSessionEpoch,
   subscribeSessionChanges,
 } from '../services/api'
-import { obtenerNotificaciones } from '../services/notificaciones.service'
+import {
+  obtenerNotificaciones,
+  marcarNotificacionLeida,
+  marcarTodasNotificacionesLeidas,
+} from '../services/notificaciones.service'
 import type { Notificacion } from '../types/notificacion'
 
 const INTERVALO_POLLING = 30_000
@@ -30,10 +34,18 @@ export interface UseNotificacionesResult {
   noLeidas: number
   cargando: boolean
   error: string | null
+  errorAccion: string | null
+  marcandoIds: Set<string>
+  marcandoTodas: boolean
   reintentar: () => void
+  marcarComoLeida: (id: string) => Promise<void>
+  marcarTodasComoLeidas: () => Promise<void>
 }
 
-function obtenerMensajeError(err: unknown): string {
+function obtenerMensajeError(
+  err: unknown,
+  mensajePredeterminado = 'No fue posible cargar las notificaciones.',
+): string {
   if (err instanceof Error && err.message) {
     return err.message
   }
@@ -47,7 +59,7 @@ function obtenerMensajeError(err: unknown): string {
     return err.message
   }
 
-  return 'No fue posible cargar las notificaciones.'
+  return mensajePredeterminado
 }
 
 export function useNotificaciones(): UseNotificacionesResult {
@@ -75,10 +87,22 @@ export function useNotificaciones(): UseNotificacionesResult {
   })
 
   const [intento, setIntento] = useState(0)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const [marcandoIds, setMarcandoIds] = useState<Set<string>>(
+    new Set(),
+  )
+  const [marcandoTodas, setMarcandoTodas] = useState(false)
 
   const idsConocidos = useRef<Set<string>>(new Set())
   const sesionReferencias = useRef('')
   const primeraConsultaExitosa = useRef(false)
+
+  // Limpiar estados de acciones al cambiar de sesión.
+  useEffect(() => {
+    setErrorAccion(null)
+    setMarcandoIds(new Set())
+    setMarcandoTodas(false)
+  }, [claveSesion])
 
   useEffect(() => {
     if (!claveSesion) {
@@ -170,12 +194,26 @@ export function useNotificaciones(): UseNotificacionesResult {
           ...idsActuales,
         ])
 
-        setEstado({
+        // Evitar que una respuesta antigua del polling revierta
+        // una notificación que ya fue marcada como leída.
+        setEstado((anterior) => ({
           sesion: claveSesion,
-          notificaciones: resultado,
+          notificaciones: resultado.map((notificacion) => {
+            const anteriorNotificacion =
+              anterior.sesion === claveSesion
+                ? anterior.notificaciones.find(
+                    (item) => item.id === notificacion.id,
+                  )
+                : undefined
+
+            return anteriorNotificacion?.leido &&
+              !notificacion.leido
+              ? { ...notificacion, leido: true }
+              : notificacion
+          }),
           cargando: false,
           error: null,
-        })
+        }))
       } catch (err: unknown) {
         if (
           !vigente ||
@@ -278,6 +316,138 @@ export function useNotificaciones(): UseNotificacionesResult {
     }
   }, [claveSesion])
 
+  // Marcar una notificación individual como leída.
+  const marcarComoLeida = useCallback(
+    async (id: string) => {
+      if (
+        !claveSesion ||
+        marcandoTodas ||
+        marcandoIds.has(id)
+      ) {
+        return
+      }
+
+      setMarcandoIds((actuales) => {
+        const siguientes = new Set(actuales)
+        siguientes.add(id)
+        return siguientes
+      })
+
+      setErrorAccion(null)
+
+      try {
+        const actualizada = await marcarNotificacionLeida(id)
+
+        if (getSessionEpoch() !== sessionEpoch) {
+          return
+        }
+
+        setEstado((anterior) => {
+          if (anterior.sesion !== claveSesion) {
+            return anterior
+          }
+
+          return {
+            ...anterior,
+            notificaciones: anterior.notificaciones.map(
+              (notificacion) =>
+                notificacion.id === actualizada.id
+                  ? actualizada
+                  : notificacion,
+            ),
+          }
+        })
+      } catch (err: unknown) {
+        if (getSessionEpoch() === sessionEpoch) {
+          setErrorAccion(
+            obtenerMensajeError(
+              err,
+              'No fue posible marcar la notificación como leída.',
+            ),
+          )
+        }
+      } finally {
+        setMarcandoIds((actuales) => {
+          const siguientes = new Set(actuales)
+          siguientes.delete(id)
+          return siguientes
+        })
+      }
+    },
+    [claveSesion, marcandoTodas, marcandoIds, sessionEpoch],
+  )
+
+  // Marcar todas las notificaciones pendientes como leídas.
+  const marcarTodasComoLeidas = useCallback(
+    async () => {
+      if (
+        !claveSesion ||
+        marcandoTodas ||
+        marcandoIds.size > 0
+      ) {
+        return
+      }
+
+      // Guardar los IDs existentes al iniciar la operación.
+      // Así no marcamos localmente como leídas notificaciones
+      // nuevas que puedan llegar mientras se ejecuta la petición.
+      const idsAlIniciar = new Set(
+        estado.notificaciones
+          .filter((notificacion) => !notificacion.leido)
+          .map((notificacion) => notificacion.id),
+      )
+
+      if (idsAlIniciar.size === 0) {
+        return
+      }
+
+      setMarcandoTodas(true)
+      setErrorAccion(null)
+
+      try {
+        await marcarTodasNotificacionesLeidas()
+
+        if (getSessionEpoch() !== sessionEpoch) {
+          return
+        }
+
+        setEstado((anterior) => {
+          if (anterior.sesion !== claveSesion) {
+            return anterior
+          }
+
+          return {
+            ...anterior,
+            notificaciones: anterior.notificaciones.map(
+              (notificacion) =>
+                idsAlIniciar.has(notificacion.id)
+                  ? { ...notificacion, leido: true }
+                  : notificacion,
+            ),
+          }
+        })
+      } catch (err: unknown) {
+        if (getSessionEpoch() === sessionEpoch) {
+          setErrorAccion(
+            obtenerMensajeError(
+              err,
+              'No fue posible marcar todas las notificaciones como leídas.',
+            ),
+          )
+        }
+      } finally {
+        setMarcandoTodas(false)
+      }
+    },
+    [
+      claveSesion,
+      estado.notificaciones,
+      marcandoTodas,
+      marcandoIds.size,
+      sessionEpoch,
+    ],
+  )
+
   // No exponer datos pertenecientes a una sesión anterior.
   if (!claveSesion || estado.sesion !== claveSesion) {
     return {
@@ -285,7 +455,12 @@ export function useNotificaciones(): UseNotificacionesResult {
       noLeidas: 0,
       cargando: Boolean(claveSesion),
       error: null,
+      errorAccion: null,
+      marcandoIds: new Set(),
+      marcandoTodas: false,
       reintentar,
+      marcarComoLeida,
+      marcarTodasComoLeidas,
     }
   }
 
@@ -296,6 +471,11 @@ export function useNotificaciones(): UseNotificacionesResult {
     ).length,
     cargando: estado.cargando,
     error: estado.error,
+    errorAccion,
+    marcandoIds,
+    marcandoTodas,
     reintentar,
+    marcarComoLeida,
+    marcarTodasComoLeidas,
   }
 }
