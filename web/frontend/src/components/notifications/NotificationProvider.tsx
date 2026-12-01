@@ -35,13 +35,9 @@ export function useNotification() {
 
 interface NotificationProviderProps {
   children: ReactNode
-  disableSnackbar?: boolean
 }
 
-export function NotificationProvider({
-  children,
-  disableSnackbar = false,
-}: NotificationProviderProps) {
+export function NotificationProvider({ children }: NotificationProviderProps) {
   const [notification, setNotification] = useState<{
     message: string
     severity: AlertColor
@@ -83,25 +79,23 @@ export function NotificationProvider({
     <NotificationContext.Provider value={{ showNotification }}>
       {children}
 
-      {!disableSnackbar && (
-        <Snackbar
-          open={notification !== null}
-          autoHideDuration={4000}
+      <Snackbar
+        open={notification !== null}
+        autoHideDuration={4000}
+        onClose={handleClose}
+        anchorOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
+        }}
+      >
+        <Alert
           onClose={handleClose}
-          anchorOrigin={{
-            vertical: 'top',
-            horizontal: 'right',
-          }}
+          severity={notification?.severity ?? 'info'}
+          sx={{ width: '100%' }}
         >
-          <Alert
-            onClose={handleClose}
-            severity={notification?.severity ?? 'info'}
-            sx={{ width: '100%' }}
-          >
-            {notification?.message ?? ''}
-          </Alert>
-        </Snackbar>
-      )}
+          {notification?.message ?? ''}
+        </Alert>
+      </Snackbar>
     </NotificationContext.Provider>
   )
 }
