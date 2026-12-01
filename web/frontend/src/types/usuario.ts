@@ -33,3 +33,19 @@ export interface ActualizarRolUsuarioResponse {
   id: string
   roles: RolUsuario[]
 }
+
+// Issue #326: edición del perfil autenticado
+export interface ActualizarMiPerfilRequest {
+  nombre: string
+  telefono: string | null
+}
+
+// Issue #326: cambio de contraseña
+export interface CambiarMiPasswordRequest {
+  passwordActual: string
+  nuevaPassword: string
+}
+
+export interface CambiarMiPasswordResponse {
+  message: string
+}

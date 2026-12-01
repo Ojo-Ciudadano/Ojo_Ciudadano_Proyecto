@@ -5,7 +5,11 @@ import type {
   RolUsuario,
   ActualizarRolUsuarioRequest,
   ActualizarRolUsuarioResponse,
+  ActualizarMiPerfilRequest,
+  CambiarMiPasswordRequest,
+  CambiarMiPasswordResponse,
 } from '../types/usuario'
+import type { User } from '../types'
 
 // Issue #147: listado paginado de usuarios
 export async function obtenerUsuarios(
@@ -148,4 +152,42 @@ export async function actualizarRolUsuario(
   }
 
   return resultado
+}
+
+// Issue #326: consultar el perfil de la cuenta autenticada
+export async function obtenerMiPerfil(): Promise<User> {
+  const { data } = await apiClient.get<User>('/usuarios/me')
+  return data
+}
+
+// Issue #326: actualizar nombre y teléfono
+export async function actualizarMiPerfil(
+  payload: ActualizarMiPerfilRequest,
+): Promise<User> {
+  const { data } = await apiClient.patch<User>(
+    '/usuarios/me',
+    payload,
+  )
+  return data
+}
+
+// Issue #326: cambiar contraseña validando la contraseña actual
+export async function cambiarMiPassword(
+  payload: CambiarMiPasswordRequest,
+): Promise<CambiarMiPasswordResponse> {
+  const { data } = await apiClient.patch<CambiarMiPasswordResponse>(
+    '/usuarios/me/password',
+    payload,
+  )
+  return data
+}
+
+// Mantiene el acceso mediante objeto utilizado por PerfilPage.
+export const usuariosService = {
+  obtenerUsuarios,
+  obtenerCandidatosResponsables,
+  actualizarRolUsuario,
+  obtenerMiPerfil,
+  actualizarMiPerfil,
+  cambiarMiPassword,
 }
