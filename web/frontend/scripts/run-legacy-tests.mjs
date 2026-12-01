@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Descubre y ejecuta las pruebas legacy del frontend con node:test vía tsx.
  *
  * Motivo (#323, Corrección bajo-1): el script anterior enumeraba archivos de
@@ -28,6 +28,8 @@ const EXCLUSIONES_VITEST = new Set([
   'galeria-evidencias.test.tsx',
   'reutilizacion-fotografia-evidencia.integration.test.tsx',
   'login-etiquetas.integration.test.tsx',
+  'PerfilPage.test.tsx',
+  'RegisterPage.test.tsx',
 ])
 
 /** Recorre recursivamente un directorio y devuelve rutas absolutas. */

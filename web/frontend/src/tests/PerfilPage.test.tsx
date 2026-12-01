@@ -1,20 +1,20 @@
-
-import assert from 'node:assert/strict'
-import { after, afterEach, before, describe, it, mock } from 'node:test'
-import { createElement } from 'react'
+import { act, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuth } from '../contexts/AuthContext'
+import { useNotification } from '../components/notifications/NotificationProvider'
 import { usuariosService } from '../services/usuarios.service'
 import type { User } from '../types'
-import { ignorarCss } from './helpers/ignorarCss'
-import {
-  instalarEntorno,
-  restaurarEntorno,
-  montar,
-  desmontarTodos,
-  escribir,
-  enviarFormulario,
-} from './helpers/entornoPruebas'
+import { PerfilPage } from '../pages/perfil/PerfilPage'
 
-let PerfilPage: typeof import('../pages/perfil/PerfilPage').PerfilPage
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: vi.fn(),
+}))
+
+vi.mock('../components/notifications/NotificationProvider', () => ({
+  useNotification: vi.fn(),
+}))
 
 const perfilBase = {
   id: 'usuario-a',
@@ -24,139 +24,147 @@ const perfilBase = {
   roles: ['CIUDADANO'],
 } as User
 
-describe('PerfilPage - Issue #335', () => {
-  before(async () => {
-    instalarEntorno()
-    ignorarCss()
-    ;({ PerfilPage } = await import('../pages/perfil/PerfilPage'))
+let contenedor: HTMLDivElement
+let raiz: Root
+
+beforeEach(() => {
+  vi.mocked(useAuth).mockReturnValue({
+    refreshProfile: vi.fn().mockResolvedValue(undefined),
+  } as never)
+
+  vi.mocked(useNotification).mockReturnValue({
+    showNotification: vi.fn(),
+  } as never)
+
+  contenedor = document.createElement('div')
+  document.body.appendChild(contenedor)
+  raiz = createRoot(contenedor)
+})
+
+afterEach(async () => {
+  await act(async () => raiz.unmount())
+  contenedor.remove()
+  vi.restoreAllMocks()
+})
+
+async function montar(elemento: ReactNode = <PerfilPage />) {
+  await act(async () => {
+    raiz.render(<MemoryRouter>{elemento}</MemoryRouter>)
   })
+  return contenedor
+}
 
-  after(restaurarEntorno)
+function campo(id: string) {
+  const encontrado = contenedor.querySelector<HTMLInputElement>(`#${id}`)
+  if (!encontrado) throw new Error(`No se encontró #${id}`)
+  return encontrado
+}
 
-  afterEach(async () => {
-    mock.restoreAll()
-    await desmontarTodos()
+async function escribir(id: string, valor: string) {
+  const input = campo(id)
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!
+
+  await act(async () => {
+    setter.call(input, valor)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+}
 
-  it('muestra el nombre y teléfono actualizados al guardar y conserva el rol', async () => {
-    mock.method(
-      usuariosService,
-      'obtenerMiPerfil',
-      async () => perfilBase,
+async function enviarFormulario(indice: number) {
+  const formularios = contenedor.querySelectorAll('form')
+  const formulario = formularios[indice]
+  if (!formulario) throw new Error(`No se encontró el formulario ${indice}`)
+
+  await act(async () => {
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
     )
+  })
+}
 
-    const actualizar = mock.method(
+describe('PerfilPage - Issue #335', () => {
+  it('muestra el nombre y teléfono actualizados al guardar y conserva el rol', async () => {
+    vi.spyOn(usuariosService, 'obtenerMiPerfil').mockResolvedValue(perfilBase)
+
+    const actualizar = vi.spyOn(
       usuariosService,
       'actualizarMiPerfil',
-      async () => ({
-        ...perfilBase,
-        nombre: 'Ana Nueva',
-        telefono: '+56 9 1111 2222',
-      }),
-    )
-
-    const contenedor = await montar(createElement(PerfilPage))
-
-    await escribir(contenedor, 'perfil-nombre', 'Ana Nueva')
-    await escribir(contenedor, 'perfil-telefono', '+56 9 1111 2222')
-    await enviarFormulario(contenedor, 0)
-
-    assert.deepEqual(actualizar.mock.calls[0].arguments[0], {
+    ).mockResolvedValue({
+      ...perfilBase,
       nombre: 'Ana Nueva',
       telefono: '+56 9 1111 2222',
     })
 
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#perfil-nombre')?.value,
-      'Ana Nueva',
-    )
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#perfil-telefono')?.value,
-      '+56 9 1111 2222',
-    )
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#perfil-rol')?.value,
-      'Ciudadano',
-    )
+    await montar()
+
+    await escribir('perfil-nombre', 'Ana Nueva')
+    await escribir('perfil-telefono', '+56 9 1111 2222')
+    await enviarFormulario(0)
+
+    expect(actualizar).toHaveBeenCalledWith({
+      nombre: 'Ana Nueva',
+      telefono: '+56 9 1111 2222',
+    })
+    expect(campo('perfil-nombre').value).toBe('Ana Nueva')
+    expect(campo('perfil-telefono').value).toBe('+56 9 1111 2222')
+    expect(campo('perfil-rol').value).toBe('Ciudadano')
   })
 
   it('cambia la contraseña con éxito y limpia los campos', async () => {
-    mock.method(
-      usuariosService,
-      'obtenerMiPerfil',
-      async () => perfilBase,
-    )
+    vi.spyOn(usuariosService, 'obtenerMiPerfil').mockResolvedValue(perfilBase)
 
-    const cambiar = mock.method(
+    const cambiar = vi.spyOn(
       usuariosService,
       'cambiarMiPassword',
-      async () => ({
-        message: 'Tu contraseña se cambió correctamente.',
-      }),
-    )
+    ).mockResolvedValue({
+      message: 'Tu contraseña se cambió correctamente.',
+    })
 
-    const contenedor = await montar(createElement(PerfilPage))
+    await montar()
 
-    await escribir(contenedor, 'password-actual', 'ClaveActual1')
-    await escribir(contenedor, 'password-nueva', 'ClaveNueva1')
-    await escribir(contenedor, 'password-confirmar', 'ClaveNueva1')
-    await enviarFormulario(contenedor, 1)
+    await escribir('password-actual', 'ClaveActual1')
+    await escribir('password-nueva', 'ClaveNueva1')
+    await escribir('password-confirmar', 'ClaveNueva1')
+    await enviarFormulario(1)
 
-    assert.deepEqual(cambiar.mock.calls[0].arguments[0], {
+    expect(cambiar).toHaveBeenCalledWith({
       passwordActual: 'ClaveActual1',
       nuevaPassword: 'ClaveNueva1',
     })
-
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#password-actual')?.value,
-      '',
-    )
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#password-nueva')?.value,
-      '',
-    )
-    assert.equal(
-      contenedor.querySelector<HTMLInputElement>('#password-confirmar')?.value,
-      '',
-    )
-    assert.equal(
-      contenedor.querySelector('[role="alert"]'),
-      null,
-    )
+    expect(campo('password-actual').value).toBe('')
+    expect(campo('password-nueva').value).toBe('')
+    expect(campo('password-confirmar').value).toBe('')
+    expect(contenedor.querySelector('[role="alert"]')).toBeNull()
   })
 
   it('muestra el mensaje de error si la clave actual es incorrecta', async () => {
-    mock.method(
-      usuariosService,
-      'obtenerMiPerfil',
-      async () => perfilBase,
-    )
+    vi.spyOn(usuariosService, 'obtenerMiPerfil').mockResolvedValue(perfilBase)
 
-    mock.method(
+    vi.spyOn(
       usuariosService,
       'cambiarMiPassword',
-      async () => {
-        throw {
-          statusCode: 401,
-          message: 'La contraseña actual es incorrecta.',
-        }
-      },
-    )
+    ).mockRejectedValue({
+      statusCode: 400,
+      message: 'La contraseña actual es incorrecta.',
+    })
 
-    const contenedor = await montar(createElement(PerfilPage))
+    await montar()
 
-    await escribir(contenedor, 'password-actual', 'ClaveErronea1')
-    await escribir(contenedor, 'password-nueva', 'ClaveNueva1')
-    await escribir(contenedor, 'password-confirmar', 'ClaveNueva1')
-    await enviarFormulario(contenedor, 1)
+    await escribir('password-actual', 'ClaveErronea1')
+    await escribir('password-nueva', 'ClaveNueva1')
+    await escribir('password-confirmar', 'ClaveNueva1')
+    await enviarFormulario(1)
 
-    assert.ok(
+    expect(
       Array.from(contenedor.querySelectorAll('[role="alert"]'))
         .some((alerta) =>
           alerta.textContent?.includes(
             'La contraseña actual es incorrecta.',
           ),
         ),
-    )
+    ).toBe(true)
   })
 })
