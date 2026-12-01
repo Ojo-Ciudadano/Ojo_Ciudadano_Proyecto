@@ -320,7 +320,9 @@ export function IncidenteDetallePage() {
                   key={incidente.id}
                   incidente={incidente}
                   alConfirmar={actualizarEstadoConfirmado}
-                  alConflicto={recargarDetalle}
+                  alConflicto={() =>
+                    recargarDetalle({ porConflicto: true })
+                  }
                 />
               </>
             )}

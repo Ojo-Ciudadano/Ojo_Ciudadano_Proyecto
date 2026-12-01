@@ -99,7 +99,7 @@ export function useIncidenteDetalle(id: string | undefined) {
   useEffect(() => {
     const controller = new AbortController()
     const numeroSolicitud = ++solicitudRef.current
-
+    setErrorActualizacion(null)
     controllerRef.current = controller
 
     async function cargarDetalle() {
@@ -167,7 +167,9 @@ export function useIncidenteDetalle(id: string | undefined) {
   const resultadoActual =
     resultado?.clave === claveConsulta ? resultado : null
 
-  async function recargarDetalle(): Promise<void> {
+  async function recargarDetalle(
+    opciones?: { porConflicto?: boolean },
+  ): Promise<void> {
     if (!idNormalizado) {
       setErrorActualizacion({
         mensaje: 'Falta el identificador del incidente.',
@@ -227,9 +229,11 @@ export function useIncidenteDetalle(id: string | undefined) {
       const fallo = interpretarErrorDetalleIncidente(error)
 
       setErrorActualizacion({
-        mensaje: fallo.noEncontrado
-          ? 'El cambio fue confirmado, pero el incidente ya no está disponible para actualizar su información.'
-          : `El cambio fue confirmado, pero no se pudo actualizar el detalle. ${fallo.error?.mensaje ?? 'Inténtalo nuevamente.'}`,
+        mensaje: opciones?.porConflicto
+          ? `Se produjo un conflicto y no se pudo consultar el estado actual del incidente. ${fallo.error?.mensaje ?? 'Inténtalo nuevamente.'}`
+          : fallo.noEncontrado
+            ? 'El incidente ya no está disponible para actualizar su información.'
+            : `El cambio fue confirmado, pero no se pudo actualizar el detalle. ${fallo.error?.mensaje ?? 'Inténtalo nuevamente.'}`,
         permiteReintentar: fallo.noEncontrado
           ? false
           : fallo.error?.permiteReintentar ?? true,
@@ -246,9 +250,9 @@ export function useIncidenteDetalle(id: string | undefined) {
   }
 
   function reintentar() {
+    setErrorActualizacion(null)
     setIntento((actual) => actual + 1)
   }
-
   function actualizarEstadoConfirmado(confirmado: Incidente) {
     const estadoIdConfirmado = confirmado.estadoId
 
