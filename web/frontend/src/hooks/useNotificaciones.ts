@@ -25,7 +25,7 @@ interface EstadoNotificaciones {
   error: string | null
 }
 
-interface UseNotificacionesResult {
+export interface UseNotificacionesResult {
   notificaciones: Notificacion[]
   noLeidas: number
   cargando: boolean
@@ -231,8 +231,14 @@ export function useNotificaciones(): UseNotificacionesResult {
       iniciarPolling()
     }
 
-    // Consulta inicial: no genera toast por notificaciones anteriores.
-    void consultar()
+    // Consulta inicial solamente si la pestaña está visible.
+    // Si está oculta, visibilitychange realizará la consulta al volver.
+    if (
+      !tieneDocumento ||
+      document.visibilityState !== 'hidden'
+    ) {
+      void consultar()
+    }
 
     // El polling y el listener solo se activan en entornos con document.
     if (tieneDocumento) {
