@@ -13,6 +13,7 @@ model Usuario {
   email         String   @unique
   passwordHash  String   @map("password_hash")
   telefono      String? // opcional: el usuario puede no tener teléfono guardado
+  avatar        String?
   fechaRegistro DateTime @default(now()) @map("fecha_registro")
   roles UsuarioRol[]
   @@map("usuario")

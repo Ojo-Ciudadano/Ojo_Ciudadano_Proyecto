@@ -62,7 +62,7 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--color-surface-muted);
   padding: 14px 20px 6px;
   font-weight: 700;
 }
@@ -71,9 +71,28 @@
   margin-top: auto;
   padding: 14px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 3px solid transparent;
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--white);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ws-user:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ws-user.active {
+  background: rgba(255, 255, 255, 0.09);
+  border-left-color: var(--orange);
+}
+
+.ws-user:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
 }
 
 .ws-user .avatar {
@@ -144,4 +163,21 @@
   background: transparent;
   object-fit: contain;
   flex-shrink: 1;
+}
+
+
+.ws-notification-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: auto;
+  border-radius: 999px;
+  background-color: #d32f2f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
 }

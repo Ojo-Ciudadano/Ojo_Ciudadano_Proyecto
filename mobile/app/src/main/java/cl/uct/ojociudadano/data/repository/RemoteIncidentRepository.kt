@@ -5,6 +5,8 @@ import cl.uct.ojociudadano.data.remote.dto.UpdateIncidentStatusRequestDto
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.session.SessionState
 import cl.uct.ojociudadano.data.session.SessionRoles
+import cl.uct.ojociudadano.data.mapper.toProfile
+import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.mapper.toCandidatePage
 import cl.uct.ojociudadano.data.mapper.toDomain
 import cl.uct.ojociudadano.data.mapper.toRequestDto
@@ -22,6 +24,7 @@ import cl.uct.ojociudadano.data.model.Paginated
 import cl.uct.ojociudadano.data.remote.ApiService
 import cl.uct.ojociudadano.data.remote.dto.AssignResponsibleRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePriorityRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleRequestDto
 import cl.uct.ojociudadano.data.remote.error.executeApiCall
 import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
@@ -36,7 +39,7 @@ class RemoteIncidentRepository(
     private val apiService: ApiService,
     private val sessionManager: SessionManager,
     private val evidenceImageCompressor: EvidenceImageCompressor = PassthroughEvidenceImageCompressor
-) : IncidentRepository {
+) : IncidentRepository, UserRepository {
 
     override suspend fun updateStatus(incidentId: String, status: String, observation: String): Incident {
         require(IncidentStatusTransitions.isCanonical(status))
@@ -194,6 +197,32 @@ class RemoteIncidentRepository(
             apiService.updatePriority(incidentId, request, identity.token)
         }
         return response.toDomain()
+    }
+
+    override suspend fun getUsers(page: Int, limit: Int, role: UserRole?): Paginated<UserProfile> {
+        val response = withCurrentIdentity(requiredRole = UserRole.ADMIN) { identity ->
+            apiService.getUsuarios(page, limit, role?.backendValue, identity.token)
+        }
+        return Paginated(
+            items = response.data.map { it.toProfile() },
+            page = response.meta.page,
+            limit = response.meta.limit,
+            total = response.meta.total,
+            totalPages = response.meta.totalPages
+        )
+    }
+
+    override suspend fun updateUserRole(userId: String, role: UserRole): List<String> {
+        val request = UpdateUserRoleRequestDto(rol = role.backendValue)
+        val response = withCurrentIdentity(requiredRole = UserRole.ADMIN) { identity ->
+            if (identity.userId.equals(userId, ignoreCase = true)) {
+                throw ApiException.InsufficientPermissions(listOf("No puedes cambiar el rol de tu propia cuenta."))
+            }
+            apiService.updateUserRole(userId, request, identity.token)
+        }
+        val roles = response.roles
+        check(response.id == userId && !roles.isNullOrEmpty())
+        return roles
     }
 
     override suspend fun getCandidates(page: Int?, limit: Int?): Paginated<CandidateUser> {

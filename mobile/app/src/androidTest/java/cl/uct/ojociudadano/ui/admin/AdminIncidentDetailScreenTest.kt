@@ -477,6 +477,35 @@ class AdminIncidentDetailScreenTest {
         compose.onNodeWithText("Prioridad actualizada correctamente.").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun locationActionOpensTheMapOnlyWhenCoordinatesAreValid() {
+        val state = mutableStateOf(
+            AdminIncidentDetailState(incident.id, IncidentsUiState.Success, incident)
+        )
+        var opened: String? = null
+        compose.setContent {
+            OjoCiudadanoTheme {
+                AdminIncidentDetailContent(
+                    state.value,
+                    onBack = {},
+                    onRetry = {},
+                    onViewOnMap = { opened = it }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Ver en el mapa").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(incident.id, opened) }
+
+        compose.runOnIdle {
+            state.value = state.value.copy(
+                incident = incident.copy(
+                    location = incident.location.copy(latitude = 120.0, longitude = 300.0)
+                )
+            )
+        }
+        compose.onNodeWithText("Ver en el mapa").assertDoesNotExist()
+    }
+
     private val incident = Incident(
         "d0000000-0000-4000-8000-000000000004", "Luminaria apagada", "Sin iluminación en la plaza",
         Category("category", "Alumbrado", "", 1, false, null),

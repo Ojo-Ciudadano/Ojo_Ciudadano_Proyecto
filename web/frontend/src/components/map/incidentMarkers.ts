@@ -1,7 +1,12 @@
 import {
+  MAX_ZOOM,
+  MIN_ZOOM,
   esCoordenadaValida,
   normalizarMarcadores,
+  obtenerLimitesEncuadreMapa,
+  resolverPrioridadMapa,
   type IncidentMapMarker,
+  type SolicitudEncuadreMapa,
 } from './mapConfig'
 import { normalizarFiltrosMapa } from '../../services/incidentes.service'
 import type {
@@ -16,6 +21,8 @@ export interface ErrorMapa {
 }
 
 export const FILTROS_MAPA_INICIALES: FiltrosMapaIncidentes = {
+  ciudad: '',
+  comuna: '',
   estadoId: '',
   categoriaId: '',
 }
@@ -25,6 +32,43 @@ export interface ConsultaMapaActiva {
   readonly signal: AbortSignal
   esVigente: () => boolean
   cancelar: () => void
+}
+
+/** Subconjunto de `Document` requerido para dibujar el icono del marcador. */
+export interface DocumentoIconoMapa {
+  createElement(tagName: string): HTMLElement
+}
+
+/**
+ * Construye la representación visual del marcador con APIs seguras del DOM.
+ *
+ * Color y símbolo provienen exclusivamente de la configuración interna de
+ * `mapConfig`; ningún dato del incidente se interpola en HTML. El valor
+ * numérico original se mantiene solo en el texto accesible para distinguir
+ * los niveles 1 y 2, que comparten la categoría visual «Baja».
+ */
+export function crearElementoPrioridadMarcador(
+  marcador: IncidentMapMarker,
+  documento: DocumentoIconoMapa,
+): HTMLElement {
+  const { configuracion, nivelOriginal } = resolverPrioridadMapa(
+    marcador.prioridad,
+  )
+
+  const circulo = documento.createElement('span')
+  circulo.className = 'incident-map__marker-circulo'
+  circulo.style.backgroundColor = configuracion.color
+  circulo.textContent = configuracion.simbolo
+  circulo.setAttribute('data-prioridad', configuracion.categoria)
+  circulo.setAttribute('role', 'img')
+  circulo.setAttribute(
+    'aria-label',
+    nivelOriginal === null
+      ? configuracion.etiqueta
+      : `Prioridad ${configuracion.etiqueta}, nivel ${nivelOriginal}`,
+  )
+
+  return circulo
 }
 
 function textoOpcional(valor: unknown): string | undefined {
@@ -192,12 +236,12 @@ export function actualizarColeccionCatalogoMapa(
   return combinados
 }
 
-/** Indica si existe al menos un filtro de estado o categoría activo. */
+/** Indica si existe al menos uno de los cuatro filtros del mapa activo. */
 export function tieneFiltrosMapaActivos(
   filtros?: Partial<FiltrosMapaIncidentes> | null,
 ): boolean {
-  const { estadoId, categoriaId } = normalizarFiltrosMapa(filtros)
-  return Boolean(estadoId || categoriaId)
+  const normalizados = normalizarFiltrosMapa(filtros)
+  return Object.values(normalizados).some(Boolean)
 }
 
 /** Devuelve una copia limpia de los filtros iniciales del mapa. */
@@ -322,5 +366,115 @@ export function interpretarErrorMapa(error: unknown): ErrorMapa {
     mensaje:
       'No se pudieron cargar los incidentes georreferenciados. Inténtalo nuevamente.',
     permiteReintentar: true,
+  }
+}
+
+/**
+ * Clave estable para detectar cambios de ciudad o comuna (#321).
+ *
+ * Se normalizan acentos, mayúsculas y espacios para que un mismo filtro escrito
+ * de otra forma no dispare un encuadre innecesario.
+ */
+function claveTextoUbicacion(valor: string): string {
+  return valor
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+}
+
+export function claveFiltrosUbicacionMapa(
+  filtros?: Partial<FiltrosMapaIncidentes> | null,
+): string {
+  const { ciudad, comuna } = normalizarFiltrosMapa(filtros)
+  return `${claveTextoUbicacion(ciudad)}|${claveTextoUbicacion(comuna)}`
+}
+
+/** Memoria mínima de la página para no repetir un encuadre ya solicitado. */
+export interface EstadoEncuadreMapa {
+  /** Clave de ubicación procesada; `null` significa que aún no hay ninguna. */
+  claveAplicada: string | null
+  /** Identificador monotónico de la última solicitud emitida. */
+  ultimoId: number
+}
+
+export interface ContextoEncuadreMapa {
+  claveUbicacion: string
+  cargando: boolean
+  error: unknown
+  marcadores: readonly IncidentMapMarker[]
+}
+
+/** Viewport real capturado antes de reconstruir el mapa por un error de tiles. */
+export interface ViewportMapa {
+  centro: [number, number]
+  zoom: number
+}
+
+/**
+ * Captura un viewport de Leaflet válido para poder restaurarlo tras remontar
+ * `MapContainer`; devuelve `null` si la instancia no tiene un estado utilizable.
+ */
+export function capturarViewportMapa(
+  mapa: { getCenter: () => { lat: number; lng: number }; getZoom: () => number } | null | undefined,
+): ViewportMapa | null {
+  if (!mapa) {
+    return null
+  }
+
+  try {
+    const centro = mapa.getCenter()
+    const zoom = mapa.getZoom()
+
+    if (
+      !centro ||
+      !esCoordenadaValida(centro.lat, centro.lng) ||
+      !Number.isFinite(zoom) ||
+      zoom < MIN_ZOOM ||
+      zoom > MAX_ZOOM
+    ) {
+      return null
+    }
+
+    return { centro: [centro.lat, centro.lng], zoom }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Decide si corresponde un `fitBounds` por un cambio de ciudad/comuna (#321).
+ *
+ * La consulta debe estar terminada y sin error; además, la clave de ubicación
+ * debe diferir de la ya aplicada. Cuando no hay coordenadas válidas se marca la
+ * clave como procesada y se conserva el viewport anterior. Todo es puro para
+ * que la regla pueda verificarse sin montar Leaflet.
+ */
+export function resolverSolicitudEncuadreMapa(
+  estado: EstadoEncuadreMapa,
+  contexto: ContextoEncuadreMapa,
+): { estado: EstadoEncuadreMapa; solicitud: SolicitudEncuadreMapa | null } {
+  const { claveUbicacion, cargando, error, marcadores } = contexto
+
+  if (cargando || error || estado.claveAplicada === claveUbicacion) {
+    return { estado, solicitud: null }
+  }
+
+  const marcada: EstadoEncuadreMapa = {
+    ...estado,
+    claveAplicada: claveUbicacion,
+  }
+  const limites = obtenerLimitesEncuadreMapa(marcadores)
+
+  if (!limites) {
+    return { estado: marcada, solicitud: null }
+  }
+
+  const ultimoId = estado.ultimoId + 1
+
+  return {
+    estado: { ...marcada, ultimoId },
+    solicitud: { id: ultimoId, limites },
   }
 }

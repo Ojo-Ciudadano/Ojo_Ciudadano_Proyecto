@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.data.remote.auth
 
+import cl.uct.ojociudadano.data.session.SessionExpirationEvents
 import cl.uct.ojociudadano.data.session.TokenProvider
 import cl.uct.ojociudadano.data.session.TokenSnapshot
 import cl.uct.ojociudadano.data.session.SessionRequiredException
@@ -8,13 +9,13 @@ import okhttp3.Response
 
 class BearerTokenInterceptor(
     private val tokenProvider: TokenProvider,
-    private val onUnauthorized: ((rejectedToken: TokenSnapshot) -> Unit)? = null
+    private val onUnauthorized: ((rejectedToken: TokenSnapshot) -> Unit)? = SessionExpirationEvents::notifyExpired
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        // Registro público: no adjuntar JWT ni invalidar una sesión por su respuesta.
-        if (request.isRegistrationRequest()) return chain.proceed(request)
+        // Los endpoints públicos de autenticación nunca usan el JWT de la sesión.
+        if (request.isPublicAuthRequest()) return chain.proceed(request)
         val currentToken = tokenProvider.currentTokenSnapshot()
         // Retrofit tags stay local: prevent an old reporter ID from using a new session's JWT.
         val expectedSession = request.tag(TokenSnapshot::class.java)
@@ -22,15 +23,14 @@ class BearerTokenInterceptor(
             throw SessionRequiredException()
         }
         val sessionTokenToAttach = currentToken
-            ?.let { it.copy(value = it.value.trim()) }
-            ?.takeIf { it.value.isNotEmpty() }
+            ?.takeIf { it.value.isNotBlank() }
             ?.takeIf {
                 request.header(AUTHORIZATION_HEADER) == null
             }
 
         val authenticatedRequest = if (sessionTokenToAttach != null) {
             request.newBuilder()
-                .header(AUTHORIZATION_HEADER, "$BEARER_PREFIX${sessionTokenToAttach.value}")
+                .header(AUTHORIZATION_HEADER, "$BEARER_PREFIX${sessionTokenToAttach.value.trim()}")
                 .build()
         } else {
             request

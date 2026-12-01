@@ -10,6 +10,7 @@ object RoleAccessPolicy {
         AppRoutes.LOGIN to setOf(InitialDestination.AUTHENTICATION),
         AppRoutes.REGISTER to setOf(InitialDestination.AUTHENTICATION),
         AppRoutes.ADMIN to setOf(InitialDestination.ADMINISTRATOR),
+        AppRoutes.ADMIN_USERS to setOf(InitialDestination.ADMINISTRATOR),
         AppRoutes.ADMIN_INCIDENTS to setOf(InitialDestination.ADMINISTRATOR),
         AppRoutes.ADMIN_INCIDENT_DETAIL to setOf(InitialDestination.ADMINISTRATOR),
         AppRoutes.ADMIN_COMING_SOON to setOf(InitialDestination.ADMINISTRATOR),
@@ -20,7 +21,8 @@ object RoleAccessPolicy {
         AppRoutes.CREATE_REPORT to setOf(InitialDestination.CITIZEN),
         AppRoutes.NOTIFICATIONS to setOf(InitialDestination.CITIZEN),
         AppRoutes.MAP to setOf(InitialDestination.CITIZEN),
-        AppRoutes.PROFILE to setOf(InitialDestination.CITIZEN)
+        AppRoutes.MAP_INCIDENT to setOf(InitialDestination.CITIZEN),
+        AppRoutes.PROFILE to setOf(InitialDestination.CITIZEN, InitialDestination.ADMINISTRATOR)
     )
 
     /** Accept registered patterns and concrete incident routes; unclassified routes are denied. */
@@ -31,6 +33,8 @@ object RoleAccessPolicy {
             route != null && adminIncidentRoute.matches(route) -> AppRoutes.ADMIN_INCIDENT_DETAIL
             route == AppRoutes.INCIDENT_DETAIL -> route
             route != null && incidentRoute.matches(route) -> AppRoutes.INCIDENT_DETAIL
+            route == AppRoutes.MAP_INCIDENT -> route
+            route != null && mapIncidentRoute.matches(route) -> AppRoutes.MAP_INCIDENT
             else -> route
         }
         return resolveInitialDestination(state) in audiences[destination].orEmpty()
@@ -42,4 +46,5 @@ object RoleAccessPolicy {
 
     private val incidentRoute = Regex("incident/[^/?#]+")
     private val adminIncidentRoute = Regex("admin/incidents/[^/?#]+")
+    private val mapIncidentRoute = Regex("map\\?incidentId=[^/?#&]+")
 }

@@ -1,3 +1,8 @@
+import { useId, type ReactNode } from 'react'
+import type { useInicioCiudadano } from '../../hooks/useInicioCiudadano'
+import { REGIONES_COMUNAS } from '../../config/regionesComunas'
+import { IncidentFilterBar } from '../../components/incidentes/IncidentFilterBar'
+import { CIUDADES_INCIDENTES } from '../../config/ciudadesIncidentes'
 import { Link } from 'react-router-dom'
 import { EstadoIncidenteBadge } from '../../components/ui/EstadoIncidenteBadge'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
@@ -24,64 +29,108 @@ function mostrarFecha(valor?: string | null): string {
   }).format(fecha)
 }
 
+const COLUMNAS = {
+  incidente: 'Incidente',
+  categoria: 'Categoría',
+  comuna: 'Comuna',
+  prioridad: 'Prioridad',
+  estado: 'Estado',
+  fecha: 'Fecha de creación',
+  acciones: 'Acciones',
+} as const
+
+function CeldaIncidente({
+  columna,
+  prefijo,
+  filaId,
+  children,
+}: {
+  columna: Exclude<keyof typeof COLUMNAS, 'incidente'>
+  prefijo: string
+  filaId: string
+  children: ReactNode
+}) {
+  return (
+    <td
+      role="cell"
+      className={`incidente-celda incidente-celda--${columna}`}
+      headers={`${prefijo}-${columna} ${filaId}`}
+    >
+      <span className="incidente-etiqueta-celda" aria-hidden="true">
+        {COLUMNAS[columna]}
+      </span>
+      {children}
+    </td>
+  )
+}
+
 function TablaIncidentes({ incidentes }: { incidentes: Incidente[] }) {
+  const prefijo = useId()
+  const captionId = `${prefijo}-titulo`
+
   return (
     <div className="incidentes-tabla-contenedor">
-      <table className="incidentes-tabla">
-        <caption>Listado administrativo de incidentes</caption>
+      <table className="incidentes-tabla" role="table" aria-labelledby={captionId}>
+        <caption id={captionId}>Listado administrativo de incidentes</caption>
 
-        <thead>
-          <tr>
-            <th scope="col">Folio</th>
-            <th scope="col">Categoría</th>
-            <th scope="col">Comuna</th>
-            <th scope="col">Prioridad</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Fecha de creación</th>
-            <th scope="col">Acciones</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            {Object.entries(COLUMNAS).map(([clave, etiqueta]) => (
+              <th key={clave} id={`${prefijo}-${clave}`} scope="col" role="columnheader">
+                {etiqueta}
+              </th>
+            ))}
           </tr>
         </thead>
 
-        <tbody>
-          {incidentes.map((incidente) => (
-            <tr key={incidente.id} data-incidente-id={incidente.id}>
-              <td className="incidente-folio">
-                <Link
-                  to={`/incidentes/${encodeURIComponent(incidente.id)}`}
-                  title={incidente.id}
-                  aria-label={`Ver detalle del incidente ${incidente.id}`}
+        <tbody role="rowgroup">
+          {incidentes.map((incidente, indice) => {
+            const filaId = `${prefijo}-fila-${indice}`
+            return (
+              <tr key={incidente.id} data-incidente-id={incidente.id} role="row">
+                <th
+                  id={filaId}
+                  className="incidente-cabecera-fila"
+                  headers={`${prefijo}-incidente`}
+                  scope="row"
+                  role="rowheader"
                 >
-                  {incidente.id}
-                </Link>
-              </td>
+                  <span className="incidente-titulo">{texto(incidente.titulo)}</span>
+                  <span className="incidente-folio">Folio: {incidente.id}</span>
+                </th>
 
-              <td>{texto(incidente.categoria?.nombre)}</td>
+                <CeldaIncidente columna="categoria" prefijo={prefijo} filaId={filaId}>
+                  {texto(incidente.categoria?.nombre)}
+                </CeldaIncidente>
 
-              <td>{texto(incidente.ubicacion?.comuna)}</td>
+                <CeldaIncidente columna="comuna" prefijo={prefijo} filaId={filaId}>
+                  {texto(incidente.ubicacion?.comuna)}
+                </CeldaIncidente>
 
-              <td>
-                <PrioridadIncidenteBadge nivel={incidente.nivelPrioridad} />
-              </td>
+                <CeldaIncidente columna="prioridad" prefijo={prefijo} filaId={filaId}>
+                  <PrioridadIncidenteBadge nivel={incidente.nivelPrioridad} />
+                </CeldaIncidente>
 
-              <td>
-                <EstadoIncidenteBadge nombre={incidente.estado?.nombre} />
-              </td>
+                <CeldaIncidente columna="estado" prefijo={prefijo} filaId={filaId}>
+                  <EstadoIncidenteBadge nombre={incidente.estado?.nombre} />
+                </CeldaIncidente>
 
-              <td className="incidente-fecha">
-                {mostrarFecha(incidente.fechaCreacion)}
-              </td>
+                <CeldaIncidente columna="fecha" prefijo={prefijo} filaId={filaId}>
+                  {mostrarFecha(incidente.fechaCreacion)}
+                </CeldaIncidente>
 
-              <td>
-                <Link
-                  className="incidente-ver"
-                  to={`/incidentes/${encodeURIComponent(incidente.id)}`}
-                  aria-label={`Ver detalle del incidente ${incidente.id}`}
-                >
-                  Ver
-                </Link>
-              </td>
-            </tr>
-          ))}
+                <CeldaIncidente columna="acciones" prefijo={prefijo} filaId={filaId}>
+                  <Link
+                    className="ui-btn ui-btn--primary incidente-ver"
+                    to={`/incidentes/${encodeURIComponent(incidente.id)}`}
+                    aria-label={`Ver detalle de ${texto(incidente.titulo)}`}
+                  >
+                    Ver detalle
+                  </Link>
+                </CeldaIncidente>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -98,9 +147,8 @@ export function IncidentesPage() {
     filtros,
     estados,
     categorias,
-    comunas,
     hayFiltros,
-    cambiarFiltro,
+    cambiarFiltros,
     restablecerFiltros,
     paginaActual,
     totalPaginas,
@@ -198,74 +246,20 @@ export function IncidentesPage() {
         cuatro tarjetas.
       </p>
 
-      <div
-        className="incidentes-filtros"
-        role="group"
-        aria-label="Filtros de incidentes"
-      >
-        <div className="incidentes-filtro">
-          <label htmlFor="filtro-estado">Estado</label>
-          <select
-            id="filtro-estado"
-            value={filtros.estadoId}
-            onChange={(event) =>
-              cambiarFiltro('estadoId', event.target.value)
-            }
-          >
-            <option value="">Todos los estados</option>
-            {estados.map((estado) => (
-              <option key={estado.id} value={estado.id}>
-                {estado.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="incidentes-filtro">
-          <label htmlFor="filtro-comuna">Comuna</label>
-          <select
-            id="filtro-comuna"
-            value={filtros.comuna}
-            onChange={(event) =>
-              cambiarFiltro('comuna', event.target.value)
-            }
-          >
-            <option value="">Todas las comunas</option>
-            {comunas.map((comuna) => (
-              <option key={comuna} value={comuna}>
-                {comuna}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="incidentes-filtro">
-          <label htmlFor="filtro-categoria">Categoría</label>
-          <select
-            id="filtro-categoria"
-            value={filtros.categoriaId}
-            onChange={(event) =>
-              cambiarFiltro('categoriaId', event.target.value)
-            }
-          >
-            <option value="">Todas las categorías</option>
-            {categorias.map((categoria) => (
-              <option key={categoria.id} value={categoria.id}>
-                {categoria.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          type="button"
-          className="incidentes-restablecer"
-          onClick={restablecerFiltros}
-          disabled={!hayFiltros}
-        >
-          Restablecer filtros
-        </button>
-      </div>
+      <IncidentFilterBar
+        filtros={filtros}
+        ciudades={CIUDADES_INCIDENTES}
+        estados={estados}
+        categorias={categorias}
+        onChange={cambiarFiltros}
+        onLimpiar={restablecerFiltros}
+        defaultExpanded
+        titulo="Filtros de incidentes"
+        ariaLabel="Filtros de incidentes"
+        idPrefix="incidentes-admin-filtros"
+        className="incidentes-filtros-barra"
+        disabled={cargando}
+      />
 
       <div aria-busy={cargando}>
         {cargando ? (
@@ -288,10 +282,13 @@ export function IncidentesPage() {
         ) : totalResultados === 0 ? (
           <EstadoVistaMensaje
             tipo="empty"
+            titulo={hayFiltros
+              ? 'No se encontraron coincidencias con los filtros aplicados'
+              : 'No hay incidentes disponibles'}
             mensaje={
               hayFiltros
-                ? 'No se encontraron incidentes con los filtros seleccionados.'
-                : 'No hay incidentes registrados.'
+                ? 'Ajusta los criterios o usa Limpiar filtros en la barra.'
+                : 'Los incidentes registrados aparecerán en este listado.'
             }
           />
         ) : (
@@ -316,6 +313,7 @@ export function IncidentesPage() {
         <div className="incidentes-paginacion-controles">
           <button
             type="button"
+            className="ui-btn ui-btn--secondary"
             onClick={paginaAnterior}
             disabled={!puedeRetroceder}
           >
@@ -330,6 +328,7 @@ export function IncidentesPage() {
 
           <button
             type="button"
+            className="ui-btn ui-btn--secondary"
             onClick={paginaSiguiente}
             disabled={!puedeAvanzar}
           >
@@ -338,5 +337,34 @@ export function IncidentesPage() {
         </div>
       </nav>
     </section>
+  )
+}
+
+// Catálogo compatible con las agrupaciones del servicio de incidentes (#315).
+const ciudadesCiudadano = (REGIONES_COMUNAS.find(region => region.nombre === 'La Araucanía')?.comunas ?? []).map(ciudad => ({
+  ciudad,
+  comunas: CIUDADES_INCIDENTES.find(opcion => opcion.ciudad === ciudad)?.comunas ?? [ciudad],
+}))
+
+type PropsFiltrosCiudadano = Pick<ReturnType<typeof useInicioCiudadano>,
+  'vista' | 'filtros' | 'estados' | 'categorias' | 'busqueda' | 'cambiarBusqueda' |
+  'cambiarVista' | 'cambiarFiltros' | 'limpiarFiltros'>
+
+export function FiltrosIncidentesCiudadano(props: PropsFiltrosCiudadano) {
+  return (
+    <div className="inicio-ciudadano-filtros">
+      <div className="inicio-ciudadano-vistas" role="group" aria-label="Reportes que deseas consultar">
+        <button type="button" aria-pressed={props.vista === 'todos'} onClick={() => props.cambiarVista('todos')}>Todos</button>
+        <button type="button" aria-pressed={props.vista === 'mis-reportes'} onClick={() => props.cambiarVista('mis-reportes')}>Mis reportes</button>
+      </div>
+      <div className="inicio-ciudadano-buscador">
+        <label htmlFor="inicio-ciudadano-busqueda">Buscar reportes</label>
+        <input id="inicio-ciudadano-busqueda" type="search" value={props.busqueda}
+          placeholder="Buscar por categoría o comuna" onChange={event => props.cambiarBusqueda(event.target.value)} />
+      </div>
+      <IncidentFilterBar filtros={props.filtros} ciudades={ciudadesCiudadano}
+        estados={props.estados} categorias={props.categorias} onChange={props.cambiarFiltros}
+        onLimpiar={props.limpiarFiltros} defaultExpanded />
+    </div>
   )
 }

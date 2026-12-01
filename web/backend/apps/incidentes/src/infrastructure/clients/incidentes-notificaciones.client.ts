@@ -2,23 +2,16 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 
-import type { EstadoIncidente } from '../../domain/estado/transiciones-incidente.constants';
+import type {
+  AsignacionIncidenteEvento,
+  CambioEstadoEvento,
+  IncidentesNotificacionesPort,
+} from '../../application/ports/incidentes-notificaciones.port';
 
-export interface CambioEstadoEvento {
-  incidenteId: string;
-  titulo?: string;
-  usuarioReportaId: string;
-  estadoAnterior?: string;
-  estadoNuevo: EstadoIncidente | string;
-  observacion?: string;
-}
-
-export interface AsignacionIncidenteEvento {
-  incidenteId: string;
-  titulo?: string;
-  usuarioAsignadoId: string;
-  esReasignacion?: boolean;
-}
+export type {
+  AsignacionIncidenteEvento,
+  CambioEstadoEvento,
+} from '../../application/ports/incidentes-notificaciones.port';
 
 export interface CrearNotificacionPayload {
   usuarioId: string;
@@ -70,7 +63,9 @@ export function construirMensajeAsignacion(
 }
 
 @Injectable()
-export class IncidentesNotificacionesClient {
+export class IncidentesNotificacionesClient
+  implements IncidentesNotificacionesPort
+{
   private readonly logger = new Logger(IncidentesNotificacionesClient.name);
 
   constructor(@Optional() private readonly configService?: ConfigService) {}

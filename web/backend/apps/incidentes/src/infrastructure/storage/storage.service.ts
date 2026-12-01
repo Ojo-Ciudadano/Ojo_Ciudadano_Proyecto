@@ -2,19 +2,16 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-export class StorageObjectNotFoundError extends Error {
-  constructor(public readonly key: string) {
-    super(`Objeto no encontrado en el storage: ${key}`);
-    this.name = 'StorageObjectNotFoundError';
-  }
-}
+import {
+  StorageObjectNotFoundError,
+  StorageOperationError,
+  type EvidenciasStoragePort,
+} from '../../application/ports/evidencias-storage.port';
 
-export class StorageOperationError extends Error {
-  constructor(public readonly operation: string, message: string) {
-    super(`Fallo de storage en ${operation}: ${message}`);
-    this.name = 'StorageOperationError';
-  }
-}
+export {
+  StorageObjectNotFoundError,
+  StorageOperationError,
+} from '../../application/ports/evidencias-storage.port';
 
 export function normalizeSupabaseUrl(rawUrl: string): string {
   return rawUrl
@@ -24,7 +21,7 @@ export function normalizeSupabaseUrl(rawUrl: string): string {
 }
 
 @Injectable()
-export class StorageService {
+export class StorageService implements EvidenciasStoragePort {
   private readonly logger = new Logger(StorageService.name);
   private readonly client: SupabaseClient | null = null;
   private readonly bucket: string | null = null;

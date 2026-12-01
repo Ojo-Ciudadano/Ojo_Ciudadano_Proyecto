@@ -8,6 +8,7 @@ import {
 import { UpdateEstadoDto } from '../dto/update-estado.dto';
 import { IncidentesService } from './incidentes.service';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { PrismaIncidentesRepository } from '../../infrastructure/persistence/repositories/prisma-incidentes.repository';
 
 const INCIDENTE_ID = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13';
 const USUARIO_ID = 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12';
@@ -102,7 +103,21 @@ describe('IncidentesService - cambio de estado (#117)', () => {
       }),
     };
 
-    service = new IncidentesService(prisma as unknown as PrismaService);
+    service = new IncidentesService(
+      new PrismaIncidentesRepository(prisma as unknown as PrismaService),
+      {
+        obtenerUsuarioConRoles: async () => ({
+          id: USUARIO_ID,
+          nombre: 'Usuario',
+          email: 'usuario@example.com',
+          roles: [],
+        }),
+      },
+      {
+        notificarCambioEstado: async () => true,
+        notificarAsignacion: async () => true,
+      },
+    );
   });
 
   it('aplica una transicion permitida y registra un unico historial con el actor autenticado', async () => {

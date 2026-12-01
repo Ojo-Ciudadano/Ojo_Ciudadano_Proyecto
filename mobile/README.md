@@ -128,6 +128,24 @@ El formulario conserva GPS y evidencias existentes, solicita las referencias
 reales del lugar y permite consultar el reporte creado. La lista permite
 actualizar y alternar consultas generales y propias mediante el repositorio.
 
+## Búsqueda y carga continua de incidentes (#298)
+
+`GET /api/v1/incidentes` devuelve un arreglo completo ordenado por fecha de creación descendente.
+El contrato admite `usuarioReportaId`, `estadoId`, `categoriaId`, `comuna` y `ciudad`,
+y carece de búsqueda por texto, parámetros de paginación y metadatos de páginas.
+Android conserva las consultas autorizadas de «Mis incidentes», «Todos los incidentes» y Administrador.
+El listado de Administrador sigue enviando los filtros de estado, categoría y comuna al servidor.
+
+Cada listado busca por título, descripción o sector sobre toda la respuesta recibida para la consulta activa.
+La búsqueda ignora mayúsculas y tildes, aplica una espera de 300 ms al escribir y combina los filtros locales
+de categoría y fecha de Ciudadano. «Limpiar» vuelve a aplicar los filtros desde el primer bloque sin espera.
+
+La app elimina IDs repetidos y calcula `totalPages` sobre los resultados coincidentes, en bloques de 20 filas.
+Al llegar a `page == totalPages` termina la carga continua. Un error al preparar un bloque permite reintentar
+esa misma página. Pull-to-Refresh solicita otra vez el arreglo completo y vuelve al primer bloque del texto y
+los filtros activos. La carga continua reduce las filas expuestas a la interfaz. La transferencia inicial y
+la memoria siguen dependiendo del tamaño de la respuesta del servidor.
+
 ## Selección manual de ubicación (#299)
 
 El formulario de creación de incidentes incorpora un selector modal sobre
@@ -143,8 +161,23 @@ OSMDroid, la misma biblioteca cartográfica del mapa de incidentes:
   usan al crear el reporte.
 - Cancelar o volver atrás cierra el selector sin modificar la ubicación previa.
 - Una respuesta tardía del GPS no reemplaza una coordenada confirmada
-  manualmente. La tarjeta de ubicación distingue «Ubicación GPS obtenida» de
-  «Ubicación seleccionada en el mapa».
+  manualmente. La tarjeta de ubicación distingue «Obtenida por GPS» de
+  «Seleccionada en el mapa».
+
+## Alternancia entre GPS y mapa (#300)
+
+La sección de ubicación del formulario ofrece un control segmentado con dos
+acciones explícitas:
+
+- «Usar mi GPS actual» solicita la ubicación del dispositivo. Si el permiso de
+  ubicación no está concedido, primero muestra la solicitud del sistema.
+- «Elegir en el mapa» abre el selector manual de #299.
+
+La opción seleccionada y la tarjeta de ubicación indican el origen de las
+coordenadas vigentes. Una coordenada manual se conserva aunque falle una
+consulta posterior del GPS o llegue una lectura tardía; solo una lectura GPS
+exitosa solicitada explícitamente la reemplaza. Con el permiso de ubicación
+denegado, el usuario puede completar el reporte eligiendo el punto en el mapa.
 
 Validación local:
 
@@ -152,4 +185,81 @@ Validación local:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.report.CreateReportLocationPickerTest
+```
+
+## Centrar el mapa en la ubicación actual (#303)
+
+El mapa principal incorpora un botón flotante «Mi ubicación». Al pulsarlo se
+reutiliza el flujo de permisos de ubicación existente:
+
+- Con permisos concedidos y GPS disponible, se solicita una única lectura, se
+  dibuja la posición del usuario y la cámara se desplaza suavemente hacia ella
+  con un nivel de acercamiento cercano.
+- Si el usuario deniega el permiso, el GPS está desactivado o la lectura falla,
+  se muestra un `Snackbar` con un mensaje controlado sin cerrar el mapa.
+- Mientras la lectura está en curso, el botón muestra un indicador y no inicia
+  solicitudes adicionales.
+- No se realiza rastreo continuo de la posición ni se consultan nuevamente los
+  incidentes.
+
+Validación local:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.map.MapScreenTest,cl.uct.ojociudadano.ui.map.MapCenterLocationFabTest,cl.uct.ojociudadano.ui.map.IncidentMarkerSyncTest
+```
+
+## Marcadores personalizados del mapa (#304)
+
+El mapa de incidentes reemplaza los pines genéricos de OSMDroid por marcadores
+que combinan el estado y la prioridad reales del reporte:
+
+- El color del pin identifica el estado (`Nuevo`, `En revisión`, `En atención`,
+  `Resuelto` o `Cerrado`) con el mismo par claro/oscuro de los badges: relleno
+  del tono contenedor y borde, glifo y numeral del tono de contenido. Un estado
+  ausente o desconocido usa el tono neutro.
+- El número central identifica la prioridad (`1` mínima … `5` crítica). Los
+  incidentes sin prioridad registrada muestran un guion.
+- El chip «Leyenda» abre una referencia compacta con ambos grupos. La leyenda
+  comparte la fila superior con el acceso a filtros y puede cerrarse sin alterar
+  el mapa ni las consultas.
+- El marcador seleccionado se renderiza más grande, con contorno azul
+  institucional, se dibuja por encima del resto y acompaña el resumen abierto.
+- Los íconos se generan una sola vez por combinación de estado, prioridad y
+  selección y se reutilizan desde un caché en memoria. La caché solo se recrea
+  si cambia la densidad de pantalla.
+
+La interpretación de los nombres del catálogo ignora mayúsculas, espacios y
+tildes, pero no modifica los estados ni las prioridades definidos por el
+backend. Los colores se derivan de los tonos ya auditados por
+`DesignContrastTest`.
+
+Validación local:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.map.IncidentMarkerIconCacheTest,cl.uct.ojociudadano.ui.map.IncidentMarkerSyncTest,cl.uct.ojociudadano.ui.map.MapLegendTest,cl.uct.ojociudadano.ui.map.MapScreenTest,cl.uct.ojociudadano.ui.map.MapCenterLocationFabTest
+```
+
+## Abrir el mapa desde el detalle del incidente (#306)
+
+La sección «Ubicación» del detalle de incidente, tanto en el flujo Ciudadano
+como en el Administrador, incorpora la acción «Ver en el mapa»:
+
+- La acción solo se muestra cuando el incidente tiene un identificador y
+  coordenadas geográficas válidas.
+- Al pulsarla se abre el mapa principal con la cámara centrada en el incidente,
+  un nivel de acercamiento cercano y su marcador seleccionado automáticamente.
+- La ruta del mapa recibe opcionalmente el identificador del incidente; abrir el
+  mapa desde la navegación habitual mantiene el comportamiento anterior.
+- Volver desde el mapa regresa al detalle del incidente que originó la acción.
+
+Validación local:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=cl.uct.ojociudadano.ui.reports.IncidentDetailMapActionTest,cl.uct.ojociudadano.ui.admin.AdminIncidentDetailScreenTest,cl.uct.ojociudadano.ui.map.MapScreenTest
 ```

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RolesGuard } from './roles.guard';
-import { Role } from './roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 
 describe('RolesGuard', () => {
   let guard: RolesGuard;

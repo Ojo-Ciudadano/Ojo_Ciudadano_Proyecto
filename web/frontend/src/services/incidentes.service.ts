@@ -27,19 +27,22 @@ export function normalizarIncidentes(payload: unknown): Incidente[] | null {
 }
 
 /**
- * Limpia y normaliza los filtros aplicables al mapa web (#143).
+ * Limpia y normaliza los cuatro filtros aplicables al mapa web (#143, #321).
+ *
+ * La barra compartida entrega texto en los cuatro campos; recortarlos aquí
+ * evita enviar parámetros vacíos o con espacios al contrato `GET /incidentes`.
  */
 export function normalizarFiltrosMapa(
   filtros?: Partial<FiltrosMapaIncidentes> | null,
 ): FiltrosMapaIncidentes {
-  const estadoId =
-    typeof filtros?.estadoId === 'string' ? filtros.estadoId.trim() : ''
-  const categoriaId =
-    typeof filtros?.categoriaId === 'string' ? filtros.categoriaId.trim() : ''
+  const texto = (valor: unknown): string =>
+    typeof valor === 'string' ? valor.trim() : ''
 
   return {
-    estadoId,
-    categoriaId,
+    ciudad: texto(filtros?.ciudad),
+    comuna: texto(filtros?.comuna),
+    estadoId: texto(filtros?.estadoId),
+    categoriaId: texto(filtros?.categoriaId),
   }
 }
 
@@ -48,6 +51,11 @@ export async function obtenerIncidentes(
   filtros: Partial<FiltrosIncidentes> = {},
 ): Promise<Incidente[]> {
   const params: Record<string, string> = {}
+
+  const ciudad = filtros.ciudad?.trim()
+  if (ciudad) {
+    params.ciudad = ciudad
+  }
 
   const estadoId = filtros.estadoId?.trim()
   if (estadoId) {
@@ -92,9 +100,13 @@ export function obtenerIncidentesParaMapa(
   signal?: AbortSignal,
   filtros: Partial<FiltrosMapaIncidentes> = {},
 ): Promise<Incidente[]> {
-  const { estadoId, categoriaId } = normalizarFiltrosMapa(filtros)
+  const { ciudad, comuna, estadoId, categoriaId } = normalizarFiltrosMapa(
+    filtros,
+  )
 
   return obtenerIncidentes(signal, {
+    ciudad,
+    comuna,
     estadoId,
     categoriaId,
   })

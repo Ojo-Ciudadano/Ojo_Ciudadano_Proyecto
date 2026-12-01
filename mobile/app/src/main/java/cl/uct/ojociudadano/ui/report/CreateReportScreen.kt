@@ -4,7 +4,6 @@ import cl.uct.ojociudadano.ui.components.CitizenHeader
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -29,17 +26,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -67,7 +65,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.data.model.IncidentPhotoEvidence
 import cl.uct.ojociudadano.OjoCiudadanoApplication
-import cl.uct.ojociudadano.domain.model.LocationResult
 import cl.uct.ojociudadano.ui.map.picker.ManualLocationPickerDefaults
 import cl.uct.ojociudadano.ui.map.picker.ManualLocationPickerDialog
 import cl.uct.ojociudadano.ui.permission.rememberLocationPermissionLauncher
@@ -75,6 +72,7 @@ import cl.uct.ojociudadano.ui.report.photo.rememberGalleryPhotoPickerLauncher
 import cl.uct.ojociudadano.ui.report.photo.rememberPhotoCaptureLauncher
 import cl.uct.ojociudadano.ui.theme.OjoCiudadanoTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.uct.ojociudadano.ui.theme.Spacing
 
 /**
  * Formulario visual desacoplado de la navegación y de la capa de datos.
@@ -99,6 +97,7 @@ fun CreateReportScreen(
     onConfirmRetry: () -> Unit,
     onFinishWithoutPendingEvidence: () -> Unit,
     modifier: Modifier = Modifier,
+    photoUploadStatuses: Map<String, EvidenceUploadStatus> = emptyMap(),
     onBack: () -> Unit = {},
     onRefreshLocation: () -> Unit = {},
     onRequestLocationPermission: () -> Unit = {},
@@ -124,7 +123,7 @@ fun CreateReportScreen(
             .animateContentSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
         CitizenHeader("Crear reporte", onBack = onBack)
 
@@ -195,7 +194,8 @@ fun CreateReportScreen(
             onTakePhotoClick = onTakePhotoClick,
             onPickPhotoClick = onPickPhotoClick,
             onRemovePhoto = onRemovePhoto,
-            onPhotoPreviewError = onPhotoPreviewError
+            onPhotoPreviewError = onPhotoPreviewError,
+            photoUploadStatuses = photoUploadStatuses
         )
 
         ReportLocationSection(
@@ -260,7 +260,7 @@ fun CreateReportScreen(
         }
 
         when (submissionState) {
-            is CreateReportSubmissionState.Success -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            is CreateReportSubmissionState.Success -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 Text(successMessage(submissionState.uploadedEvidenceCount, submissionState.discardedEvidenceCount))
                 OutlinedButton(onClick = { onViewReport(submissionState.incidentId) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Ver reporte creado")
@@ -268,7 +268,7 @@ fun CreateReportScreen(
             }
 
             is CreateReportSubmissionState.EvidenceUploadFailed -> Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.small)
             ) {
                 Text(
                     text = submissionState.message,
@@ -361,81 +361,49 @@ private fun ReportLocationSection(
     onChooseLocationOnMap: () -> Unit,
     canEditForm: Boolean
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
         Text(
             text = "Ubicación",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
+        Text(
+            text = "Elige cómo fijar la ubicación del reporte.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = state.locationSource == LocationSelectionSource.DEVICE,
+                onClick = onRefreshLocation,
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                enabled = canEditForm && !state.isLoadingLocation,
+                icon = {
+                    Icon(Icons.Filled.MyLocation, contentDescription = null)
+                },
+                label = { Text("Usar mi GPS actual") }
             )
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    Icons.Filled.LocationOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    when {
-                        state.isLoadingLocation -> Text(
-                            text = "Obteniendo ubicación GPS...",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        state.location is LocationResult.Success -> {
-                            val location = state.location
-                            Text(
-                                text = if (state.locationSource ==
-                                    LocationSelectionSource.MANUAL
-                                ) {
-                                    "Ubicación seleccionada en el mapa"
-                                } else {
-                                    "Ubicación GPS obtenida"
-                                },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Lat: ${location.latitude}, Lng: ${location.longitude}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        else -> Text(
-                            text = state.locationError ?: "Ubicación no disponible",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-
-                if (!state.isLoadingLocation && !state.hasValidLocation) {
-                    val action = when (state.location) {
-                        LocationResult.MissingPermissions ->
-                            "Dar permiso" to onRequestLocationPermission
-
-                        LocationResult.NotAvailable ->
-                            "Activar ubicación" to onOpenLocationSettings
-
-                        else -> "Reintentar" to onRefreshLocation
-                    }
-
-                    TextButton(onClick = action.second) {
-                        Text(action.first)
-                    }
-                }
-            }
+            SegmentedButton(
+                selected = state.locationSource == LocationSelectionSource.MANUAL,
+                onClick = onChooseLocationOnMap,
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                enabled = canEditForm,
+                icon = {
+                    Icon(Icons.Filled.Map, contentDescription = null)
+                },
+                label = { Text("Elegir en el mapa") }
+            )
         }
+
+        LocationPreviewCard(
+            state = state,
+            canEditForm = canEditForm,
+            onOpenPicker = onChooseLocationOnMap,
+            onRefreshLocation = onRefreshLocation,
+            onRequestLocationPermission = onRequestLocationPermission,
+            onOpenLocationSettings = onOpenLocationSettings
+        )
 
         if (state.locationError != null && state.hasValidLocation) {
             Text(
@@ -443,16 +411,6 @@ private fun ReportLocationSection(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
-        }
-
-        OutlinedButton(
-            onClick = onChooseLocationOnMap,
-            enabled = canEditForm,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Filled.Map, contentDescription = null)
-            Spacer(modifier = Modifier.size(8.dp))
-            Text("Elegir ubicación en el mapa")
         }
     }
 }
@@ -692,6 +650,14 @@ fun CreateReportScreen(
         }
     }
 
+    val refreshLocation = {
+        if (locationPermissionLauncher.isGranted()) {
+            viewModel.refreshLocation()
+        } else {
+            locationPermissionLauncher.request()
+        }
+    }
+
     val currentOnExitRiskChanged by rememberUpdatedState(onExitRiskChanged)
     val exitRisk = CreateReportExitPolicy.riskOf(
         state = viewModel.submissionState,
@@ -729,6 +695,7 @@ fun CreateReportScreen(
         isLoadingCategories = viewModel.categoryUiState.isLoading,
         categoryLoadError = viewModel.categoryUiState.errorMessage,
         submissionState = viewModel.submissionState,
+        photoUploadStatuses = viewModel.photoUploadStatuses,
         onTitleChange = viewModel::onTitleChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onCategorySelected = viewModel::onCategorySelected,
@@ -741,7 +708,7 @@ fun CreateReportScreen(
         onFinishWithoutPendingEvidence = viewModel::finishWithoutPendingEvidence,
         modifier = modifier,
         onBack = onBack,
-        onRefreshLocation = viewModel::refreshLocation,
+        onRefreshLocation = refreshLocation,
         onRequestLocationPermission = locationPermissionLauncher::request,
         onOpenLocationSettings = locationPermissionLauncher::openLocationSettings,
         onChooseLocationOnMap = viewModel::openManualLocationPicker,

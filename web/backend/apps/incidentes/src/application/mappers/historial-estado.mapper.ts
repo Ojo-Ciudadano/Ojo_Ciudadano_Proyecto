@@ -1,20 +1,11 @@
 import { HistorialEstadoResponseDto } from '../dto/historial-estado-response.dto';
-
-type HistorialEstadoConEstado = {
-  id: string;
-  incidenteId: string;
-  usuarioId: string;
-  observacion: string | null;
-  fecha: Date;
-  estado: {
-    id: string;
-    nombre: string;
-    orden: number;
-  };
-};
+import type {
+  EstadoEntity,
+  HistorialEstadoEntity,
+} from '../../domain/entities/incidente.entity';
 
 export function toHistorialEstadoResponse(
-  registro: HistorialEstadoConEstado,
+  registro: HistorialEstadoEntity & { estado: EstadoEntity },
 ): HistorialEstadoResponseDto {
   return {
     id: registro.id,

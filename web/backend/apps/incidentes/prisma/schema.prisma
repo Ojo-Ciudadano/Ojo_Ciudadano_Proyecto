@@ -27,6 +27,7 @@ model Ubicacion {
   region              String
   sector              String
   incidentes Incidente[]
+  @@index([comuna])
   @@map("ubicacion")
 }
 

@@ -1,0 +1,2108 @@
+{
+  "info": {
+    "name": "Ojo Ciudadano - Sprint 3",
+    "description": "Colección versionada de Postman derivada de la colección del Sprint 2 (#157) para ejecutar y verificar los contratos del Sprint 3 a través del API Gateway (/api/v1): registro (#315), edición de perfil y cambio de contraseña (#325), filtros combinados por ciudad y comuna (#314/#315) y marcado individual y masivo de notificaciones como leídas (#327). Las carpetas 1 a 6 se conservan del Sprint 2 y aportan el encadenamiento de tokens, incidentes y notificaciones necesario para las nuevas verificaciones.\n\nIMPORTANTE: Para ejecutar contra el entorno remoto en Kubernetes UCT, mantener habilitada la verificación SSL/TLS en Postman. Si el entorno utiliza una CA o certificado institucional, configurar la CA/cadena de confianza autorizada en el equipo o cliente; no desactivar la verificación SSL.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth & Sesión",
+      "item": [
+        {
+          "name": "1.1 Login Administrador (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta incluye access_token, token_type Bearer y datos de usuario ADMIN', function () {",
+                  "    pm.expect(jsonData).to.have.property('access_token').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(jsonData).to.have.property('token_type', 'Bearer');",
+                  "    pm.expect(jsonData).to.have.property('usuario').that.is.an('object');",
+                  "    pm.expect(jsonData.usuario).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData.usuario).to.have.property('email', pm.environment.get('adminEmail'));",
+                  "    pm.expect(jsonData.usuario.roles).to.be.an('array').that.includes('ADMIN');",
+                  "});",
+                  "pm.environment.set('adminToken', jsonData.access_token);",
+                  "pm.environment.set('adminId', jsonData.usuario.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.2 Login Ciudadano (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta incluye access_token, token_type Bearer y datos de usuario CIUDADANO', function () {",
+                  "    pm.expect(jsonData).to.have.property('access_token').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(jsonData).to.have.property('token_type', 'Bearer');",
+                  "    pm.expect(jsonData).to.have.property('usuario').that.is.an('object');",
+                  "    pm.expect(jsonData.usuario).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData.usuario).to.have.property('email', pm.environment.get('ciudadanoEmail'));",
+                  "    pm.expect(jsonData.usuario.roles).to.be.an('array').that.includes('CIUDADANO');",
+                  "});",
+                  "pm.environment.set('ciudadanoToken', jsonData.access_token);",
+                  "pm.environment.set('ciudadanoId', jsonData.usuario.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ciudadanoEmail}}\",\n  \"password\": \"{{ciudadanoPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.3 Consultar Perfil Propio Ciudadano (/usuarios/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Perfil contiene campos esenciales sin exponer passwordHash', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('ciudadanoId'));",
+                  "    pm.expect(jsonData).to.have.property('email', pm.environment.get('ciudadanoEmail'));",
+                  "    pm.expect(jsonData.roles).to.be.an('array').that.includes('CIUDADANO');",
+                  "    pm.expect(jsonData).to.not.have.property('passwordHash');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Incidentes & Transiciones de Estado",
+      "item": [
+        {
+          "name": "2.1 Obtener Categorías y Guardar categoriaId (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Catálogo de categorías no está vacío y contiene campos esenciales', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(jsonData[0]).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData[0]).to.have.property('nombre').that.is.a('string');",
+                  "    pm.expect(jsonData[0]).to.have.property('prioridadBase').that.is.a('number');",
+                  "});",
+                  "if (jsonData.length > 0) {",
+                  "    pm.environment.set('categoriaId', jsonData[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.2 Crear Incidente como Ciudadano (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Incidente creado en estado Nuevo con campos esenciales', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData).to.have.property('titulo', 'Luminaria apagada en Av. Alemania');",
+                  "    pm.expect(jsonData).to.have.property('categoriaId', pm.environment.get('categoriaId'));",
+                  "    pm.expect(jsonData).to.have.property('usuarioReportaId', pm.environment.get('ciudadanoId'));",
+                  "    pm.expect(jsonData).to.have.property('nivelPrioridad').that.is.a('number');",
+                  "    pm.expect(jsonData).to.have.property('estado').that.is.an('object');",
+                  "    pm.expect(jsonData.estado).to.have.property('nombre', 'Nuevo');",
+                  "    pm.expect(jsonData).to.have.property('evidencias').that.is.an('array');",
+                  "});",
+                  "pm.environment.set('incidenteId', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Luminaria apagada en Av. Alemania\",\n  \"descripcion\": \"El poste de alumbrado público ubicado frente al campus se encuentra apagado desde hace dos noches.\",\n  \"categoriaId\": \"{{categoriaId}}\",\n  \"usuarioReportaId\": \"{{ciudadanoId}}\",\n  \"ubicacion\": {\n    \"latitud\": -38.7359,\n    \"longitud\": -72.5904,\n    \"direccionReferencia\": \"Av. Alemania 0422\",\n    \"comuna\": \"Temuco\",\n    \"region\": \"La Araucanía\",\n    \"sector\": \"Poniente\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Cambiar Estado - Transición Permitida Nuevo -> En revisión (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Estado del incidente se actualiza a En revisión', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('incidenteId'));",
+                  "    pm.expect(jsonData).to.have.property('estado').that.is.an('object');",
+                  "    pm.expect(jsonData.estado).to.have.property('nombre', 'En revisión');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"En revisión\",\n  \"observacion\": \"Se inicia la evaluación técnica del reporte en terreno\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "estado"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.4 Cambiar Estado - Transición Prohibida En revisión -> Resuelto (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta de error cumple ErrorResponseFormat (#116)', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 409);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Conflict');",
+                  "    pm.expect(jsonData).to.have.property('message');",
+                  "    pm.expect(jsonData).to.have.property('path');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"Resuelto\",\n  \"observacion\": \"Intento de transición prohibida saltando En atención\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "estado"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 Consultar Historial del Incidente (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Historial registra estado inicial y transición a En revisión', function () {",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "    pm.expect(jsonData.length).to.be.at.least(2);",
+                  "    const ultimo = jsonData[jsonData.length - 1];",
+                  "    pm.expect(ultimo).to.have.property('incidenteId', pm.environment.get('incidenteId'));",
+                  "    pm.expect(ultimo.estado).to.have.property('nombre', 'En revisión');",
+                  "    pm.expect(ultimo).to.have.property('usuarioId', pm.environment.get('adminId'));",
+                  "    pm.expect(ultimo).to.have.property('observacion', 'Se inicia la evaluación técnica del reporte en terreno');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "historial"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Evidencias (#86)",
+      "item": [
+        {
+          "name": "3.1 Subir Evidencia Asociada al Incidente (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Metadata de evidencia incluye campos esenciales sin exponer claveArchivo', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData).to.have.property('incidenteId', pm.environment.get('incidenteId'));",
+                  "    pm.expect(jsonData).to.have.property('tipoMime').that.is.oneOf(['image/jpeg', 'image/png', 'image/webp']);",
+                  "    pm.expect(jsonData).to.have.property('tamanoArchivo').that.is.a('number').and.is.above(0);",
+                  "    pm.expect(jsonData).to.have.property('fechaCreacion').that.is.a('string');",
+                  "    pm.expect(jsonData).to.have.property('url', `/evidencias/${jsonData.id}/archivo`);",
+                  "    pm.expect(jsonData).to.not.have.property('claveArchivo');",
+                  "});",
+                  "pm.environment.set('evidenciaId', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "description": "Seleccionar una imagen local (JPEG, PNG o WebP <= 10 MB) antes de ejecutar",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/evidencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "evidencias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 Consultar Evidencias del Incidente (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Listado de evidencias contiene la evidencia subida', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.not.empty;",
+                  "    const ev = jsonData.find(item => item.id === pm.environment.get('evidenciaId'));",
+                  "    pm.expect(ev).to.not.be.undefined;",
+                  "    pm.expect(ev).to.have.property('incidenteId', pm.environment.get('incidenteId'));",
+                  "    pm.expect(ev).to.have.property('url').that.includes('/evidencias/');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/evidencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "evidencias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Consultar Metadata de Evidencia Individual (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Metadata coincide con la evidencia creada', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('evidenciaId'));",
+                  "    pm.expect(jsonData).to.have.property('incidenteId', pm.environment.get('incidenteId'));",
+                  "    pm.expect(jsonData).to.have.property('tipoMime');",
+                  "    pm.expect(jsonData).to.have.property('tamanoArchivo');",
+                  "    pm.expect(jsonData).to.have.property('url');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evidencias/{{evidenciaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evidencias",
+                "{{evidenciaId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.4 Recuperar Archivo Binario de Evidencia (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Cabeceras binarias incluyen Content-Type de imagen permitido', function () {",
+                  "    const contentType = pm.response.headers.get('Content-Type');",
+                  "    pm.expect(contentType).to.match(/^image\\/(jpeg|png|webp)/);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/evidencias/{{evidenciaId}}/archivo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "evidencias",
+                "{{evidenciaId}}",
+                "archivo"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Notificaciones (#113, #114)",
+      "item": [
+        {
+          "name": "4.1 Consultar Notificaciones Propias tras Cambio Relevante (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Existe notificación generada para el ciudadano tras el cambio de estado del incidente', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.not.empty;",
+                  "    const notif = jsonData.find(n => n.incidenteId === pm.environment.get('incidenteId'));",
+                  "    pm.expect(notif).to.not.be.undefined;",
+                  "    pm.expect(notif).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(notif).to.have.property('usuarioId', pm.environment.get('ciudadanoId'));",
+                  "    pm.expect(notif).to.have.property('incidenteId', pm.environment.get('incidenteId'));",
+                  "    pm.expect(notif).to.have.property('mensaje').that.includes('En revisión');",
+                  "    pm.expect(notif).to.have.property('leido').that.is.a('boolean');",
+                  "    pm.expect(notif).to.have.property('fecha').that.is.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Gestión de Roles de Usuario (#122)",
+      "item": [
+        {
+          "name": "5.1 Cambiar Rol de Usuario a ADMIN como Administrador (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta confirma asignación del rol ADMIN al usuario objetivo', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('usuarioObjetivoId'));",
+                  "    pm.expect(jsonData.roles).to.be.an('array').that.includes('ADMIN');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"ADMIN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioObjetivoId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioObjetivoId}}",
+                "rol"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.2 Restaurar Rol de Usuario a CIUDADANO como Administrador (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta confirma restauración del rol CIUDADANO', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('usuarioObjetivoId'));",
+                  "    pm.expect(jsonData.roles).to.be.an('array').that.includes('CIUDADANO');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"CIUDADANO\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioObjetivoId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioObjetivoId}}",
+                "rol"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.3 Rechazo de Auto-degradación de Administrador (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Impide que el administrador se quite su propio rol ADMIN', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 403);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Forbidden');",
+                  "    pm.expect(jsonData).to.have.property('message').that.includes('administrador');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"CIUDADANO\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{adminId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{adminId}}",
+                "rol"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Casos Negativos de Autorización 401 y 403 (#100)",
+      "item": [
+        {
+          "name": "6.1 Rechazo 401 Sin Token Bearer (401 Unauthorized)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta contiene ErrorResponseFormat para 401', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 401);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Unauthorized');",
+                  "    pm.expect(jsonData).to.have.property('message');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.2 Rechazo 401 con Token Bearer Inválido (401 Unauthorized)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta contiene ErrorResponseFormat para token inválido', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 401);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Unauthorized');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token.jwt.invalido",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.3 Rechazo 403 al Cambiar Estado de Incidente como Ciudadano (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta contiene ErrorResponseFormat para falta de permisos ADMIN', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 403);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Forbidden');",
+                  "    pm.expect(jsonData).to.have.property('message');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"En atención\",\n  \"observacion\": \"Intento de cambio de estado por Ciudadano\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteId}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteId}}",
+                "estado"
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.4 Rechazo 403 al Cambiar Rol de Usuario como Ciudadano (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Respuesta contiene ErrorResponseFormat para operación exclusiva de ADMIN', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 403);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Forbidden');",
+                  "    pm.expect(jsonData).to.have.property('message');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"ADMIN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioObjetivoId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioObjetivoId}}",
+                "rol"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Registro de Cuenta (#315)",
+      "item": [
+        {
+          "name": "7.1 Registrar cuenta nueva (201 Created)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Generar un correo único por ejecución para que el caso 201 sea reproducible.",
+                  "const baseCorreo = (pm.environment.get('registroEmailBase') || 'sprint3.postman@ojociudadano.cl').trim().toLowerCase();",
+                  "const partes = baseCorreo.split('@');",
+                  "if (partes.length === 2) {",
+                  "    pm.environment.set('registroEmail', `${partes[0]}+${Date.now()}@${partes[1]}`);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La cuenta nueva se crea con los datos enviados y sin passwordHash', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData).to.have.property('nombre', pm.environment.get('registroNombre'));",
+                  "    pm.expect(jsonData).to.have.property('email', pm.environment.get('registroEmail'));",
+                  "    pm.expect(jsonData).to.have.property('telefono', pm.environment.get('registroTelefono'));",
+                  "    pm.expect(jsonData).to.not.have.property('passwordHash');",
+                  "});",
+                  "pm.environment.set('registroId', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{registroNombre}}\",\n  \"email\": \"{{registroEmail}}\",\n  \"password\": \"{{registroPassword}}\",\n  \"telefono\": \"{{registroTelefono}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "7.2 Registrar nuevamente el mismo correo (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 409 Conflict al repetir el correo', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El error 409 cumple ErrorResponseFormat e indica correo existente', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 409);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Conflict');",
+                  "    pm.expect(jsonData).to.have.property('message').that.includes('correo');",
+                  "    pm.expect(jsonData).to.have.property('timestamp');",
+                  "    pm.expect(jsonData).to.have.property('path');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{registroNombre}}\",\n  \"email\": \"{{registroEmail}}\",\n  \"password\": \"{{registroPassword}}\",\n  \"telefono\": \"{{registroTelefono}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Perfil y Contraseña (#325)",
+      "item": [
+        {
+          "name": "8.1 Login con la cuenta creada en el paso 7 (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La cuenta registrada inicia sesión con rol CIUDADANO', function () {",
+                  "    pm.expect(jsonData).to.have.property('access_token').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(jsonData).to.have.property('token_type', 'Bearer');",
+                  "    pm.expect(jsonData).to.have.property('usuario').that.is.an('object');",
+                  "    pm.expect(jsonData.usuario).to.have.property('id', pm.environment.get('registroId'));",
+                  "    pm.expect(jsonData.usuario.roles).to.be.an('array').that.includes('CIUDADANO');",
+                  "});",
+                  "pm.environment.set('registroToken', jsonData.access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registroEmail}}\",\n  \"password\": \"{{registroPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "8.2 Editar nombre y teléfono del perfil (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La respuesta refleja el nombre y el teléfono actualizados', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('registroId'));",
+                  "    pm.expect(jsonData).to.have.property('nombre', pm.environment.get('nuevoNombre'));",
+                  "    pm.expect(jsonData).to.have.property('telefono', pm.environment.get('nuevoTelefono'));",
+                  "    pm.expect(jsonData).to.have.property('email', pm.environment.get('registroEmail'));",
+                  "    pm.expect(jsonData.roles).to.be.an('array').that.includes('CIUDADANO');",
+                  "    pm.expect(jsonData).to.not.have.property('passwordHash');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{registroToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nuevoNombre}}\",\n  \"telefono\": \"{{nuevoTelefono}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "8.3 Verificar perfil guardado tras la edición (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El nombre y el teléfono editados persisten en el perfil', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('registroId'));",
+                  "    pm.expect(jsonData).to.have.property('nombre', pm.environment.get('nuevoNombre'));",
+                  "    pm.expect(jsonData).to.have.property('telefono', pm.environment.get('nuevoTelefono'));",
+                  "    pm.expect(jsonData).to.not.have.property('passwordHash');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{registroToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8.4 Cambiar contraseña con contraseña actual válida (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La API confirma el cambio de contraseña', function () {",
+                  "    pm.expect(jsonData).to.have.property('message', 'Contraseña actualizada correctamente.');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me",
+                "password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{registroToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passwordActual\": \"{{registroPassword}}\",\n  \"nuevaPassword\": \"{{nuevaPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "8.5 Login con la nueva contraseña (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La nueva contraseña permite autenticarse y reemplaza el token de la cuenta', function () {",
+                  "    pm.expect(jsonData).to.have.property('access_token').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(jsonData.usuario).to.have.property('id', pm.environment.get('registroId'));",
+                  "});",
+                  "pm.environment.set('registroToken', jsonData.access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registroEmail}}\",\n  \"password\": \"{{nuevaPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "8.6 Cambiar contraseña con contraseña actual incorrecta (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La API rechaza la contraseña actual incorrecta', function () {",
+                  "    pm.expect(jsonData).to.have.property('statusCode', 400);",
+                  "    pm.expect(jsonData).to.have.property('error', 'Bad Request');",
+                  "    pm.expect(jsonData).to.have.property('message').that.includes('incorrecta');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "me",
+                "password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{registroToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passwordActual\": \"{{passwordIncorrecta}}\",\n  \"nuevaPassword\": \"{{nuevaPassword}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Filtros Combinados Ciudad y Comuna (#314, #315)",
+      "item": [
+        {
+          "name": "9.1 Crear incidente de prueba en la comuna filtrada (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El incidente queda ubicado en la comuna usada como filtro', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string');",
+                  "    pm.expect(jsonData).to.have.property('ubicacion').that.is.an('object');",
+                  "    pm.expect(jsonData.ubicacion).to.have.property('comuna', pm.environment.get('comunaFiltro'));",
+                  "});",
+                  "pm.environment.set('incidenteFiltroId', jsonData.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Incidente de prueba para filtro combinado ciudad y comuna\",\n  \"descripcion\": \"Registro generado por la colección Sprint 3 para validar los filtros combinados por ciudad y comuna.\",\n  \"categoriaId\": \"{{categoriaId}}\",\n  \"usuarioReportaId\": \"{{ciudadanoId}}\",\n  \"ubicacion\": {\n    \"latitud\": -39.2706,\n    \"longitud\": -71.9689,\n    \"direccionReferencia\": \"Camino a Villarrica 0123, Pucón\",\n    \"comuna\": \"{{comunaFiltro}}\",\n    \"region\": \"La Araucanía\",\n    \"sector\": \"Centro\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "9.1.1 Crear incidente de contraste en otra comuna (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El incidente de contraste se crea en la comuna alternativa', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string').and.not.empty;",
+                  "    pm.expect(jsonData).to.have.property('ubicacion').that.is.an('object');",
+                  "    pm.expect(jsonData.ubicacion).to.have.property('comuna', pm.environment.get('comunaContraste'));",
+                  "    pm.expect(pm.environment.get('comunaContraste')).to.not.equal(pm.environment.get('comunaFiltro'));",
+                  "});",
+                  "pm.environment.set('incidenteContrasteId', jsonData.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Incidente de contraste para filtro combinado\",\n  \"descripcion\": \"Registro generado por la colección Sprint 3 para comprobar que el filtro por comuna excluye incidentes de otra comuna del ámbito de Villarrica.\",\n  \"categoriaId\": \"{{categoriaId}}\",\n  \"usuarioReportaId\": \"{{ciudadanoId}}\",\n  \"ubicacion\": {\n    \"latitud\": -39.2858,\n    \"longitud\": -72.2274,\n    \"direccionReferencia\": \"Centro de Villarrica\",\n    \"comuna\": \"{{comunaContraste}}\",\n    \"region\": \"La Araucanía\",\n    \"sector\": \"Centro\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "9.2 Consultar incidentes con ciudad y comuna combinadas (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "const normalizar = function (valor) {",
+                  "    return String(valor || '').trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');",
+                  "};",
+                  "const ciudad = normalizar(pm.environment.get('ciudadFiltro'));",
+                  "const comuna = normalizar(pm.environment.get('comunaFiltro'));",
+                  "const catalogo = { temuco: ['temuco', 'padre las casas'], villarrica: ['villarrica', 'pucon'] };",
+                  "pm.test('La consulta devuelve al menos una coincidencia', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "pm.test('Todos los incidentes devueltos cumplen la comuna y pertenecen a la ciudad', function () {",
+                  "    jsonData.forEach(function (incidente) {",
+                  "        pm.expect(incidente).to.have.property('ubicacion').that.is.an('object');",
+                  "        const comunaIncidente = normalizar(incidente.ubicacion.comuna);",
+                  "        pm.expect(comunaIncidente, `El incidente ${incidente.id} no pertenece a la comuna ${comuna}`).to.equal(comuna);",
+                  "        const comunasDeLaCiudad = catalogo[ciudad] || [ciudad];",
+                  "        pm.expect(comunasDeLaCiudad, `La ciudad ${ciudad} no incluye la comuna ${comunaIncidente}`).to.include(comunaIncidente);",
+                  "    });",
+                  "});",
+                  "pm.test('El incidente creado para el filtro está entre los resultados', function () {",
+                  "    const ids = jsonData.map(function (incidente) { return incidente.id; });",
+                  "    pm.expect(ids).to.include(pm.environment.get('incidenteFiltroId'));",
+                  "});",
+                  "pm.test('El incidente de contraste de otra comuna no aparece en los resultados', function () {",
+                  "    const incidenteContrasteId = pm.environment.get('incidenteContrasteId');",
+                  "    pm.expect(incidenteContrasteId, 'Ejecute 9.1.1 antes de consultar los filtros').to.be.a('string').and.not.empty;",
+                  "    const ids = jsonData.map(function (incidente) { return incidente.id; });",
+                  "    pm.expect(ids).to.not.include(incidenteContrasteId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes?ciudad={{ciudadFiltro}}&comuna={{comunaFiltro}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ],
+              "query": [
+                {
+                  "key": "ciudad",
+                  "value": "{{ciudadFiltro}}"
+                },
+                {
+                  "key": "comuna",
+                  "value": "{{comunaFiltro}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "9.3 Combinación sin coincidencias devuelve arreglo vacío (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La combinación Villarrica + Temuco no devuelve incidentes', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes?ciudad=Villarrica&comuna=Temuco",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ],
+              "query": [
+                {
+                  "key": "ciudad",
+                  "value": "Villarrica"
+                },
+                {
+                  "key": "comuna",
+                  "value": "Temuco"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Notificaciones Leídas (#327)",
+      "item": [
+        {
+          "name": "10.1 Generar una segunda notificación pendiente (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El incidente del filtro pasa a En revisión y notifica a su reportante', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('incidenteFiltroId'));",
+                  "    pm.expect(jsonData.estado).to.have.property('nombre', 'En revisión');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"En revisión\",\n  \"observacion\": \"Genera una segunda notificación pendiente para verificar el marcado masivo\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/{{incidenteFiltroId}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "{{incidenteFiltroId}}",
+                "estado"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.2 Listar notificaciones propias y guardar una pendiente (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "const pendientes = Array.isArray(jsonData) ? jsonData.filter(function (n) { return n.leido === false; }) : [];",
+                  "pm.test('Hay al menos dos notificaciones sin leer, para poder distinguir marcado individual de masivo', function () {",
+                  "    pm.expect(jsonData).to.be.an('array');",
+                  "    pm.expect(pendientes.length, 'Ejecute 2.3 y 10.1 antes de esta solicitud').to.be.at.least(2);",
+                  "});",
+                  "if (pendientes.length > 0) {",
+                  "    pm.environment.set('notificacionId', pendientes[0].id);",
+                  "    pm.environment.set('notificacionesPendientes', String(pendientes.length));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.3 Marcar notificación individual como leída (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La notificación marcada pertenece al usuario y queda leída', function () {",
+                  "    pm.expect(jsonData).to.have.property('id', pm.environment.get('notificacionId'));",
+                  "    pm.expect(jsonData).to.have.property('usuarioId', pm.environment.get('ciudadanoId'));",
+                  "    pm.expect(jsonData).to.have.property('leido', true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones/{{notificacionId}}/leida",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones",
+                "{{notificacionId}}",
+                "leida"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.4 Verificar marcado individual en el listado (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "const objetivo = jsonData.find(function (n) { return n.id === pm.environment.get('notificacionId'); });",
+                  "const pendientes = jsonData.filter(function (n) { return n.leido === false; });",
+                  "pm.test('El listado refleja la notificación individual como leída', function () {",
+                  "    pm.expect(objetivo).to.not.be.undefined;",
+                  "    pm.expect(objetivo).to.have.property('leido', true);",
+                  "});",
+                  "pm.test('El marcado individual no altera las demás: queda al menos una sin leer', function () {",
+                  "    pm.expect(pendientes.length, 'Se esperaba exactamente una pendiente menos').to.equal(Number(pm.environment.get('notificacionesPendientes')) - 1);",
+                  "    pm.expect(pendientes.length, 'El marcado masivo no tendría qué marcar').to.be.at.least(1);",
+                  "});",
+                  "pm.environment.set('notificacionesPendientes', String(pendientes.length));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.5 Marcar todas las notificaciones como leídas (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('La respuesta informa exactamente cuántas notificaciones pendientes se marcaron', function () {",
+                  "    pm.expect(jsonData).to.have.property('marcadas').that.is.a('number');",
+                  "    pm.expect(jsonData.marcadas).to.be.at.least(1);",
+                  "    pm.expect(jsonData.marcadas).to.equal(Number(pm.environment.get('notificacionesPendientes')));",
+                  "});",
+                  "pm.environment.set('notificacionesMarcadas', String(jsonData.marcadas));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones/leidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones",
+                "leidas"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.6 Verificar marcado masivo en el listado (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('Todas las notificaciones del usuario quedaron leídas', function () {",
+                  "    pm.expect(jsonData).to.be.an('array').that.is.not.empty;",
+                  "    jsonData.forEach(function (notificacion) {",
+                  "        pm.expect(notificacion).to.have.property('leido', true);",
+                  "    });",
+                  "    const objetivo = jsonData.find(function (n) { return n.id === pm.environment.get('notificacionId'); });",
+                  "    pm.expect(objetivo).to.not.be.undefined;",
+                  "    pm.expect(objetivo).to.have.property('leido', true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10.7 Repetir marcado masivo es idempotente (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('No quedaban notificaciones pendientes por marcar', function () {",
+                  "    pm.expect(jsonData).to.have.property('marcadas', 0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones/leidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notificaciones",
+                "leidas"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

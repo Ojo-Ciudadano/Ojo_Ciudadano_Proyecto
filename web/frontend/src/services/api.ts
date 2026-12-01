@@ -349,6 +349,10 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error)
+    }
+
     const config = (error.config ?? {}) as TaggedRequestConfig
     const rawResponseData: unknown = error.response?.data
     const responseData = isPlainRecord(rawResponseData)

@@ -39,9 +39,12 @@ RUN npm run build
 # =============================================================================
 FROM nginx:stable-alpine AS runner
 
+ARG API_UPSTREAM=api-gateway-svc:3000
+
 # Se reemplaza la configuracion por defecto por la del proyecto (SPA fallback).
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN sed -i "s|http://api-gateway-svc:3000|http://${API_UPSTREAM}|g" /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80

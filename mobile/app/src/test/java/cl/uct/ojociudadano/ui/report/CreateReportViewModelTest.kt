@@ -674,6 +674,99 @@ class CreateReportViewModelTest {
     }
 
     @Test
+    fun `an explicit gps request replaces the manual selection`() = runTest {
+        val locationClient = FakeLocationClient(
+            LocationResult.Success(latitude = -38.7359, longitude = -72.5904)
+        )
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            locationClient = locationClient
+        )
+
+        viewModel.confirmManualLocation(
+            GeoCoordinate(latitude = -38.7396, longitude = -72.5984)
+        )
+        locationClient.resultToReturn = LocationResult.Success(
+            latitude = -33.4489,
+            longitude = -70.6693
+        )
+
+        viewModel.refreshLocation()
+
+        assertEquals(
+            LocationResult.Success(latitude = -33.4489, longitude = -70.6693),
+            viewModel.formState.location
+        )
+        assertEquals(
+            LocationSelectionSource.DEVICE,
+            viewModel.formState.locationSource
+        )
+        assertNull(viewModel.formState.locationError)
+    }
+
+    @Test
+    fun `manual selection creates a valid report when gps permission is denied`() = runTest {
+        val incidentRepository = FakeIncidentRepository()
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            incidentRepository = incidentRepository,
+            locationClient = FakeLocationClient(LocationResult.MissingPermissions)
+        )
+
+        viewModel.fillValidForm()
+
+        assertFalse(viewModel.formState.hasValidLocation)
+        assertEquals(
+            CreateReportLocationErrors.MISSING_PERMISSIONS,
+            viewModel.formState.locationError
+        )
+
+        viewModel.confirmManualLocation(
+            GeoCoordinate(latitude = -38.7396, longitude = -72.5984)
+        )
+        viewModel.createReport()
+
+        val input = incidentRepository.createInputs.single()
+        assertEquals(-38.7396, input.location.latitude, 0.0)
+        assertEquals(-72.5984, input.location.longitude, 0.0)
+        assertEquals(
+            LocationSelectionSource.MANUAL,
+            viewModel.formState.locationSource
+        )
+    }
+
+    @Test
+    fun `a failed gps refresh keeps the manual selection available`() = runTest {
+        val manualLocation = LocationResult.Success(
+            latitude = -38.7396,
+            longitude = -72.5984
+        )
+        val locationClient = FakeLocationClient(manualLocation)
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            locationClient = locationClient
+        )
+
+        viewModel.confirmManualLocation(
+            GeoCoordinate(latitude = -38.7396, longitude = -72.5984)
+        )
+        locationClient.resultToReturn = LocationResult.NotAvailable
+
+        viewModel.refreshLocation()
+
+        assertEquals(manualLocation, viewModel.formState.location)
+        assertEquals(
+            LocationSelectionSource.MANUAL,
+            viewModel.formState.locationSource
+        )
+        assertTrue(viewModel.formState.hasValidLocation)
+        assertEquals(
+            CreateReportLocationErrors.NOT_AVAILABLE,
+            viewModel.formState.locationError
+        )
+    }
+
+    @Test
     fun `handles an unexpected location failure without creating the incident`() = runTest {
         val incidentRepository = FakeIncidentRepository()
         val locationClient = FakeLocationClient(
@@ -1592,13 +1685,90 @@ class CreateReportViewModelTest {
         assertEquals(3, incidentRepository.uploadAttempts.size)
         assertEquals(1, incidentRepository.createInputs.size)
         assertEquals(
-            listOf(secondSamplePhoto),
+            listOf(samplePhoto, secondSamplePhoto, thirdSamplePhoto),
             viewModel.formState.evidencePhotos
         )
         assertEquals(
-            listOf(samplePhoto.fileName, thirdSamplePhoto.fileName),
-            photoFileStore.deletedFileNames
+            mapOf(
+                samplePhoto.fileName to EvidenceUploadStatus.COMPLETED,
+                secondSamplePhoto.fileName to EvidenceUploadStatus.ERROR,
+                thirdSamplePhoto.fileName to EvidenceUploadStatus.COMPLETED
+            ),
+            viewModel.photoUploadStatuses
         )
+        assertTrue(photoFileStore.deletedFileNames.isEmpty())
+    }
+
+    @Test
+    fun `a confirmed photo cannot be removed while the rest of the evidence is pending`() = runTest {
+        val photoFileStore = FakeEvidencePhotoFileStore()
+        val incidentRepository = FakeIncidentRepository(
+            onUpload = { file, _ ->
+                if (file.name == secondSamplePhoto.fileName) {
+                    throw confirmedUploadFailure()
+                }
+            }
+        )
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            incidentRepository = incidentRepository,
+            photoFileStore = photoFileStore
+        )
+
+        viewModel.fillValidForm()
+        viewModel.seedPhotos(samplePhoto, secondSamplePhoto)
+        viewModel.createReport()
+
+        viewModel.onRemovePhoto(samplePhoto)
+
+        assertEquals(
+            listOf(samplePhoto, secondSamplePhoto),
+            viewModel.formState.evidencePhotos
+        )
+        assertTrue(photoFileStore.deletedFileNames.isEmpty())
+
+        viewModel.onRemovePhoto(secondSamplePhoto)
+
+        assertEquals(listOf(samplePhoto), viewModel.formState.evidencePhotos)
+        assertFalse(viewModel.photoUploadStatuses.containsKey(secondSamplePhoto.fileName))
+    }
+
+    @Test
+    fun `retrying the failed evidence clears every photo status after success`() = runTest {
+        var failOnce = true
+        val incidentRepository = FakeIncidentRepository(
+            onUpload = { file, _ ->
+                if (failOnce && file.name == secondSamplePhoto.fileName) {
+                    failOnce = false
+                    throw confirmedUploadFailure()
+                }
+            }
+        )
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            incidentRepository = incidentRepository
+        )
+
+        viewModel.fillValidForm()
+        viewModel.seedPhotos(samplePhoto, secondSamplePhoto)
+        viewModel.createReport()
+
+        assertEquals(
+            EvidenceUploadStatus.ERROR,
+            viewModel.photoUploadStatuses[secondSamplePhoto.fileName]
+        )
+
+        viewModel.createReport()
+
+        assertEquals(
+            CreateReportSubmissionState.Success(
+                incidentId = "incident-id",
+                uploadedEvidenceCount = 2
+            ),
+            viewModel.submissionState
+        )
+        assertTrue(viewModel.formState.evidencePhotos.isEmpty())
+        assertTrue(viewModel.photoUploadStatuses.isEmpty())
     }
 
     @Test
@@ -1700,7 +1870,7 @@ class CreateReportViewModelTest {
         )
         assertTrue(viewModel.formState.evidencePhotos.isEmpty())
         assertEquals(
-            listOf(secondSamplePhoto.fileName, samplePhoto.fileName),
+            listOf(samplePhoto.fileName, secondSamplePhoto.fileName),
             photoFileStore.deletedFileNames
         )
     }
@@ -1848,7 +2018,7 @@ class CreateReportViewModelTest {
     }
 
     @Test
-    fun `reports upload progress and clears photos only after the last evidence`() = runTest {
+    fun `reports upload progress and keeps the photos marked until the last evidence`() = runTest {
         val firstUploadStarted = CompletableDeferred<Unit>()
         val releaseFirstUpload = CompletableDeferred<Unit>()
         val secondUploadStarted = CompletableDeferred<Unit>()
@@ -1900,7 +2070,7 @@ class CreateReportViewModelTest {
             viewModel.submissionState
         )
         assertEquals(
-            listOf(secondSamplePhoto),
+            listOf(samplePhoto, secondSamplePhoto),
             viewModel.formState.evidencePhotos
         )
 
@@ -1998,7 +2168,7 @@ class CreateReportViewModelTest {
             UploadedEvidence("incident-id", secondSamplePhoto.fileName, secondSamplePhoto.mimeType),
             incidentRepository.uploadAttempts.single()
         )
-        assertEquals(listOf(samplePhoto), viewModel.formState.evidencePhotos)
+        assertEquals(listOf(samplePhoto, secondSamplePhoto), viewModel.formState.evidencePhotos)
     }
 
     @Test
@@ -2183,7 +2353,7 @@ class CreateReportViewModelTest {
             viewModel.onPhotoPreviewError(samplePhoto)
 
             assertEquals(
-                listOf(samplePhoto),
+                listOf(samplePhoto, secondSamplePhoto),
                 viewModel.formState.evidencePhotos
             )
             assertEquals(PhotoPreviewErrors.UNAVAILABLE, viewModel.formState.photoError)
@@ -2269,7 +2439,7 @@ class CreateReportViewModelTest {
         assertEquals(2, incidentRepository.uploadAttempts.size)
         assertTrue(viewModel.formState.evidencePhotos.isEmpty())
         assertEquals(
-            listOf(secondSamplePhoto.fileName, samplePhoto.fileName),
+            listOf(samplePhoto.fileName, secondSamplePhoto.fileName),
             photoFileStore.deletedFileNames
         )
     }
@@ -2392,6 +2562,8 @@ private class ControllableEvidencePhotoFileStore : EvidencePhotoFileStore {
     }
 
     override fun cleanupExpired(maxAgeMillis: Long): Int = 0
+
+    override fun deleteAll(): Int = 0
 }
 
 private class FakeEvidencePhotoFileStore(
@@ -2429,6 +2601,8 @@ private class FakeEvidencePhotoFileStore(
         cleanupMaxAges += maxAgeMillis
         return 0
     }
+
+    override fun deleteAll(): Int = 0
 }
 
 private class FakeCategoryRepository(

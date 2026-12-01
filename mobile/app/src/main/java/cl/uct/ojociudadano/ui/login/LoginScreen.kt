@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,12 +34,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import cl.uct.ojociudadano.R
 import cl.uct.ojociudadano.ui.components.CitizenAuthProgress
 import cl.uct.ojociudadano.ui.components.CitizenMessage
-import cl.uct.ojociudadano.ui.theme.CitizenRed
 
 object LoginTestTags {
     const val EMAIL_FIELD = "login_email_field"
@@ -76,7 +76,8 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
     formValidator: LoginFormValidator = remember { LoginFormValidator() },
     onRegister: (() -> Unit)? = null,
-    registrationSucceeded: Boolean = false
+    registrationSucceeded: Boolean = false,
+    onDismissExpiration: (() -> Unit)? = null
 ) {
     var formState by rememberSaveable(stateSaver = LoginFormState.Saver) {
         mutableStateOf(LoginFormState())
@@ -107,7 +108,8 @@ fun LoginScreen(
         authState = authState,
         modifier = modifier,
         onRegister = onRegister,
-        registrationSucceeded = registrationSucceeded
+        registrationSucceeded = registrationSucceeded,
+        onDismissExpiration = onDismissExpiration
     )
 }
 
@@ -121,7 +123,8 @@ private fun LoginScreenContent(
     authState: AuthUiState,
     modifier: Modifier = Modifier,
     onRegister: (() -> Unit)? = null,
-    registrationSucceeded: Boolean = false
+    registrationSucceeded: Boolean = false,
+    onDismissExpiration: (() -> Unit)? = null
 ) {
     val passwordFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -157,6 +160,14 @@ private fun LoginScreenContent(
             modifier = Modifier.fillMaxWidth()
         )
 
+        onDismissExpiration?.let { dismiss ->
+            CitizenMessage(
+                message = stringResource(R.string.session_expired_notice),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                onDismiss = dismiss
+            )
+        }
+
         AnimatedVisibility(registrationSucceeded) {
             CitizenMessage("Cuenta creada. Inicia sesión con tus credenciales.")
         }
@@ -190,7 +201,7 @@ private fun LoginScreenContent(
                 .testTag(LoginTestTags.EMAIL_FIELD),
             label = { Text("Correo electrónico") },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.extraSmall,
             enabled = !isLoading,
             isError = state.emailError != null,
             leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
@@ -214,7 +225,7 @@ private fun LoginScreenContent(
                 .testTag(LoginTestTags.PASSWORD_FIELD),
             label = { Text("Contraseña") },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.extraSmall,
             enabled = !isLoading,
             isError = state.passwordError != null,
             leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
@@ -251,8 +262,7 @@ private fun LoginScreenContent(
         Button(
             onClick = ::attemptLogin,
             enabled = !isLoading,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CitizenRed, contentColor = Color.White),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)

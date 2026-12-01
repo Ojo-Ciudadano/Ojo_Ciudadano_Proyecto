@@ -3,13 +3,22 @@ package cl.uct.ojociudadano.ui.reports.evidence
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.espresso.Espresso
 import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.data.model.IncidentLocation
@@ -267,6 +276,198 @@ class IncidentEvidenceGalleryTest {
 
         waitForLoaded("detail")
         compose.onNodeWithTag(IncidentEvidenceTestTags.GALLERY, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun detailCarouselShowsCounterAndPageIndicator() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("carousel-1")
+        val second = evidence("carousel-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                IncidentEvidenceGallery(evidences = listOf(first, second))
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.GALLERY, useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithTag(IncidentEvidenceTestTags.PAGE_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("1 / 2")
+        compose.onNodeWithTag(IncidentEvidenceTestTags.PAGE_INDICATOR, useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithContentDescription("Página 1 de 2", useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test
+    fun swipeUpdatesTheCarouselCounter() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("swipe-1")
+        val second = evidence("swipe-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                IncidentEvidenceGallery(evidences = listOf(first, second))
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.GALLERY, useUnmergedTree = true)
+            .performTouchInput { swipeLeft() }
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("2 / 2", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithTag(IncidentEvidenceTestTags.PAGE_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("2 / 2")
+    }
+
+    @Test
+    fun tappingCurrentPhotoOpensViewerAtThatPage() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("viewer-1")
+        val second = evidence("viewer-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                IncidentEvidenceGallery(evidences = listOf(first, second))
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.GALLERY, useUnmergedTree = true)
+            .performTouchInput { swipeLeft() }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("2 / 2", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        waitForLoaded(second.id)
+
+        compose.onNodeWithTag(IncidentEvidenceTestTags.photo(second.id), useUnmergedTree = true)
+            .performClick()
+
+        waitForTag(IncidentEvidenceTestTags.FULLSCREEN_VIEWER)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("2 / 2")
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_INDICATOR, useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_CLOSE, useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun closeButtonDismissesViewerAndKeepsDetailVisible() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("close-1")
+        val second = evidence("close-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                Column {
+                    Text("Detalle del incidente")
+                    IncidentEvidenceGallery(evidences = listOf(first, second))
+                }
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.photo(first.id), useUnmergedTree = true)
+            .performClick()
+        waitForTag(IncidentEvidenceTestTags.FULLSCREEN_VIEWER)
+
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_CLOSE, useUnmergedTree = true)
+            .performClick()
+
+        compose.onNodeWithTag(IncidentEvidenceTestTags.FULLSCREEN_VIEWER).assertDoesNotExist()
+        compose.onNodeWithText("Detalle del incidente").assertIsDisplayed()
+        compose.onNodeWithTag(IncidentEvidenceTestTags.PAGE_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("1 / 2")
+    }
+
+    @Test
+    fun pinchZoomBlocksPagingUntilDoubleTapResetsZoom() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("zoom-1")
+        val second = evidence("zoom-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                IncidentEvidenceGallery(evidences = listOf(first, second))
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.photo(first.id), useUnmergedTree = true)
+            .performClick()
+        waitForTag(IncidentEvidenceTestTags.FULLSCREEN_VIEWER)
+        waitForLoaded(first.id)
+
+        val viewerPhoto = compose.onNodeWithTag(
+            IncidentEvidenceTestTags.viewerPhoto(first.id),
+            useUnmergedTree = true
+        )
+
+        viewerPhoto.performTouchInput {
+            pinch(
+                start0 = center + Offset(0f, -80f),
+                end0 = center + Offset(0f, -240f),
+                start1 = center + Offset(0f, 80f),
+                end1 = center + Offset(0f, 240f)
+            )
+        }
+
+        // Con zoom activo, el arrastre horizontal hace paneo y no cambia de página.
+        viewerPhoto.performTouchInput { swipeLeft() }
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("1 / 2")
+
+        // El doble toque restablece 1x y vuelve a permitir el swipe del pager.
+        viewerPhoto.performTouchInput { doubleClick() }
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_PAGER, useUnmergedTree = true)
+            .performTouchInput { swipeLeft() }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("2 / 2", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithTag(IncidentEvidenceTestTags.VIEWER_COUNTER, useUnmergedTree = true)
+            .assertTextEquals("2 / 2")
+    }
+
+    @Test
+    fun systemBackDismissesViewerAndKeepsDetailVisible() {
+        installImageLoader { _, _ -> FakeOutcome.Success }
+        val first = evidence("back-1")
+        val second = evidence("back-2")
+
+        compose.setContent {
+            OjoCiudadanoTheme {
+                Column {
+                    Text("Detalle del incidente")
+                    IncidentEvidenceGallery(evidences = listOf(first, second))
+                }
+            }
+        }
+
+        waitForLoaded(first.id)
+        compose.onNodeWithTag(IncidentEvidenceTestTags.photo(first.id), useUnmergedTree = true)
+            .performClick()
+        waitForTag(IncidentEvidenceTestTags.FULLSCREEN_VIEWER)
+
+        Espresso.pressBack()
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag(
+                IncidentEvidenceTestTags.FULLSCREEN_VIEWER,
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText("Detalle del incidente").assertIsDisplayed()
     }
 
     private fun installImageLoader(

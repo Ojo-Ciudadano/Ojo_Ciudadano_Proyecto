@@ -14,8 +14,14 @@ Ojo_Ciudadano_Proyecto/
 │   ├── CHECKLIST_REVISION_CRUZADA_PR.md
 │   ├── CONVENCIONES_ARQUITECTURA.md
 │   ├── CONFIGURACION_ENTORNOS_CORS.md
+│   ├── API_FILTROS_INCIDENTES.md
+│   ├── API_NOTIFICACIONES_LEIDAS.md
+│   ├── API_PERFIL_USUARIO.md
+│   ├── DESPLIEGUE_WEB_K8S_GHCR.md
 │   ├── ESTRATEGIA_DESPLIEGUE_WEB_K8S.md
 │   ├── INFORME_FINAL_SPRINT_2.md
+│   ├── REVISION_CRUZADA_PR_SPRINT_3.md
+│   ├── VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md
 │   └── MIGRACIONES_PRISMA.md
 ├── mobile/                    # Aplicación Móvil Android (4° Año) - Kotlin nativo, GPS, Cámara
 ├── web/                       # Plataforma Web y Backend de Microservicios (2° Año)
@@ -56,7 +62,7 @@ Ojo_Ciudadano_Proyecto/
 ## Inicio Rápido (Backend Web)
 
 ### 1. Requisitos Previos
-* **Node.js**: v20 o superior
+* **Node.js**: v20 o superior (requisito de desarrollo para backend; el workflow CI del frontend usa Node 24).
 * **npm**: v10 o superior
 * **Docker Desktop** (en ejecución para las bases de datos)
 
@@ -96,7 +102,7 @@ cd web/backend/apps/incidentes
 npx prisma migrate deploy
 npx prisma migrate status
 ```
-> El pipeline CI/CD **no** aplica migraciones automáticamente. Para la base de datos remota del clúster UCT se debe usar `kubectl port-forward` contra `postgres-incidentes-svc`. El procedimiento completo está en [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md).
+> En el clúster UCT de desarrollo (`student-daalvarez`), las migraciones Prisma se aplican de forma controlada mediante el job manual `workflow_dispatch` (`migrate-prisma` en `.github/workflows/backend-ci.yml`) o vía `kubectl port-forward` contra el servicio PostgreSQL correspondiente (ver [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md)). En producción sobre **Kubero UCT** (`https://ojociudadano.inf.uct.cl`, rama `main`), los contenedores backend pueden ejecutar `prisma migrate deploy` al iniciar cuando `RUN_MIGRATIONS=true`.
 
 ### 7. Cargar Seed de Ciudadanos Demo (#151)
 ```bash
@@ -107,14 +113,14 @@ npx prisma db seed
 ```
 > Los usuarios demo, sus UUIDs fijos y la variable `DEMO_CITIZEN_PASSWORD` se detallan en [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md#5-seed-de-ciudadanos-demo-issue-151). **Para ejecutar el seed contra el entorno remoto de producción/Kubernetes (UCT), DEBE realizarse desde la máquina local** abriendo un túnel con `kubectl port-forward svc/postgres-auth-svc 5432:5432 -n student-daalvarez` (debido a la ausencia intencional de herramientas de desarrollo como `prisma`, `node` o `ts-node` dentro del contenedor de producción).
 
-### 8. Cargar Seed de Incidentes Demo (#152)
+### 8. Cargar Seed de Incidentes Demo (#152 y #322)
 ```bash
 cd web/backend/apps/incidentes
 
 # Requiere que el seed de ciudadanos demo (#151) ya se haya ejecutado
 npx prisma db seed
 ```
-> Crea 10 incidentes georreferenciados en Temuco, Padre Las Casas, Villarrica, Angol y Nueva Imperial, asociados a los ciudadanos demo de #151. Es idempotente, trata los catálogos como solo lectura (valida que existan los 5 estados y las 8 categorías, abortando sin escribir si faltan) y valida los usuarios en `DATABASE_URL_AUTH` antes de escribir, derivando la prioridad desde `prioridadBase` de la categoría vigente. **Para ejecutar el seed contra el entorno remoto de producción/Kubernetes (UCT), DEBE realizarse desde la máquina local** abriendo túneles con `kubectl port-forward` (`postgres-incidentes-svc` y `postgres-auth-svc`), debido a la ausencia intencional de herramientas de desarrollo como `prisma`, `node` o `ts-node` dentro del contenedor de producción. El detalle completo está en [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md#6-seed-de-incidentes-demo-issue-152).
+> Crea **34 incidentes georreferenciados** (10 base de #152 + 24 ampliados de #322) en Temuco, Padre Las Casas, Villarrica, Pucón, Lautaro, Angol y Nueva Imperial, asociados a los ciudadanos demo de #151. Es idempotente, trata los catálogos como solo lectura (valida que existan los 5 estados y las 8 categorías, abortando sin escribir si faltan) y valida los usuarios en `DATABASE_URL_AUTH` antes de escribir, derivando la prioridad desde `prioridadBase` de la categoría vigente. **Para ejecutar el seed contra el entorno remoto de producción/Kubernetes (UCT), DEBE realizarse desde la máquina local** abriendo túneles con `kubectl port-forward` (`postgres-incidentes-svc` y `postgres-auth-svc`). El detalle completo está en [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md#6-seed-de-incidentes-demo-issue-152).
 
 ### 9. Ejecución en Modo Desarrollo
 Puedes iniciar cada servicio de forma individual según se requiera:
@@ -157,3 +163,13 @@ npm run lint
 * **Estrategia de Despliegue Web en Kubernetes UCT (#128):** [docs/ESTRATEGIA_DESPLIEGUE_WEB_K8S.md](docs/ESTRATEGIA_DESPLIEGUE_WEB_K8S.md)
 * **Configuración de Orígenes CORS y URLs por Entorno (#127):** [docs/CONFIGURACION_ENTORNOS_CORS.md](docs/CONFIGURACION_ENTORNOS_CORS.md)
 * **Migraciones de Base de Datos con Prisma:** [docs/MIGRACIONES_PRISMA.md](docs/MIGRACIONES_PRISMA.md)
+
+### Contratos API y Operación del Frontend — Sprint 3
+* **Filtros de incidentes por ciudad y comuna (#314, #315):** [docs/API_FILTROS_INCIDENTES.md](docs/API_FILTROS_INCIDENTES.md)
+* **Actualizar perfil, subir avatar y cambiar contraseña (#325):** [docs/API_PERFIL_USUARIO.md](docs/API_PERFIL_USUARIO.md)
+* **Marcar notificaciones como leídas (#327):** [docs/API_NOTIFICACIONES_LEIDAS.md](docs/API_NOTIFICACIONES_LEIDAS.md)
+* **Despliegue y verificación del frontend en Kubernetes UCT y Kubero (#349, #350):** [docs/DESPLIEGUE_WEB_K8S_GHCR.md](docs/DESPLIEGUE_WEB_K8S_GHCR.md)
+* **Evidencia detallada de validación del despliegue (#350):** [docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md](docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md)
+* **Registro de revisión cruzada y CI — Sprint 3 (#356):** [docs/REVISION_CRUZADA_PR_SPRINT_3.md](docs/REVISION_CRUZADA_PR_SPRINT_3.md)
+
+> **Postman:** la [colección Sprint 3](web/backend/postman/Ojo_Ciudadano_Sprint_3.postman_collection.json) (#347) verifica los contratos de registro, perfil y contraseña, filtros por ciudad y comuna, y notificaciones leídas descritos en estas referencias. Instrucciones de ejecución en [web/backend/postman/README.md](web/backend/postman/README.md). La colección del Sprint 2 se conserva en el mismo directorio.

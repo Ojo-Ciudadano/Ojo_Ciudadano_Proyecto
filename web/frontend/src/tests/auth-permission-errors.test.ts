@@ -9,7 +9,10 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import axios, {
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios'
 import {
   DEFAULT_PERMISSION_DENIED_MESSAGE,
   LOGIN_REDIRECT_PATH,
@@ -25,6 +28,7 @@ import {
 } from '../services/api'
 import { AuthProvider, useAuth } from '../contexts/AuthContext'
 import { ProtectedRoute } from '../components/auth/ProtectedRoute'
+import { RoleGuard } from '../components/auth/RoleGuard'
 import type { ApiError, User } from '../types'
 
 class MemoryStorage implements Storage {
@@ -257,14 +261,11 @@ describe('Manejo de errores 401 y 403 en el cliente HTTP web (#150)', () => {
       })
     }
 
-    // 1. Se dispara la petición bajo la sesión anterior y esperamos a que salga con el token antiguo
     const slowRequestPromise = apiClient.get('/incidentes')
     await adapterCalled
 
-    // 2. El usuario cambia a una nueva sesión antes de que responda la solicitud anterior
     startNewSession('token-sesion-nueva', sampleUserB)
 
-    // 3. La solicitud de la sesión anterior falla tardíamente con 401
     rejectSlowRequest(
       createHttpError(401, capturedSlowConfig, {
         message: 'Token expirado de la sesión anterior',
@@ -280,7 +281,6 @@ describe('Manejo de errores 401 y 403 en el cliente HTTP web (#150)', () => {
       },
     )
 
-    // 4. La nueva sesión permanece intacta y no se emitió cierre de sesión
     assert.equal(localStorage.getItem('access_token'), 'token-sesion-nueva')
     assert.deepEqual(JSON.parse(localStorage.getItem('user')!), sampleUserB)
     assert.equal(invalidatedEvents.length, 0)
@@ -341,6 +341,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
 
     startNewSession('token-reutilizado', sampleUserB)
     await assert.rejects(() => apiClient.get('/usuarios'))
+
     assert.equal(invalidatedEvents.length, 2)
     assert.notEqual(
       invalidatedEvents[0].sessionEpoch,
@@ -427,6 +428,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     let rejectOld403!: (reason?: unknown) => void
     let oldConfig!: InternalAxiosRequestConfig
     let notifyOldSent!: () => void
+
     const oldSent = new Promise<void>((resolve) => {
       notifyOldSent = resolve
     })
@@ -465,6 +467,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
         message: 'Sin permisos en sesión anterior',
       }),
     )
+
     await assert.rejects(() => stale403Promise)
     assert.equal(permissionEvents.length, 0)
 
@@ -490,6 +493,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
 
     const visitedPaths: string[] = []
     const loginStates: unknown[] = []
+
     let latestAuthState: {
       isAuthenticated: boolean
       sessionExpiredMessage: string | null
@@ -527,6 +531,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
       useEffect(() => {
         locationRef.current = location
         visitedPaths.push(location.pathname)
+
         if (location.pathname === LOGIN_REDIRECT_PATH) {
           loginStates.push(location.state)
         }
@@ -545,7 +550,9 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
           if (lastRedirectEpochRef.current === event.sessionEpoch) {
             return
           }
+
           lastRedirectEpochRef.current = event.sessionEpoch
+
           if (locationRef.current.pathname !== event.redirectTo) {
             navigate(event.redirectTo, {
               replace: true,
@@ -559,6 +566,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     }
 
     let renderer!: ReactTestRenderer
+
     await act(async () => {
       renderer = create(
         React.createElement(
@@ -587,6 +595,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
           ),
         ),
       )
+
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
 
@@ -602,20 +611,24 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
         apiClient.get('/notificaciones'),
         apiClient.get('/categorias'),
       ])
+
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
 
     assert.equal(invalidatedEvents.length, 1)
     assert.equal(latestAuthState.isAuthenticated, false)
     assert.equal(latestAuthState.userEmail, null)
+
     assert.match(
       String(latestAuthState.sessionExpiredMessage),
       /inicia sesión nuevamente/i,
     )
+
     assert.equal(
       visitedPaths.filter((p) => p === LOGIN_REDIRECT_PATH).length,
       1,
     )
+
     assert.equal(
       (loginStates[0] as { from?: { pathname?: string } })?.from?.pathname,
       '/incidentes',
@@ -635,6 +648,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     let rejectInFlight!: (reason?: unknown) => void
     let capturedConfig!: InternalAxiosRequestConfig
     let notifySent!: () => void
+
     const sent = new Promise<void>((resolve) => {
       notifySent = resolve
     })
@@ -642,6 +656,7 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     apiClient.defaults.adapter = (config) => {
       capturedConfig = config
       notifySent()
+
       return new Promise((_, reject) => {
         rejectInFlight = reject
       })
@@ -650,14 +665,316 @@ describe('Consolidación de sesión vencida, permisos y redirección única (#33
     const pendingRequest = apiClient.get('/notificaciones')
     await sent
 
-    // Cierre manual antes de que llegue el 401 tardío
     clearSessionStorage()
 
     rejectInFlight(
       createHttpError(401, capturedConfig, { message: 'Token expirado' }),
     )
+
     await assert.rejects(() => pendingRequest)
 
     assert.equal(invalidatedEvents.length, 0)
+  })
+
+  it('preserva errores de cancelación de AbortController sin convertirlos en 500 ni invalidar la sesión', async () => {
+    startNewSession('token-valido-cancel', sampleUserA)
+
+    const invalidatedEvents: SessionInvalidatedEvent[] = []
+    onSessionInvalidated((event) => invalidatedEvents.push(event))
+
+    const controller = new AbortController()
+
+    apiClient.defaults.adapter = () =>
+      Promise.reject(new axios.CanceledError('canceled'))
+
+    controller.abort()
+
+    let capturedError: unknown
+
+    try {
+      await apiClient.get('/incidentes', { signal: controller.signal })
+    } catch (err) {
+      capturedError = err
+    }
+
+    assert.equal(axios.isCancel(capturedError), true)
+    assert.equal(invalidatedEvents.length, 0)
+    assert.equal(localStorage.getItem('access_token'), 'token-valido-cancel')
+  })
+
+  it('limpia las credenciales y el estado de AuthProvider al cerrar sesión voluntariamente', async () => {
+    startNewSession('token-logout-voluntario', sampleUserA)
+
+    let latestAuthState!: ReturnType<typeof useAuth>
+
+    apiClient.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+      data: sampleUserA,
+    })
+
+    function AuthTracker() {
+      latestAuthState = useAuth()
+      return null
+    }
+
+    let renderer!: ReactTestRenderer
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(AuthTracker),
+        ),
+      )
+
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    assert.equal(latestAuthState.isAuthenticated, true)
+    assert.equal(
+      localStorage.getItem('access_token'),
+      'token-logout-voluntario',
+    )
+
+    await act(async () => {
+      await latestAuthState.logout()
+    })
+
+    assert.equal(localStorage.getItem('access_token'), null)
+    assert.equal(localStorage.getItem('user'), null)
+    assert.equal(latestAuthState.user, null)
+    assert.equal(latestAuthState.isAuthenticated, false)
+    assert.equal(latestAuthState.isLoading, false)
+
+    act(() => {
+      renderer.unmount()
+    })
+  })
+
+  it('impide que un CIUDADANO acceda directamente a una ruta exclusiva de ADMIN', async () => {
+    startNewSession('token-ciudadano-role-guard', sampleUserA)
+
+    let currentPath = ''
+
+    apiClient.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+      data: sampleUserA,
+    })
+
+    function RouteTracker() {
+      const location = useLocation()
+
+      useEffect(() => {
+        currentPath = location.pathname
+      }, [location])
+
+      return null
+    }
+
+    let renderer!: ReactTestRenderer
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard'] },
+          React.createElement(
+            AuthProvider,
+            null,
+            React.createElement(RouteTracker),
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/',
+                element: React.createElement('div', null, 'INICIO CIUDADANO'),
+              }),
+              React.createElement(Route, {
+                path: '/dashboard',
+                element: React.createElement(
+                  RoleGuard,
+                  {
+                    allowedRoles: ['ADMIN'],
+                    redirectTo: '/',
+                    children: React.createElement(
+                      'div',
+                      null,
+                      'DASHBOARD ADMIN',
+                    ),
+                  },
+                ),
+              }),
+            ),
+          ),
+        ),
+      )
+
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    assert.equal(currentPath, '/')
+
+    assert.equal(
+      renderer.root.findAllByType('div').some(
+        (node) => node.children.includes('INICIO CIUDADANO'),
+      ),
+      true,
+    )
+
+    assert.equal(
+      renderer.root.findAllByType('div').some(
+        (node) => node.children.includes('DASHBOARD ADMIN'),
+      ),
+      false,
+    )
+
+    act(() => {
+      renderer.unmount()
+    })
+  })
+
+  it('permite que CIUDADANO acceda a /perfil', async () => {
+    startNewSession('token-perfil-ciudadano', sampleUserA)
+
+    let currentPath = ''
+
+    apiClient.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+      data: sampleUserA,
+    })
+
+    function RouteTracker() {
+      const location = useLocation()
+
+      useEffect(() => {
+        currentPath = location.pathname
+      }, [location])
+
+      return null
+    }
+
+    let renderer!: ReactTestRenderer
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/perfil'] },
+          React.createElement(
+            AuthProvider,
+            null,
+            React.createElement(RouteTracker),
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/perfil',
+                element: React.createElement(
+                  RoleGuard,
+                  {
+                    allowedRoles: ['CIUDADANO', 'ADMIN'],
+                    children: React.createElement('div', null, 'PERFIL'),
+                  },
+                ),
+              }),
+            ),
+          ),
+        ),
+      )
+
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    assert.equal(currentPath, '/perfil')
+
+    assert.equal(
+      renderer.root.findAllByType('div').some(
+        (node) => node.children.includes('PERFIL'),
+      ),
+      true,
+    )
+
+    act(() => {
+      renderer.unmount()
+    })
+  })
+
+  it('permite que ADMIN acceda a /perfil', async () => {
+    startNewSession('token-perfil-admin', sampleUserB)
+
+    let currentPath = ''
+
+    apiClient.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+      data: sampleUserB,
+    })
+
+    function RouteTracker() {
+      const location = useLocation()
+
+      useEffect(() => {
+        currentPath = location.pathname
+      }, [location])
+
+      return null
+    }
+
+    let renderer!: ReactTestRenderer
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/perfil'] },
+          React.createElement(
+            AuthProvider,
+            null,
+            React.createElement(RouteTracker),
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/perfil',
+                element: React.createElement(
+                  RoleGuard,
+                  {
+                    allowedRoles: ['CIUDADANO', 'ADMIN'],
+                    children: React.createElement('div', null, 'PERFIL'),
+                  },
+                ),
+              }),
+            ),
+          ),
+        ),
+      )
+
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    assert.equal(currentPath, '/perfil')
+
+    assert.equal(
+      renderer.root.findAllByType('div').some(
+        (node) => node.children.includes('PERFIL'),
+      ),
+      true,
+    )
+
+    act(() => {
+      renderer.unmount()
+    })
   })
 })

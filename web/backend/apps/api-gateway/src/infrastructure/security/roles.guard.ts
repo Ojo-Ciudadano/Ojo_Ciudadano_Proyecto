@@ -9,7 +9,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
-import { ROLES_KEY, Role } from './roles.decorator';
+import { ROLES_KEY } from './roles.decorator';
+import { Role } from '../../domain/roles/role.enum';
 import { ProxyService } from '../../application/services/proxy.service';
 
 interface AuthenticatedUser {

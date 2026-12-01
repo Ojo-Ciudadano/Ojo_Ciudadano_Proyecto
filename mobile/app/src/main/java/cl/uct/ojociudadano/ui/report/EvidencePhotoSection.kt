@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.uct.ojociudadano.data.model.IncidentPhotoEvidence
 import java.util.Locale
+import cl.uct.ojociudadano.ui.theme.Spacing
 
 object ReportPhotoTestTags {
     const val SECTION = "report_photo_section"
@@ -43,8 +44,11 @@ object ReportPhotoTestTags {
     private const val REMOVE_PHOTO_BUTTON_PREFIX = "report_photo_remove_"
     private const val PHOTO_PREVIEW_ERROR_PREFIX = "report_photo_preview_error_"
     private const val PHOTO_LOADED_PREFIX = "report_photo_loaded_"
+    private const val UPLOAD_STATUS_PREFIX = "report_photo_upload_status_"
 
     fun thumbnail(fileName: String): String = "$PHOTO_THUMBNAIL_PREFIX$fileName"
+
+    fun uploadStatus(fileName: String): String = "$UPLOAD_STATUS_PREFIX$fileName"
 
     fun removeButton(fileName: String): String = "$REMOVE_PHOTO_BUTTON_PREFIX$fileName"
 
@@ -76,7 +80,8 @@ internal fun EvidencePhotoSection(
     onPickPhotoClick: () -> Unit,
     onRemovePhoto: (IncidentPhotoEvidence) -> Unit,
     onPhotoPreviewError: (IncidentPhotoEvidence) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoUploadStatuses: Map<String, EvidenceUploadStatus> = emptyMap()
 ) {
     var previewFileName by rememberSaveable { mutableStateOf<String?>(null) }
     val previewPhoto = previewFileName?.let { fileName ->
@@ -89,7 +94,7 @@ internal fun EvidencePhotoSection(
         modifier = modifier
             .fillMaxWidth()
             .testTag(ReportPhotoTestTags.SECTION),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.small)
     ) {
         Text(
             text = "Evidencia fotográfica",
@@ -113,7 +118,7 @@ internal fun EvidencePhotoSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(ReportPhotoTestTags.PHOTO_LIST),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
             ) {
                 itemsIndexed(
                     items = evidencePhotos,
@@ -126,7 +131,8 @@ internal fun EvidencePhotoSection(
                         enabled = enabled,
                         onRemove = { onRemovePhoto(photo) },
                         onOpenPreview = { previewFileName = photo.fileName },
-                        onPreviewError = { onPhotoPreviewError(photo) }
+                        onPreviewError = { onPhotoPreviewError(photo) },
+                        uploadStatus = photoUploadStatuses[photo.fileName]
                     )
                 }
             }
