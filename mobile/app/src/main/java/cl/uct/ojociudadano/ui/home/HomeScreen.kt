@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.data.session.SessionState
 import cl.uct.ojociudadano.ui.components.CitizenHeader
+import cl.uct.ojociudadano.ui.components.EmptyStateView
 import cl.uct.ojociudadano.ui.notifications.NotificationBadge
 import cl.uct.ojociudadano.ui.reports.*
 import cl.uct.ojociudadano.ui.theme.Spacing
@@ -73,7 +75,17 @@ fun HomeScreen(
                 Text("Mis reportes recientes", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onReportsClick) { Text("Ver todos") }
             }
-            IncidentLoadState(state, onRetry, "Todavía no has registrado incidentes.")
+            if (state == IncidentsUiState.Empty) {
+                EmptyStateView(
+                    icon = Icons.AutoMirrored.Filled.Assignment,
+                    title = "Todavía no has registrado incidentes.",
+                    subtitle = "Crea tu primer reporte para que la ciudad pueda atenderlo.",
+                    actionLabel = "Crear primer reporte",
+                    onAction = onCreateReportClick
+                )
+            } else {
+                IncidentLoadState(state, onRetry, "Todavía no has registrado incidentes.")
+            }
             if (state == IncidentsUiState.Success) recentIncidents.forEach { incident ->
                 IncidentCard(incident) { onIncidentClick(incident.id) }
             }

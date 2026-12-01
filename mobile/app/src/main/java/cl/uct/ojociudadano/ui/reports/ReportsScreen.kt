@@ -1,6 +1,11 @@
 package cl.uct.ojociudadano.ui.reports
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.testTag
@@ -12,6 +17,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Category
 import cl.uct.ojociudadano.ui.components.CitizenHeader
+import cl.uct.ojociudadano.ui.components.EmptyStateView
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +105,46 @@ fun ReportsScreen(onBack: () -> Unit = {}, onCreateReportClick: () -> Unit = {},
                     text = if (scope == IncidentScope.MINE) "Reportes de tu cuenta"
                         else "Reportes disponibles para tu sesión",
                     style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            emptyState = {
+                val searching = listing.searchText.isNotBlank()
+                val filtering = searching || categoryId != null || date != DateFilter.RECENT
+                EmptyStateView(
+                    icon = when {
+                        searching -> Icons.Filled.SearchOff
+                        filtering -> Icons.Filled.FilterAltOff
+                        scope == IncidentScope.MINE -> Icons.AutoMirrored.Filled.Assignment
+                        else -> Icons.Filled.Inbox
+                    },
+                    title = when {
+                        searching -> "No se encontraron incidentes con esta búsqueda."
+                        listing.hasSourceIncidents -> "No hay resultados para estos filtros."
+                        else -> "No hay incidentes en esta sección."
+                    },
+                    subtitle = when {
+                        searching -> "Prueba con otras palabras o restablece la búsqueda para ver todos los reportes."
+                        filtering -> "Ajusta o restablece los filtros activos para ampliar los resultados."
+                        scope == IncidentScope.MINE -> "Cuando crees tu primer reporte aparecerá en esta sección."
+                        else -> "No hay reportes disponibles para mostrar en este momento."
+                    },
+                    actionLabel = when {
+                        filtering -> "Restablecer filtros"
+                        scope == IncidentScope.MINE -> "Crear primer reporte"
+                        else -> null
+                    },
+                    onAction = when {
+                        filtering -> {
+                            {
+                                categoryId = null
+                                date = DateFilter.RECENT
+                                model.filterIncidents(categoryId, date)
+                                model.clearSearch()
+                            }
+                        }
+                        scope == IncidentScope.MINE -> onCreateReportClick
+                        else -> null
+                    }
                 )
             }
         ) { incident ->
