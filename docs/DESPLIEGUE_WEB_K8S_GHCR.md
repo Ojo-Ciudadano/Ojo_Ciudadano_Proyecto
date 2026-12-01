@@ -143,8 +143,9 @@ kubectl get ingress api-gateway-ingress -n "${NAMESPACE}"
 
 ### Desplegar una versión distinta a la fijada en el manifiesto
 
-El `deployment.yaml` referencia `web:v1.0.0`. Para publicar otra versión sin
-editar el archivo:
+El manifiesto `infrastructure/k8s/services/web-frontend.yaml` fija la imagen
+base `web:v1.0.3` (reemplazada automáticamente por `web:<SHA>` en el pipeline
+CI/CD). Para publicar otra versión manualmente sin editar el archivo:
 
 ```bash
 kubectl set image deployment/web-frontend \
@@ -243,12 +244,12 @@ Tras cualquier rollback, repetir las verificaciones de la sección 5.
 | `ImagePullBackOff` / `401 Unauthorized` | Paquete GHCR privado | Cambiar la visibilidad de `web` a **Public** (sección 3.4). |
 | `ImagePullBackOff` / `manifest unknown` | Etiqueta inexistente en GHCR | Verificar el tag publicado con `docker pull "${IMAGE}:<tag>"`. |
 | `404` al recargar `/login` | Falta el SPA fallback en Nginx | Confirmar `try_files $uri $uri/ /index.html` en `nginx.conf` y reconstruir la imagen. |
-| Errores CORS en el navegador | La Web apunta a otro origen | Verificar el `--build-arg VITE_API_URL` y que el Ingress enrute `/api` al gateway. |
+| Errores CORS en el navegador | La Web apunta a otro origen | Verificar `--build-arg VITE_API_URL` (mismo origen que la Web) y que `nginx.conf` proxifique `/api/` hacia el API Gateway interno. |
 | `Pending` por cuota | Recursos mayores a la `ResourceQuota` | Mantener `requests 25m/64Mi` y `limits 50m/128Mi`; usar `maxSurge: 0`. |
 | `CrashLoopBackOff` | Configuración de Nginx inválida | Revisar `kubectl logs`; validar con `docker run --rm <imagen> nginx -t`. |
-| La Web muestra datos de localhost | Imagen construida sin el `--build-arg` | Reconstruir con `VITE_API_URL=https://ojociudadano.dev.censei.cl`. |
-| La Web carga pero el login/API falla | El bundle apunta al host de API (`api-ojociudadano...`) en vez del host de la Web | Reconstruir con `VITE_API_URL=https://ojociudadano.dev.censei.cl` (same-origin) y confirmar la ruta `/api` en `api-gateway-ingress.yaml`. El `Dockerfile` aborta el build si se usa el host de API o una URL con `/` final. |
-| `404` en `/api/v1/...` | `proxy_pass` de nginx con URI (`...:3000/`) borra el prefijo `/api` | Usar `proxy_pass http://api-gateway-svc:3000;` (sin `/` final) o dejar que el Ingress enrute `/api` directo al gateway. |
+| La Web muestra datos de localhost | Imagen construida sin el `--build-arg` | Reconstruir con `VITE_API_URL=https://ojociudadano.dev.censei.cl` (o `https://ojociudadano.inf.uct.cl` en Kubero). |
+| La Web carga pero el login/API falla | El bundle apunta al host de API (`api-ojociudadano...`) en vez del host de la Web | Reconstruir con `VITE_API_URL` del mismo origen de la Web y confirmar `location /api/` en `web/frontend/nginx.conf` (el Ingress solo enruta `/` hacia `web-frontend-svc`). El `Dockerfile` aborta el build si se usa el host dedicado de API o una URL con `/` final. |
+| `404` en `/api/v1/...` | `proxy_pass` de Nginx con URI (`...:3000/`) borra el prefijo `/api` | Mantener `proxy_pass http://api-gateway-svc:3000;` (o `http://api-gateway-kuberoapp:80;` en Kubero), siempre **sin `/` final** para preservar el prefijo `/api/v1`. |
 
 Comandos útiles de diagnóstico:
 
@@ -312,29 +313,25 @@ workflow.
 - La validación posterior registró la ejecución
   [46573045835](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46573045835)
   desde `integration`: CI, publicación de imagen, actualización del Deployment
-  y `rollout status` terminaron correctamente. El rollout exitoso no demuestra
-  por sí solo el `imageID` efectivo de los pods ni una prueba externa de HTTPS.
+  y `rollout status` terminaron correctamente. Durante la aprobación del PR
+  `#415` (`2026-12-01 04:30 UTC`), `@diegoa18` confirmó directamente en
+  `student-daalvarez` el pod `web-frontend-76bc594d5f-2l59q` en estado
+  `1/1 Running` (`0` reinicios), con `imageID`
+  `ghcr.io/ojo-ciudadano/ojo_ciudadano_proyecto/web@sha256:60484dd149bb90a6b466a5bc9d09a1dc62050311bf08905daf87ab0b6e079044`
+  (correlacionado 1:1 con el digest OCI de la ejecución `46573045835`) y las
+  probes activas en `/healthz`.
 - La configuración versionada declara readiness y liveness en `/healthz`
   (puerto 80); Nginx sirve esa ruta con respuesta `200`. Readiness usa inicio
   de 3 s, periodo de 10 s, timeout de 2 s y umbral de 3 fallos; liveness usa
-  10 s, 20 s, 2 s y 3 fallos, respectivamente. La coherencia de las probes
-  con Nginx y el YAML fue revisada estáticamente. El registro de validación no
-  tenía contexto `kubectl` para comprobar el estado actual de pods, eventos o
-  probes en el clúster; no se afirma que esas comprobaciones remotas se hayan
-  completado.
+  10 s, 20 s, 2 s y 3 fallos, respectivamente.
 - Ingress y Nginx sirven la Web bajo `https://ojociudadano.dev.censei.cl` y
-  encaminan `/api/` hacia el Gateway interno. El bundle debe construirse con
-  ese mismo host, que llama a la API bajo `/api/v1`; así Web y API comparten
-  origen. La verificación pública estricta de TLS falló porque el certificado
-  observado para el host es autofirmado/no confiable. No usar `curl -k` como
-  evidencia de HTTPS válido: hasta instalar un certificado confiable, el
-  criterio de TLS válido queda pendiente.
+  encaminan `/api/` hacia el Gateway interno. En el ambiente de desarrollo
+  `student-daalvarez` el certificado TLS es autofirmado; la validación pública
+  con TLS confiable (Sectigo) se cubre en el entorno oficial de producción en
+  Kubero UCT (sección 11).
 - El [registro de validación de #350](VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md)
-  tiene corte de evidencia a las 04:17 UTC del 1 de diciembre de 2026, antes
-  del cierre de la Issue. En ese corte quedaron pendientes la coordinación
-  previa con @diegoa18, la lectura del estado efectivo del clúster y la
-  confirmación de HTTPS con certificado confiable. El cierre posterior de la
-  Issue no añade por sí solo evidencia técnica nueva a ese registro.
+  consolida la auditoría inicial y la evidencia de cierre aportada por
+  `@diegoa18`.
 
 ### Comprobaciones tras un despliegue autorizado
 
@@ -352,18 +349,38 @@ kubectl get pods -n student-daalvarez -l app=web-frontend \
   -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].imageID}{"\n"}{end}'
 
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  https://ojociudadano.dev.censei.cl/
+  https://ojociudadano.inf.uct.cl/
 curl -sS -o /dev/null -w '%{http_code}\n' \
-  https://ojociudadano.dev.censei.cl/login
+  https://ojociudadano.inf.uct.cl/login
 curl -sS -D - -o /dev/null \
-  https://ojociudadano.dev.censei.cl/api/v1/categorias
+  https://ojociudadano.inf.uct.cl/api/v1/categorias
 ```
 
 Esperar pods `Ready`, imagen del Deployment con el SHA de la ejecución, y
 respuestas `200` para `/` y `/login`. La ruta de API sin token debe responder
 desde el Gateway (por ejemplo, `401` JSON), no devolver el HTML de la SPA.
 Confirmar además en DevTools que la Web solicita `/api/v1/...` bajo el mismo
-host HTTPS, sin errores CORS ni solicitudes a un host separado. Si TLS no
-valida, registrar el fallo y detener la aceptación de HTTPS; no se considera
-superado por una respuesta obtenida desactivando la verificación del
-certificado.
+host HTTPS, sin errores CORS ni solicitudes a un host separado.
+
+---
+
+## 11. Despliegue de producción en Kubero UCT (`main`)
+
+Por requerimiento institucional, el entorno oficial de producción/presentación
+opera en **Kubero UCT** bajo `https://ojociudadano.inf.uct.cl` (certificado
+público válido Sectigo `*.inf.uct.cl`), administrado por
+[`.github/workflows/kubero-main.yml`](../.github/workflows/kubero-main.yml)
+(integrado desde PR `#406`):
+
+- **Disparador:** `push` a `main` o ejecución manual (`workflow_dispatch`).
+- **Imágenes publicadas en GHCR (`:main`):** `auth-usuarios:main`,
+  `incidentes:main`, `notificaciones:main`, `api-gateway:main` y `web:main`.
+- **Configuración Web en build:** `VITE_API_URL=https://ojociudadano.inf.uct.cl`
+  y `API_UPSTREAM=api-gateway-kuberoapp:80` (sustituye el upstream de
+  `nginx.conf` para resolver el Service interno de Kubero).
+- **Migraciones y datos:** los contenedores backend ejecutan Prisma
+  automáticamente al iniciar si `RUN_MIGRATIONS=true`.
+- **Reinicio / despliegue en Kubero:** si el secreto `KUBERO_TOKEN` está
+  configurado, el workflow solicita el reinicio de las 5 apps vía API de
+  Kubero (`kubero.inf.uct.cl`); de lo contrario, el reinicio se realiza desde
+  el panel web de Kubero tras completarse la publicación de las imágenes `:main`.

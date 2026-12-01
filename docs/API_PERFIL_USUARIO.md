@@ -82,9 +82,19 @@ Respuesta `200 OK`:
 La ruta de `avatar` es relativa a `/api/v1`. Si falla la carga, se conserva la
 referencia anterior del usuario.
 
-La ruta indicada sí corresponde al endpoint de lectura autenticado
-`GET /api/v1/usuarios/me/avatar`, que devuelve la imagen en formato binario
-(`image/jpeg`, `image/png` o `image/webp`) de la cuenta autenticada.
+### Consultar el avatar autenticado
+
+```http
+GET /api/v1/usuarios/me/avatar
+Authorization: Bearer <token>
+```
+
+Devuelve el archivo binario de la imagen (`image/jpeg`, `image/png` o
+`image/webp`) de la cuenta autenticada con cabeceras `X-Content-Type-Options:
+nosniff` y `Content-Security-Policy: default-src 'none'`. Como requiere
+`Authorization: Bearer <token>`, los clientes web deben solicitarlo mediante el
+cliente HTTP autenticado (`responseType: 'blob'`), no directamente en un
+atributo `<img src="...">` sin credenciales.
 
 ## Cambiar la contraseña
 
@@ -119,9 +129,9 @@ Respuesta `200 OK`:
 |---|---|
 | `400 Bad Request` | Perfil sin campos, nombre o teléfono inválido, campos no permitidos, imagen ausente/múltiple/vacía o tipo/contenido de imagen no admitido; contraseña con formato inválido, actual incorrecta o nueva igual a la actual. |
 | `401 Unauthorized` | Token Bearer ausente, inválido o expirado. |
-| `404 Not Found` | La cuenta autenticada no existe. |
+| `404 Not Found` | La cuenta autenticada no existe, el usuario no tiene avatar cargado o el objeto ya no existe en Storage (`GET /usuarios/me/avatar`). |
 | `413 Payload Too Large` | La imagen supera el máximo de 5 MB. |
-| `502 Bad Gateway` | Error al almacenar el avatar en Supabase Storage. |
+| `502 Bad Gateway` | Error al almacenar o descargar el avatar desde Supabase Storage (`POST`/`GET /usuarios/me/avatar`). |
 | `503 Service Unavailable` | El almacenamiento de avatares no está disponible temporalmente. |
 | `500 Internal Server Error` | No fue posible persistir la referencia del avatar. |
 

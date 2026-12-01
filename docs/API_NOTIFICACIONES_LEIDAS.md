@@ -27,7 +27,7 @@ Authorization: Bearer <token>
   "id": "11eebc99-9c0b-4ef8-bb6d-6bb9bd380a77",
   "usuarioId": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12",
   "incidenteId": "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13",
-  "mensaje": "El incidente cambió de estado a \"En revisión\".",
+  "mensaje": "Tu incidente \"Luminaria apagada\" cambió de estado de \"Nuevo\" a \"En revisión\". Observación: En evaluación por equipo municipal.",
   "leido": true,
   "fecha": "2026-10-29T10:05:00.000Z"
 }

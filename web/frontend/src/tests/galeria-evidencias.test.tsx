@@ -47,6 +47,7 @@ async function montar(evidencias: unknown, conSesion = false) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   resetApiAuthStateForTests()
   solicitudesInesperadas = []
   restaurarNavegador = []
@@ -92,6 +93,7 @@ afterEach(async () => {
   await act(async () => raiz.unmount())
   contenedor.remove()
   for (const restaurar of restaurarNavegador.reverse()) restaurar()
+  localStorage.clear()
   resetApiAuthStateForTests()
   apiClient.defaults.adapter = adaptadorOriginal
   expect(solicitudesInesperadas).toEqual([])
@@ -282,5 +284,42 @@ describe('Carrusel y zoom del visor de evidencias (#341)', () => {
     await pulsarEnVisor('Siguiente')
     esperarFoto(3)
     esperarZoom(100)
+  })
+
+  it('conserva el paneo con flechas cuando el zoom está activo y navega en 100 %', async () => {
+    await montar(FOTOS, true)
+    await abrirFoto(2)
+    const ventana = visor().querySelector<HTMLDivElement>('.galeria-visor-ventana')!
+
+    // En 100 % las flechas cambian de fotografía normalmente.
+    await act(async () => {
+      ventana.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    })
+    esperarFoto(3)
+
+    // Con zoom > 100 % y foco en la ventana desplazable, ArrowLeft no cambia de foto ni reinicia zoom.
+    await pulsarEnVisor('Aumentar zoom')
+    esperarZoom(125)
+    ventana.focus()
+    const eventoZoom = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
+    await act(async () => {
+      ventana.dispatchEvent(eventoZoom)
+    })
+    expect(eventoZoom.defaultPrevented).toBe(false)
+    esperarFoto(3)
+    esperarZoom(125)
+  })
+
+  it('oculta navegación con una sola fotografía y devuelve el foco al cerrar', async () => {
+    await montar([FOTOS[0]], true)
+    const miniatura = contenedor.querySelector<HTMLButtonElement>(
+      'button[aria-label="Ampliar fotografía 1 del incidente"]',
+    )!
+    await act(async () => miniatura.click())
+
+    expect(visor().querySelector('[aria-label="Navegación de fotografías"]')).toBeNull()
+    await pulsarEnVisor('Cerrar')
+    expect(contenedor.querySelector('dialog[open]')).toBeNull()
+    expect(document.activeElement).toBe(miniatura)
   })
 })

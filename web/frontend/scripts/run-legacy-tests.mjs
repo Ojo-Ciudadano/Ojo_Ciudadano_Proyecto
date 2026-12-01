@@ -1,3 +1,4 @@
+
 /**
  * Descubre y ejecuta las pruebas legacy del frontend con node:test vía tsx.
  *
@@ -30,6 +31,7 @@ const EXCLUSIONES_VITEST = new Set([
   'login-etiquetas.integration.test.tsx',
   'PerfilPage.test.tsx',
   'RegisterPage.test.tsx',
+  'perfil-navegacion-estabilidad.integration.test.tsx',
 ])
 
 /** Recorre recursivamente un directorio y devuelve rutas absolutas. */

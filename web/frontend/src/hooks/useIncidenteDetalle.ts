@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { obtenerIncidenteDetalle } from '../services/incidentes.service'
 import type { Incidente } from '../types/incidente'
 import type {
@@ -37,10 +38,7 @@ export function interpretarErrorDetalleIncidente(error: unknown): {
   )
 
   if (statusCode === 404) {
-    return {
-      error: null,
-      noEncontrado: true,
-    }
+    return { error: null, noEncontrado: true }
   }
 
   if (statusCode === 400) {
@@ -88,11 +86,21 @@ export function useIncidenteDetalle(id: string | undefined) {
   const [resultado, setResultado] =
     useState<ResultadoConsulta | null>(null)
 
+  const [actualizando, setActualizando] = useState(false)
+  const [errorActualizacion, setErrorActualizacion] =
+    useState<ErrorDetalle | null>(null)
+
+  const solicitudRef = useRef(0)
+  const controllerRef = useRef<AbortController | null>(null)
+
   const idNormalizado = id?.trim() ?? ''
   const claveConsulta = JSON.stringify([idNormalizado, intento])
 
   useEffect(() => {
     const controller = new AbortController()
+    const numeroSolicitud = ++solicitudRef.current
+    setErrorActualizacion(null)
+    controllerRef.current = controller
 
     async function cargarDetalle() {
       if (!idNormalizado) {
@@ -114,7 +122,12 @@ export function useIncidenteDetalle(id: string | undefined) {
           controller.signal,
         )
 
-        if (controller.signal.aborted) return
+        if (
+          controller.signal.aborted ||
+          numeroSolicitud !== solicitudRef.current
+        ) {
+          return
+        }
 
         setResultado({
           clave: claveConsulta,
@@ -123,7 +136,12 @@ export function useIncidenteDetalle(id: string | undefined) {
           noEncontrado: false,
         })
       } catch (error: unknown) {
-        if (controller.signal.aborted) return
+        if (
+          controller.signal.aborted ||
+          numeroSolicitud !== solicitudRef.current
+        ) {
+          return
+        }
 
         const fallo = interpretarErrorDetalleIncidente(error)
 
@@ -137,16 +155,104 @@ export function useIncidenteDetalle(id: string | undefined) {
 
     void cargarDetalle()
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+
+      if (controllerRef.current === controller) {
+        controllerRef.current = null
+      }
+    }
   }, [idNormalizado, claveConsulta])
 
   const resultadoActual =
     resultado?.clave === claveConsulta ? resultado : null
 
-  function reintentar() {
-    setIntento((actual) => actual + 1)
+  async function recargarDetalle(
+    opciones?: { porConflicto?: boolean },
+  ): Promise<void> {
+    if (!idNormalizado) {
+      setErrorActualizacion({
+        mensaje: 'Falta el identificador del incidente.',
+        permiteReintentar: false,
+      })
+      return
+    }
+
+    // Invalida y cancela cualquier consulta anterior.
+    const numeroSolicitud = ++solicitudRef.current
+
+    controllerRef.current?.abort()
+
+    const controller = new AbortController()
+    controllerRef.current = controller
+
+    setActualizando(true)
+    setErrorActualizacion(null)
+
+    try {
+      const actualizado = await obtenerIncidenteDetalle(
+        idNormalizado,
+        controller.signal,
+      )
+
+      if (
+        controller.signal.aborted ||
+        numeroSolicitud !== solicitudRef.current
+      ) {
+        return
+      }
+
+      setResultado((actual) => {
+        if (
+          !actual ||
+          actual.clave !== claveConsulta ||
+          actual.incidente?.id !== actualizado.id
+        ) {
+          return actual
+        }
+
+        return {
+          ...actual,
+          incidente: actualizado,
+          error: null,
+          noEncontrado: false,
+        }
+      })
+    } catch (error: unknown) {
+      if (
+        controller.signal.aborted ||
+        numeroSolicitud !== solicitudRef.current
+      ) {
+        return
+      }
+
+      const fallo = interpretarErrorDetalleIncidente(error)
+
+      setErrorActualizacion({
+        mensaje: opciones?.porConflicto
+          ? `Se produjo un conflicto y no se pudo consultar el estado actual del incidente. ${fallo.error?.mensaje ?? 'Inténtalo nuevamente.'}`
+          : fallo.noEncontrado
+            ? 'El incidente ya no está disponible para actualizar su información.'
+            : `El cambio fue confirmado, pero no se pudo actualizar el detalle. ${fallo.error?.mensaje ?? 'Inténtalo nuevamente.'}`,
+        permiteReintentar: fallo.noEncontrado
+          ? false
+          : fallo.error?.permiteReintentar ?? true,
+      })
+    } finally {
+      if (numeroSolicitud === solicitudRef.current) {
+        setActualizando(false)
+
+        if (controllerRef.current === controller) {
+          controllerRef.current = null
+        }
+      }
+    }
   }
 
+  function reintentar() {
+    setErrorActualizacion(null)
+    setIntento((actual) => actual + 1)
+  }
   function actualizarEstadoConfirmado(confirmado: Incidente) {
     const estadoIdConfirmado = confirmado.estadoId
 
@@ -179,10 +285,13 @@ export function useIncidenteDetalle(id: string | undefined) {
             confirmado.fechaActualizacion ??
             actual.incidente.fechaActualizacion,
           historial: null,
-          historialVersion: (actual.incidente.historialVersion ?? 0) + 1,
+          historialVersion:
+            (actual.incidente.historialVersion ?? 0) + 1,
         },
       }
     })
+
+    return recargarDetalle()
   }
 
   function actualizarAsignacionConfirmada(
@@ -205,10 +314,13 @@ export function useIncidenteDetalle(id: string | undefined) {
           ...actual.incidente,
           asignacionActiva: asignacion,
           historial: null,
-          historialVersion: (actual.incidente.historialVersion ?? 0) + 1,
+          historialVersion:
+            (actual.incidente.historialVersion ?? 0) + 1,
         },
       }
     })
+
+    return recargarDetalle()
   }
 
   function actualizarPrioridadConfirmada(confirmado: Incidente) {
@@ -243,34 +355,14 @@ export function useIncidenteDetalle(id: string | undefined) {
           fechaActualizacion:
             confirmado.fechaActualizacion ??
             actual.incidente.fechaActualizacion,
+          historial: null,
+          historialVersion:
+            (actual.incidente.historialVersion ?? 0) + 1,
         },
       }
     })
-  }
 
-  async function recargarDetalle(): Promise<void> {
-    if (!idNormalizado) {
-      throw new Error('Falta el identificador del incidente.')
-    }
-
-    const actualizado = await obtenerIncidenteDetalle(idNormalizado)
-
-    setResultado((actual) => {
-      if (
-        !actual ||
-        actual.clave !== claveConsulta ||
-        actual.incidente?.id !== actualizado.id
-      ) {
-        return actual
-      }
-
-      return {
-        ...actual,
-        incidente: actualizado,
-        error: null,
-        noEncontrado: false,
-      }
-    })
+    return recargarDetalle()
   }
 
   return {
@@ -278,6 +370,8 @@ export function useIncidenteDetalle(id: string | undefined) {
     cargando: resultadoActual === null,
     error: resultadoActual?.error ?? null,
     noEncontrado: resultadoActual?.noEncontrado ?? false,
+    actualizando,
+    errorActualizacion,
     reintentar,
     actualizarEstadoConfirmado,
     actualizarAsignacionConfirmada,
