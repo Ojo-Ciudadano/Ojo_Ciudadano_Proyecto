@@ -17,8 +17,11 @@ export function Navbar({ noLeidas }: NavbarProps) {
   const location = useLocation()
 
   const handleLogout = async () => {
-    await logout()
-    navigate('/login')
+    try {
+      await logout()
+    } finally {
+      navigate('/login', { replace: true })
+    }
   }
 
   const userRoles = Array.isArray(user?.roles) ? user.roles : []

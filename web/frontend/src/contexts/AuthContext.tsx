@@ -195,9 +195,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Cerrar sesión
   const logout = useCallback(async () => {
-    await authService.logout()
-    setSessionExpiredMessage(null)
-    setUser(null)
+    try {
+      await authService.logout()
+    } finally {
+      setSessionExpiredMessage(null)
+      setUser(null)
+      setIsLoading(false)
+    }
   }, [])
 
   // Verificar roles del usuario
