@@ -1,0 +1,314 @@
+{
+  "issue": "#158 + #352",
+  "runTag": "E2E-158-352-1796104516002-7c3fb18c",
+  "executedAt": "2026-12-01T05:55:16.003Z",
+  "environment": {
+    "apiGatewayBaseUrl": "http://localhost:3100/api/v1",
+    "tlsRejectUnauthorizedDisabled": true
+  },
+  "actors": {
+    "ciudadano": {
+      "id": "6856e25b-0075-48f0-8e3a-0f8503b2c0fa",
+      "email": "ciudadano.e2e+e2e-158-352-1796104516002-7c3fb18c@ojociudadano.cl",
+      "roles": [
+        "CIUDADANO"
+      ]
+    },
+    "administrador": {
+      "id": "4679a077-b3fa-4038-99f2-570471e6855d",
+      "email": "admin@ojociudadano.cl",
+      "roles": [
+        "ADMIN"
+      ]
+    }
+  },
+  "persistedData": {
+    "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+    "titulo": "Luminaria apagada sector universitario [E2E-158-352-1796104516002-7c3fb18c]",
+    "categoriaId": "d3520000-0000-4000-8000-000000000001",
+    "categoriaNombre": "Alumbrado público",
+    "ubicacionManual": {
+      "latitud": -38.7359,
+      "longitud": -72.5904,
+      "direccionReferencia": "Av. Alemania 0211, Campus Norte",
+      "comuna": "Temuco",
+      "region": "La Araucanía",
+      "sector": "Centro"
+    },
+    "comuna": "Temuco",
+    "estadoInicial": "Nuevo",
+    "estadoConfirmado": "En revisión",
+    "observacionCambioEstado": "Se inicia evaluación técnica del incidente (E2E-158-352-1796104516002-7c3fb18c)",
+    "historialRegistroId": "0e59663a-d782-4285-b19e-a1672ac26ad2",
+    "historialFechaCambio": "2026-12-01T05:55:16.693Z",
+    "totalRegistrosHistorial": 2
+  },
+  "checks": [
+    {
+      "step": "00",
+      "description": "Registro de una cuenta Ciudadano nueva para esta ejecución",
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "url": "http://localhost:3100/api/v1/auth/register",
+      "expectedStatus": 201,
+      "actualStatus": 201,
+      "passed": true,
+      "details": {
+        "ciudadanoId": "6856e25b-0075-48f0-8e3a-0f8503b2c0fa",
+        "email": "ciudadano.e2e+e2e-158-352-1796104516002-7c3fb18c@ojociudadano.cl"
+      }
+    },
+    {
+      "step": "00-A",
+      "description": "Rechazo del registro repetido con el mismo correo electrónico",
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "url": "http://localhost:3100/api/v1/auth/register",
+      "expectedStatus": 409,
+      "actualStatus": 409,
+      "passed": true,
+      "details": {
+        "email": "ciudadano.e2e+e2e-158-352-1796104516002-7c3fb18c@ojociudadano.cl"
+      }
+    },
+    {
+      "step": "01",
+      "description": "Autenticación real de usuario con rol CIUDADANO",
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "url": "http://localhost:3100/api/v1/auth/login",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "ciudadanoId": "6856e25b-0075-48f0-8e3a-0f8503b2c0fa",
+        "roles": [
+          "CIUDADANO"
+        ]
+      }
+    },
+    {
+      "step": "01-A",
+      "description": "Actualización del nombre y teléfono del perfil autenticado",
+      "method": "PATCH",
+      "path": "/api/v1/usuarios/me",
+      "url": "http://localhost:3100/api/v1/usuarios/me",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "nombre": "Ciudadano Prueba E2E Actualizado E2E-158-352-1796104516002-7c3fb18c",
+        "telefono": "+56912345678"
+      }
+    },
+    {
+      "step": "01-B",
+      "description": "Consulta del perfil confirmando los cambios persistidos",
+      "method": "GET",
+      "path": "/api/v1/usuarios/me",
+      "url": "http://localhost:3100/api/v1/usuarios/me",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "ciudadanoId": "6856e25b-0075-48f0-8e3a-0f8503b2c0fa",
+        "nombre": "Ciudadano Prueba E2E Actualizado E2E-158-352-1796104516002-7c3fb18c",
+        "telefono": "+56912345678"
+      }
+    },
+    {
+      "step": "02",
+      "description": "Autenticación real de usuario con rol ADMIN",
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "url": "http://localhost:3100/api/v1/auth/login",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "administradorId": "4679a077-b3fa-4038-99f2-570471e6855d",
+        "roles": [
+          "ADMIN"
+        ]
+      }
+    },
+    {
+      "step": "03",
+      "description": "Consulta de categorías vigentes a través del API Gateway",
+      "method": "GET",
+      "path": "/api/v1/categorias",
+      "url": "http://localhost:3100/api/v1/categorias",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "categoriaSeleccionadaId": "d3520000-0000-4000-8000-000000000001",
+        "categoriaSeleccionadaNombre": "Alumbrado público",
+        "totalCategoriasDisponibles": 8
+      }
+    },
+    {
+      "step": "04",
+      "description": "Creación de incidente por Ciudadano con categoría vigente y ubicación válida",
+      "method": "POST",
+      "path": "/api/v1/incidentes",
+      "url": "http://localhost:3100/api/v1/incidentes",
+      "expectedStatus": 201,
+      "actualStatus": 201,
+      "passed": true,
+      "details": {
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "titulo": "Luminaria apagada sector universitario [E2E-158-352-1796104516002-7c3fb18c]",
+        "estadoInicial": "Nuevo",
+        "nivelPrioridad": 3
+      }
+    },
+    {
+      "step": "05",
+      "description": "Rechazo 403 Forbidden cuando un Ciudadano intenta cambiar el estado del incidente",
+      "method": "PATCH",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "expectedStatus": 403,
+      "actualStatus": 403,
+      "passed": true,
+      "details": {
+        "statusCode": 403,
+        "error": "Forbidden"
+      }
+    },
+    {
+      "step": "06",
+      "description": "Confirmación de que el rechazo 403 al Ciudadano no alteró el estado \"Nuevo\"",
+      "method": "GET",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "estadoConservado": "Nuevo"
+      }
+    },
+    {
+      "step": "07",
+      "description": "Cambio de estado permitido (Nuevo -> En revisión) ejecutado por Administrador con observación",
+      "method": "PATCH",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "estadoActualizado": "En revisión",
+        "orden": 2
+      }
+    },
+    {
+      "step": "07-A",
+      "description": "Consulta de la notificación generada por el cambio de estado del incidente reportado",
+      "method": "GET",
+      "path": "/api/v1/notificaciones",
+      "url": "http://localhost:3100/api/v1/notificaciones",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "notificacionId": "0df1375b-0440-4cc0-8e21-7eac378f1023",
+        "usuarioId": "6856e25b-0075-48f0-8e3a-0f8503b2c0fa",
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "mensaje": "Tu incidente \"Luminaria apagada sector universitario [E2E-158-352-1796104516002-7c3fb18c]\" cambió de estado de \"Nuevo\" a \"En revisión\". Observación: Se inicia evaluación técnica del incidente (E2E-158-352-1796104516002-7c3fb18c)"
+      }
+    },
+    {
+      "step": "08",
+      "description": "Consulta posterior del incidente confirmando el nuevo estado persistido (\"En revisión\")",
+      "method": "GET",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "estadoConfirmado": "En revisión",
+        "ubicacion": {
+          "id": "114f78ea-3f87-41a7-90f7-ebd5352a6b31",
+          "latitud": -38.7359,
+          "longitud": -72.5904,
+          "direccionReferencia": "Av. Alemania 0211, Campus Norte",
+          "comuna": "Temuco",
+          "region": "La Araucanía",
+          "sector": "Centro"
+        }
+      }
+    },
+    {
+      "step": "09",
+      "description": "Consulta del historial verificando estado, actor (ADMIN), observación y fecha del cambio",
+      "method": "GET",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/historial",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/historial",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "historialRegistroId": "0e59663a-d782-4285-b19e-a1672ac26ad2",
+        "estado": "En revisión",
+        "actorUsuarioId": "4679a077-b3fa-4038-99f2-570471e6855d",
+        "observacion": "Se inicia evaluación técnica del incidente (E2E-158-352-1796104516002-7c3fb18c)",
+        "fecha": "2026-12-01T05:55:16.693Z",
+        "totalRegistros": 2
+      }
+    },
+    {
+      "step": "10",
+      "description": "Rechazo 409 Conflict ante transición prohibida (En revisión -> Cerrado)",
+      "method": "PATCH",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/estado",
+      "expectedStatus": 409,
+      "actualStatus": 409,
+      "passed": true,
+      "details": {
+        "statusCode": 409,
+        "message": "Transicion no permitida de \"En revisión\" a \"Cerrado\""
+      }
+    },
+    {
+      "step": "11",
+      "description": "Confirmación de que el incidente conserva el estado \"En revisión\" tras el rechazo 409",
+      "method": "GET",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "incidenteId": "99bc5b0e-66ce-4365-9c9f-8166de376d27",
+        "estadoConservado": "En revisión"
+      }
+    },
+    {
+      "step": "12",
+      "description": "Confirmación de que la transición prohibida (409) no agregó cambios al historial",
+      "method": "GET",
+      "path": "/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/historial",
+      "url": "http://localhost:3100/api/v1/incidentes/99bc5b0e-66ce-4365-9c9f-8166de376d27/historial",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "details": {
+        "totalRegistrosHistorial": 2
+      }
+    }
+  ],
+  "summary": {
+    "totalChecks": 17,
+    "passedChecks": 17,
+    "failedChecks": 0,
+    "status": "PASSED"
+  }
+}
