@@ -2,6 +2,9 @@ package cl.uct.ojociudadano.ui.profile
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -26,37 +29,40 @@ import org.junit.Test
 class ChangePasswordDialogTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun showsErrorsOnTheirFieldsAndKeepsTheUnavailableNotice() {
-        compose.setContent { Profile() }
+    @Test fun showsLocalErrorsAndSubmitsOnlyValidFields() {
+        var submissions = 0
+        compose.setContent { Profile(onSubmit = { _, _, _ -> submissions++ }) }
         openForm()
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         assertRequiredErrors()
 
-        field("Contraseña actual").performTextReplacement("anterior")
+        field("Contraseña actual").performTextReplacement("actualLocal289_Q7")
         field("Nueva contraseña").performTextReplacement("abcde")
         field("Confirmación").performTextReplacement("abcde")
         field("Nueva contraseña", "Usa al menos 6 caracteres.").performScrollTo().assertIsDisplayed()
 
-        field("Nueva contraseña").performTextReplacement("anterior")
+        field("Nueva contraseña").performTextReplacement("actualLocal289_Q7")
         field("Nueva contraseña", "Debe ser distinta de la contraseña actual.")
             .performScrollTo().assertIsDisplayed()
         field("Confirmación", "Las contraseñas no coinciden.").performScrollTo().assertIsDisplayed()
 
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
+        compose.runOnIdle { assertEquals(0, submissions) }
+
         field("Nueva contraseña").performTextReplacement("abcdef")
         field("Confirmación").performTextReplacement("abcdef")
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         compose.onNodeWithText("Usa al menos 6 caracteres.").assertDoesNotExist()
         compose.onNodeWithText("Debe ser distinta de la contraseña actual.").assertDoesNotExist()
         compose.onNodeWithText("Las contraseñas no coinciden.").assertDoesNotExist()
-        compose.onNodeWithText("El envío del cambio de contraseña aún no está disponible.")
-            .performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(1, submissions) }
     }
 
     @Test fun eachVisibilityToggleChangesOnlyItsOwnField() {
         compose.setContent { Profile() }
         openForm()
         fillFields()
-        val values = mapOf("Contraseña actual" to "anterior", "Nueva contraseña" to "abcdef", "Confirmación" to "abcdef")
+        val values = mapOf("Contraseña actual" to "actualLocal289_Q7", "Nueva contraseña" to "abcdef", "Confirmación" to "abcdef")
         val hidden = values.mapValues { (label, password) ->
             displayedText(label).also { maskedText -> assertEquals("•".repeat(password.length), maskedText) }
         }
@@ -78,15 +84,15 @@ class ChangePasswordDialogTest {
         fillFields()
         compose.onNodeWithText("Cancelar").performClick()
         openForm()
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         assertRequiredErrors()
 
         fillFields()
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         pressBack()
-        compose.onNodeWithText("Validar campos").assertDoesNotExist()
+        compose.onNodeWithTag("changePasswordSubmit").assertDoesNotExist()
         openForm()
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         assertRequiredErrors()
     }
 
@@ -98,16 +104,52 @@ class ChangePasswordDialogTest {
 
         restoration.emulateSavedInstanceStateRestore()
 
-        compose.onNodeWithText("Validar campos").assertDoesNotExist()
+        compose.onNodeWithTag("changePasswordSubmit").assertDoesNotExist()
         openForm()
-        compose.onNodeWithText("Validar campos").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
+        assertRequiredErrors()
+    }
+
+    @Test fun showsProgressAndClosesWithConfirmationOnSuccess() {
+        val status = mutableStateOf(PasswordChangeStatus.Idle)
+        compose.setContent {
+            Profile(
+                status = status.value,
+                onSubmit = { _, _, _ -> status.value = PasswordChangeStatus.Submitting },
+                onResultHandled = { status.value = PasswordChangeStatus.Idle }
+            )
+        }
+        openForm()
+        fillFields()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
+        compose.onNodeWithTag("changePasswordSubmit").assertIsNotEnabled()
+        compose.onNodeWithText("Cambiando la contraseña…").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").assertIsNotEnabled()
+
+        compose.runOnIdle { status.value = PasswordChangeStatus.IncorrectCurrentPassword }
+        field("Contraseña actual", "La contraseña actual es incorrecta.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
+        compose.runOnIdle { status.value = PasswordChangeStatus.Success }
+        compose.onNodeWithTag("changePasswordSubmit").assertDoesNotExist()
+        compose.onNodeWithText("Contraseña actualizada correctamente.").assertIsDisplayed()
+        openForm()
+        compose.onNodeWithTag("changePasswordSubmit").performClick()
         assertRequiredErrors()
     }
 
     @Composable
-    private fun Profile() {
+    private fun Profile(
+        status: PasswordChangeStatus = PasswordChangeStatus.Idle,
+        onSubmit: (String, String, String) -> Unit = { _, _, _ -> },
+        onResultHandled: () -> Unit = {}
+    ) {
         OjoCiudadanoTheme {
-            ProfileContent(ProfileUiState.Loading, {}, {}, ThemeMode.SYSTEM, {})
+            ProfileContent(
+                ProfileUiState.Loading, {}, {}, ThemeMode.SYSTEM, {},
+                passwordChange = status,
+                onChangePassword = onSubmit,
+                onPasswordChangeResultHandled = onResultHandled
+            )
         }
     }
 
@@ -116,7 +158,7 @@ class ChangePasswordDialogTest {
     }
 
     private fun fillFields() {
-        field("Contraseña actual").performTextReplacement("anterior")
+        field("Contraseña actual").performTextReplacement("actualLocal289_Q7")
         field("Nueva contraseña").performTextReplacement("abcdef")
         field("Confirmación").performTextReplacement("abcdef")
     }

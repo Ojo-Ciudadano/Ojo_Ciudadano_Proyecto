@@ -3,6 +3,7 @@ package cl.uct.ojociudadano.data.repository
 import cl.uct.ojociudadano.data.mapper.toProfile
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.ApiService
+import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordRequestDto
 import cl.uct.ojociudadano.data.remote.error.executeApiCall
 import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
@@ -23,6 +24,15 @@ class RemoteProfileRepository(
 
     override suspend fun getProfile(): UserProfile = withCurrentIdentity { identity ->
         apiService.getMyProfile(expectedSession = identity.token).toProfile()
+    }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String) {
+        withCurrentIdentity { identity ->
+            apiService.updateMyPassword(
+                UpdatePasswordRequestDto(currentPassword, newPassword),
+                expectedSession = identity.token
+            )
+        }
     }
 
     private suspend fun <T> withCurrentIdentity(block: suspend (SessionIdentity) -> T): T {

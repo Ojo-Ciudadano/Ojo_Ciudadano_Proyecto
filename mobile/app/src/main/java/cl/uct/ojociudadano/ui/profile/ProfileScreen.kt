@@ -3,6 +3,7 @@ package cl.uct.ojociudadano.ui.profile
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,12 +25,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +54,7 @@ import cl.uct.ojociudadano.ui.components.CitizenHeader
 import cl.uct.ojociudadano.ui.components.CitizenMessage
 import cl.uct.ojociudadano.ui.reports.incidentDate
 import cl.uct.ojociudadano.ui.theme.Spacing
+import kotlinx.coroutines.launch
 
 /**
  * Perfil del usuario autenticado.
@@ -71,6 +77,7 @@ fun ProfileScreen(
         }
     )
     val state by model.state.collectAsState()
+    val passwordChange by model.passwordChange.collectAsState()
     val themePreferences = application.container.themePreferences
     val themeMode by themePreferences.mode.collectAsState()
     ProfileContent(
@@ -80,7 +87,10 @@ fun ProfileScreen(
         themeMode = themeMode,
         onThemeModeChange = themePreferences::setMode,
         modifier = modifier,
-        onBack = onBack
+        onBack = onBack,
+        passwordChange = passwordChange,
+        onChangePassword = model::changePassword,
+        onPasswordChangeResultHandled = model::clearPasswordChangeResult
     )
 }
 
@@ -92,43 +102,68 @@ fun ProfileContent(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    passwordChange: PasswordChangeStatus = PasswordChangeStatus.Idle,
+    onChangePassword: (String, String, String) -> Unit = { _, _, _ -> },
+    onPasswordChangeResultHandled: () -> Unit = {}
 ) {
     var showChangePassword by remember { mutableStateOf(false) }
+    val snackbarHost = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val passwordConfirmation = stringResource(R.string.change_password_success)
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(Spacing.page),
-        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
-    ) {
-        CitizenHeader("Mi perfil", onBack = onBack)
-        when (state) {
-            ProfileUiState.Loading -> ProfileLoading()
-            is ProfileUiState.Error -> ProfileError(state, onRetry)
-            is ProfileUiState.Success -> {
-                ProfileIdentity(state.profile)
-                ProfileDetails(state.profile)
-            }
-        }
-        ThemeSettingsCard(themeMode, onThemeModeChange)
-        OutlinedButton(
-            onClick = { showChangePassword = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.change_password_title))
-        }
-        // La acción de sesión no depende de los datos del perfil: se mantiene
-        // disponible incluso mientras la consulta carga o falla.
-        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-            Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
+    LaunchedEffect(passwordChange) {
+        if (passwordChange == PasswordChangeStatus.Success) {
+            showChangePassword = false
+            onPasswordChangeResultHandled()
+            snackbarScope.launch { snackbarHost.showSnackbar(passwordConfirmation) }
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(Spacing.page),
+            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+        ) {
+            CitizenHeader("Mi perfil", onBack = onBack)
+            when (state) {
+                ProfileUiState.Loading -> ProfileLoading()
+                is ProfileUiState.Error -> ProfileError(state, onRetry)
+                is ProfileUiState.Success -> {
+                    ProfileIdentity(state.profile)
+                    ProfileDetails(state.profile)
+                }
+            }
+            ThemeSettingsCard(themeMode, onThemeModeChange)
+            OutlinedButton(
+                onClick = {
+                    onPasswordChangeResultHandled()
+                    snackbarHost.currentSnackbarData?.dismiss()
+                    showChangePassword = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.change_password_title))
+            }
+            // La acción de sesión no depende de los datos del perfil: se mantiene
+            // disponible incluso mientras la consulta carga o falla.
+            Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        SnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+
     if (showChangePassword) {
-        ChangePasswordDialog(onDismiss = { showChangePassword = false })
+        ChangePasswordDialog(
+            status = passwordChange,
+            onSubmit = onChangePassword,
+            onDismiss = { showChangePassword = false }
+        )
     }
 }
 

@@ -71,7 +71,7 @@ class RoleNavigationTest {
         compose.waitUntil(5_000) { manager.state.value is SessionState.Authenticated }
         compose.onNodeWithText("Perfil").performClick()
         compose.onNodeWithText("Cambiar contraseña").performScrollTo().performClick()
-        compose.onNodeWithText("El envío del cambio de contraseña aún no está disponible.").assertIsDisplayed()
+        compose.onNodeWithText("Contraseña actual").assertIsDisplayed()
         compose.onNodeWithText("Cancelar").performClick()
         compose.onNodeWithText("Mi perfil").assertIsDisplayed()
     }
