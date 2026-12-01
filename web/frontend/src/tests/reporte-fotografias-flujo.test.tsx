@@ -1,3 +1,4 @@
+
 import assert from 'node:assert/strict'
 import {
   afterEach,
@@ -13,25 +14,16 @@ import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../contexts/AuthContext'
 import { apiClient, startNewSession } from '../services/api'
 
-// Node no interpreta CSS. Se omiten únicamente los estilos en este test.
+// Node no interpreta CSS. El registro solo se usa durante la importación.
 const registro = registerHooks({
   load(url, context, nextLoad) {
     if (url.endsWith('.css')) {
-      return {
-        format: 'module',
-        source: 'export default {}',
-        shortCircuit: true,
-      }
+      return { format: 'module', source: 'export default {}', shortCircuit: true }
     }
-
     return nextLoad(url, context)
   },
 })
-
-const { NuevoIncidentePage } = await import(
-  '../pages/reportes/NuevoIncidentePage'
-)
-
+const { NuevoIncidentePage } = await import('../pages/reportes/NuevoIncidentePage')
 registro.deregister()
 
 let renderer: TestRenderer.ReactTestRenderer | null = null
@@ -68,7 +60,7 @@ function textoPantalla() {
   return JSON.stringify(renderer.toJSON())
 }
 
-async function montarFormulario() {
+async function montarFormulario(activarGps = true) {
   await act(async () => {
     renderer = TestRenderer.create(
       createElement(
@@ -83,6 +75,10 @@ async function montarFormulario() {
     )
   })
 
+  if (!activarGps) return
+  await cambiarModo('gps')
+
+  // Completa únicamente los campos editables.
   act(() => {
     for (const [id, value] of [
       ['reporte-titulo', 'Reporte de prueba'],
@@ -96,17 +92,6 @@ async function montarFormulario() {
         target: { value },
       })
     }
-  })
-
-  act(() => {
-    const boton = raiz()
-      .findAllByType('button')
-      .find((elemento) =>
-        elemento.children.includes('Obtener mi ubicación'),
-      )
-
-    assert.ok(boton)
-    boton.props.onClick()
   })
 }
 
@@ -231,6 +216,32 @@ beforeEach(() => {
     async (ruta: string, cuerpo: unknown) => {
       if (ruta === '/incidentes') {
         creaciones += 1
+
+        // Verifica que el reporte conserva la ubicación GPS.
+        const reporte = cuerpo as {
+          ubicacion: {
+            region: string
+            comuna: string
+            direccionReferencia: string
+            sector: string
+            latitud: number
+            longitud: number
+          }
+        }
+
+        assert.equal(
+          reporte.ubicacion.region,
+          'La Araucanía',
+        )
+        assert.equal(reporte.ubicacion.comuna, 'Lautaro')
+        assert.equal(reporte.ubicacion.latitud, -38.53)
+        assert.equal(reporte.ubicacion.longitud, -72.43)
+        assert.equal(
+          reporte.ubicacion.direccionReferencia,
+          'Referencia de prueba',
+        )
+        assert.equal(reporte.ubicacion.sector, 'Centro')
+
         return { data: { id: 'incidente-creado-1' } }
       }
 
@@ -369,5 +380,158 @@ describe('Flujo del formulario con fotografías (#137)', () => {
       textoPantalla(),
       /El reporte se creó sin fotografías/,
     )
+  })
+})
+
+async function cambiarModo(modo: 'gps' | 'manual') {
+  await act(async () => {
+    raiz().findAllByType('input').find(n => n.props.name === 'modoUbicacion' && n.props.value === modo)!.props.onChange()
+  })
+}
+
+function verificarModo(modo: 'gps' | 'manual') {
+  const activos = raiz().findAllByType('input').filter(n => n.props.name === 'modoUbicacion' && n.props.checked)
+  assert.equal(activos.length, 1)
+  assert.equal(activos[0].props.value, modo)
+}
+
+describe('Selector GPS/manual (#337)', () => {
+  it('permite pasar a manual tras permiso denegado', async () => {
+    const solicitarGps = mock.method(
+      navigator.geolocation,
+      'getCurrentPosition',
+      (_exito: PositionCallback, fallo?: PositionErrorCallback | null) => {
+        fallo?.({
+          code: 1,
+          message: 'Permiso denegado',
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        })
+      },
+    )
+    await montarFormulario(false)
+    verificarModo('manual')
+    assert.equal(solicitarGps.mock.callCount(), 0)
+
+    await cambiarModo('gps')
+    assert.equal(solicitarGps.mock.callCount(), 1)
+    assert.match(textoPantalla(), /No permitiste el acceso/)
+    assert.equal(raiz().findAllByProps({role: 'alert'}).filter(n => n.children.some(c => typeof c === 'string' && c.includes('No permitiste'))).length, 1)
+    await cambiarModo('manual')
+    verificarModo('manual')
+    assert.doesNotMatch(textoPantalla(), /No permitiste el acceso|Obtener mi ubicación|Reintentar ubicación/)
+  })
+  it('ignora una respuesta GPS tardía sin sobrescribir la selección manual', async () => {
+    let responder: PositionCallback | undefined
+    mock.method(navigator.geolocation, 'getCurrentPosition', (ok: PositionCallback) => { responder = ok })
+    await montarFormulario(false)
+    await cambiarModo('gps')
+    await cambiarModo('manual')
+    act(() => raiz().findByProps({id: 'reporte-comuna'}).props.onChange({target: {value: 'Lautaro'}}))
+    assert.ok(responder)
+    await act(async () => responder!({coords: {latitude: -38.53, longitude: -72.43}} as GeolocationPosition))
+    verificarModo('manual')
+    assert.equal(raiz().findByProps({id: 'reporte-comuna'}).props.value, 'Lautaro')
+    assert.doesNotMatch(textoPantalla(), /Latitud:|Longitud:/)
+  })
+
+  it('conserva comuna, dirección y sector al alternar, actualizar y reintentar', async () => {
+    await montarFormulario()
+
+    function verificarCamposDescriptivos() {
+      for (const [id, valor] of [
+        ['reporte-comuna', 'Lautaro'],
+        ['reporte-direccion', 'Referencia de prueba'],
+        ['reporte-sector', 'Centro'],
+      ]) {
+        assert.equal(raiz().findByProps({ id }).props.value, valor, id)
+      }
+    }
+
+    await cambiarModo('manual')
+    verificarCamposDescriptivos()
+    await cambiarModo('gps')
+    verificarCamposDescriptivos()
+
+    const solicitarGps = mock.method(
+      navigator.geolocation,
+      'getCurrentPosition',
+      navigator.geolocation.getCurrentPosition.bind(navigator.geolocation),
+    )
+    solicitarGps.mock.mockImplementationOnce((_exito, fallo) => {
+      fallo?.({
+        code: 3,
+        message: 'Tiempo agotado',
+        PERMISSION_DENIED: 1,
+        POSITION_UNAVAILABLE: 2,
+        TIMEOUT: 3,
+      })
+    })
+
+    await pulsarBoton('Actualizar mi ubicación')
+    assert.match(textoPantalla(), /Se agotó el tiempo para obtener tu ubicación/)
+    verificarCamposDescriptivos()
+
+    await pulsarBoton('Reintentar ubicación')
+    assert.equal(solicitarGps.mock.callCount(), 2)
+    assert.match(textoPantalla(), /Latitud:/)
+    assert.doesNotMatch(textoPantalla(), /Se agotó el tiempo para obtener tu ubicación/)
+    verificarCamposDescriptivos()
+  })
+
+  it('ignora la respuesta GPS anterior mientras la solicitud nueva sigue pendiente', async () => {
+    const solicitudes: PositionCallback[] = []
+    mock.method(navigator.geolocation, 'getCurrentPosition', (exito: PositionCallback) => {
+      solicitudes.push(exito)
+    })
+
+    await montarFormulario(false)
+    await cambiarModo('gps')
+    assert.equal(solicitudes.length, 1)
+    await cambiarModo('manual')
+    await cambiarModo('gps')
+    assert.equal(solicitudes.length, 2)
+
+    const [responderAnterior, responderActual] = solicitudes
+    assert.ok(responderAnterior)
+    assert.ok(responderActual)
+
+    await act(async () => {
+      responderAnterior({
+        coords: { latitude: -38.53, longitude: -72.43 },
+      } as GeolocationPosition)
+    })
+    assert.match(textoPantalla(), /Obteniendo ubicación/)
+    assert.doesNotMatch(textoPantalla(), /Latitud:|Longitud:/)
+
+    await act(async () => {
+      responderActual({
+        coords: { latitude: -38.7359, longitude: -72.5904 },
+      } as GeolocationPosition)
+    })
+    const parrafos = raiz()
+      .findByProps({ className: 'nuevo-reporte-coordenadas' })
+      .findAllByType('p')
+    assert.deepEqual(
+      parrafos.slice(0, 2).map((parrafo) => parrafo.children.join('')),
+      ['Latitud: -38.7359', 'Longitud: -72.5904'],
+    )
+    assert.doesNotMatch(textoPantalla(), /Obteniendo ubicación/)
+  })
+
+  it('al alternar elimina coordenadas GPS y bloquea el envío manual', async () => {
+    await montarFormulario()
+    verificarModo('gps')
+    assert.match(textoPantalla(), /Latitud:/)
+    await cambiarModo('manual')
+    verificarModo('manual')
+    assert.doesNotMatch(textoPantalla(), /Latitud:|Actualizar mi ubicación/)
+    assert.equal(raiz().findAllByType('button').find(n => n.props.type === 'submit')?.props.disabled, true)
+    await enviarFormulario()
+    assert.equal(creaciones, 0)
+    await cambiarModo('gps')
+    verificarModo('gps')
+    assert.match(textoPantalla(), /Latitud:/)
   })
 })
