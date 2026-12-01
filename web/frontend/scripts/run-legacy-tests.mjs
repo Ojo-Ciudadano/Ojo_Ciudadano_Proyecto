@@ -7,8 +7,7 @@
  * src/tests, excluye las suites ejecutadas por Vitest y conserva el mismo
  * tsconfig y runner legacy.
  *
- * Exclusiones Vitest: se mantienen sincronizadas con vitest.config.ts
- * (incident-map.test.ts e incident-map.integration.test.tsx).
+ * Exclusiones Vitest: se mantienen sincronizadas con vitest.config.ts.
  */
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
@@ -24,6 +23,7 @@ const testsRoot = path.join(frontendRoot, 'src', 'tests')
 const EXCLUSIONES_VITEST = new Set([
   'incident-map.test.ts',
   'incident-map.integration.test.tsx',
+  'reutilizacion-fotografia-evidencia.integration.test.tsx',
 ])
 
 /** Recorre recursivamente un directorio y devuelve rutas absolutas. */
