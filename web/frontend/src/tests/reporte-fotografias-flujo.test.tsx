@@ -13,9 +13,19 @@ import TestRenderer, { act } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../contexts/AuthContext'
 import { apiClient, startNewSession } from '../services/api'
+import type { CoordenadasReporte, NuevoIncidente } from '../types/nuevoIncidente'
 
-// Node no interpreta CSS. El registro solo se usa durante la importación.
+// El formulario se prueba sin DOM; el mapa Leaflet real se verifica en Chromium.
 const registro = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === './MapaUbicacionManual') {
+      return {
+        url: 'data:text/javascript,export function MapaUbicacionManual() { return null }',
+        shortCircuit: true,
+      }
+    }
+    return nextResolve(specifier, context)
+  },
   load(url, context, nextLoad) {
     if (url.endsWith('.css')) {
       return { format: 'module', source: 'export default {}', shortCircuit: true }
@@ -32,6 +42,13 @@ let subidas: string[]
 let liberadas: string[]
 let numeroUrl: number
 let segundaFalla: boolean
+let falloCreacion: string | null
+let intentosCreacion: NuevoIncidente[]
+let coordenadasEsperadas: CoordenadasReporte
+
+const GPS = { latitud: -38.53, longitud: -72.43 }
+const PUNTO_A = { latitud: -38.7, longitud: -72.5 }
+const PUNTO_B = { latitud: -38.71, longitud: -72.51 }
 
 const originales = new Map<
   string,
@@ -77,7 +94,10 @@ async function montarFormulario(activarGps = true) {
 
   if (!activarGps) return
   await cambiarModo('gps')
+  completarCampos()
+}
 
+function completarCampos() {
   // Completa únicamente los campos editables.
   act(() => {
     for (const [id, value] of [
@@ -93,6 +113,24 @@ async function montarFormulario(activarGps = true) {
       })
     }
   })
+}
+
+function cambiarCiudad(value: string) {
+  act(() => raiz().findByProps({ id: 'reporte-ciudad' }).props.onChange({ target: { value } }))
+}
+
+function mapaManual() {
+  return raiz().findByType('form').findAll((nodo) =>
+    typeof nodo.props.alSeleccionar === 'function' && 'coordenadas' in nodo.props,
+  )
+}
+
+function seleccionarPunto(punto: CoordenadasReporte) {
+  act(() => mapaManual()[0].props.alSeleccionar(punto))
+}
+
+function envioDeshabilitado() {
+  return raiz().findAllByType('button').find((nodo) => nodo.props.type === 'submit')?.props.disabled
 }
 
 function seleccionarFotos() {
@@ -141,6 +179,9 @@ beforeEach(() => {
   liberadas = []
   numeroUrl = 0
   segundaFalla = true
+  falloCreacion = null
+  intentosCreacion = []
+  coordenadasEsperadas = GPS
 
   const almacenamiento = new Map<string, string>()
 
@@ -169,8 +210,8 @@ beforeEach(() => {
       ) {
         exito({
           coords: {
-            latitude: -38.53,
-            longitude: -72.43,
+            latitude: GPS.latitud,
+            longitude: GPS.longitud,
           },
         })
       },
@@ -215,33 +256,18 @@ beforeEach(() => {
     'post',
     async (ruta: string, cuerpo: unknown) => {
       if (ruta === '/incidentes') {
+        const reporte = cuerpo as NuevoIncidente
+        intentosCreacion.push(reporte)
+        assert.deepEqual(reporte.ubicacion, {
+          ...coordenadasEsperadas,
+          region: 'La Araucanía',
+          comuna: 'Lautaro',
+          direccionReferencia: 'Referencia de prueba',
+          sector: 'Centro',
+        })
+        if (falloCreacion) throw { statusCode: 400, message: falloCreacion }
+
         creaciones += 1
-
-        // Verifica que el reporte conserva la ubicación GPS.
-        const reporte = cuerpo as {
-          ubicacion: {
-            region: string
-            comuna: string
-            direccionReferencia: string
-            sector: string
-            latitud: number
-            longitud: number
-          }
-        }
-
-        assert.equal(
-          reporte.ubicacion.region,
-          'La Araucanía',
-        )
-        assert.equal(reporte.ubicacion.comuna, 'Lautaro')
-        assert.equal(reporte.ubicacion.latitud, -38.53)
-        assert.equal(reporte.ubicacion.longitud, -72.43)
-        assert.equal(
-          reporte.ubicacion.direccionReferencia,
-          'Referencia de prueba',
-        )
-        assert.equal(reporte.ubicacion.sector, 'Centro')
-
         return { data: { id: 'incidente-creado-1' } }
       }
 
@@ -428,12 +454,14 @@ describe('Selector GPS/manual (#337)', () => {
     await montarFormulario(false)
     await cambiarModo('gps')
     await cambiarModo('manual')
+    seleccionarPunto(PUNTO_A)
     act(() => raiz().findByProps({id: 'reporte-comuna'}).props.onChange({target: {value: 'Lautaro'}}))
     assert.ok(responder)
     await act(async () => responder!({coords: {latitude: -38.53, longitude: -72.43}} as GeolocationPosition))
     verificarModo('manual')
     assert.equal(raiz().findByProps({id: 'reporte-comuna'}).props.value, 'Lautaro')
     assert.doesNotMatch(textoPantalla(), /Latitud:|Longitud:/)
+    assert.deepEqual(mapaManual()[0].props.coordenadas, PUNTO_A)
   })
 
   it('conserva comuna, dirección y sector al alternar, actualizar y reintentar', async () => {
@@ -520,18 +548,101 @@ describe('Selector GPS/manual (#337)', () => {
     assert.doesNotMatch(textoPantalla(), /Obteniendo ubicación/)
   })
 
-  it('al alternar elimina coordenadas GPS y bloquea el envío manual', async () => {
+  it('al alternar elimina coordenadas GPS y bloquea el envío manual sin punto', async () => {
     await montarFormulario()
     verificarModo('gps')
     assert.match(textoPantalla(), /Latitud:/)
     await cambiarModo('manual')
+    cambiarCiudad('Lautaro')
     verificarModo('manual')
     assert.doesNotMatch(textoPantalla(), /Latitud:|Actualizar mi ubicación/)
     assert.equal(raiz().findAllByType('button').find(n => n.props.type === 'submit')?.props.disabled, true)
     await enviarFormulario()
-    assert.equal(creaciones, 0)
+    assert.equal(intentosCreacion.length, 0)
+    assert.match(textoPantalla(), /Selecciona un punto válido en el mapa antes de enviar/)
     await cambiarModo('gps')
     verificarModo('gps')
     assert.match(textoPantalla(), /Latitud:/)
+  })
+})
+
+describe('Ubicación en el mapa (#338)', () => {
+  it('conserva una comuna incompatible y bloquea el envío hasta corregir la ciudad', async () => {
+    await montarFormulario()
+    await cambiarModo('manual')
+    cambiarCiudad('Temuco')
+    seleccionarPunto(PUNTO_A)
+    const comuna = raiz().findByProps({ id: 'reporte-comuna' })
+    assert.equal(comuna.props.value, 'Lautaro')
+    assert.equal(comuna.props['aria-invalid'], true)
+    assert.match(textoPantalla(), /La comuna conservada no corresponde/)
+    assert.equal(envioDeshabilitado(), true)
+    await enviarFormulario()
+    assert.equal(intentosCreacion.length, 0)
+    cambiarCiudad('Lautaro')
+    assert.equal(comuna.props.value, 'Lautaro')
+    assert.equal(comuna.props['aria-invalid'], undefined)
+    assert.equal(envioDeshabilitado(), false)
+  })
+
+  it('conserva el último punto válido ante un error y envía solo el punto B', async () => {
+    await montarFormulario(false)
+    cambiarCiudad('Lautaro')
+    completarCampos()
+    seleccionarPunto(PUNTO_A)
+    seleccionarPunto({ latitud: -33, longitud: -72 })
+    assert.deepEqual(mapaManual()[0].props.coordenadas, PUNTO_A)
+    assert.match(mapaManual()[0].props.errorSeleccion, /fuera de los límites/)
+
+    seleccionarPunto(PUNTO_B)
+    assert.deepEqual(mapaManual()[0].props.coordenadas, PUNTO_B)
+    assert.equal(mapaManual()[0].props.errorSeleccion, null)
+    coordenadasEsperadas = PUNTO_B
+    await enviarFormulario()
+    assert.equal(creaciones, 1)
+  })
+
+  it('recupera el punto manual y excluye sus coordenadas al enviar en GPS', async () => {
+    await montarFormulario(false)
+    cambiarCiudad('Lautaro')
+    completarCampos()
+    seleccionarPunto(PUNTO_A)
+    await cambiarModo('gps')
+    assert.equal(mapaManual().length, 0)
+    assert.equal(raiz().findAllByProps({ id: 'reporte-ciudad' }).length, 0)
+    await cambiarModo('manual')
+    assert.deepEqual(mapaManual()[0].props.coordenadas, PUNTO_A)
+    assert.equal(raiz().findByProps({ id: 'reporte-ciudad' }).props.value, 'Lautaro')
+    await cambiarModo('gps')
+    await enviarFormulario()
+    assert.equal(creaciones, 1)
+  })
+
+  it('muestra el HTTP 400 y reintenta con el punto corregido, campos y fotos intactos', async () => {
+    await montarFormulario(false)
+    cambiarCiudad('Lautaro')
+    completarCampos()
+    seleccionarFotos()
+    seleccionarPunto(PUNTO_A)
+    coordenadasEsperadas = PUNTO_A
+    falloCreacion = 'Las coordenadas están fuera de los límites de La Araucanía.'
+    await enviarFormulario()
+    assert.match(textoPantalla(), /Las coordenadas están fuera de los límites de La Araucanía/)
+    assert.deepEqual(subidas, [])
+    assert.equal(envioDeshabilitado(), false)
+    assert.deepEqual(mapaManual()[0].props.coordenadas, PUNTO_A)
+    assert.match(textoPantalla(), /primera\.jpg/)
+    assert.match(textoPantalla(), /segunda\.jpg/)
+
+    seleccionarPunto(PUNTO_B)
+    coordenadasEsperadas = PUNTO_B
+    falloCreacion = null
+    segundaFalla = false
+    await enviarFormulario()
+    assert.equal(creaciones, 1)
+    assert.equal(intentosCreacion.length, 2)
+    const [primero, segundo] = intentosCreacion
+    assert.deepEqual(segundo, { ...primero, ubicacion: { ...primero.ubicacion, ...PUNTO_B } })
+    assert.deepEqual(subidas, ['primera.jpg', 'segunda.jpg'])
   })
 })

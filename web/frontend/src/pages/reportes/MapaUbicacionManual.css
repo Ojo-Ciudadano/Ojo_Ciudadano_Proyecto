@@ -1,0 +1,56 @@
+.ubicacion-manual-mapa {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+
+.ubicacion-manual-mapa p {
+  margin: 0;
+}
+
+.ubicacion-manual-visor {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.ubicacion-manual-mapa .leaflet-container {
+  width: 100%;
+  height: clamp(240px, 42vh, 360px);
+  border-radius: var(--radius-lg);
+}
+
+.ubicacion-manual-mapa .leaflet-container:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.ubicacion-manual-mira {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 450;
+  color: var(--color-text-strong);
+  font-size: var(--text-lg);
+  line-height: 1;
+  text-shadow: 0 0 4px var(--color-surface);
+  pointer-events: none;
+}
+
+.ubicacion-manual-mapa button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ubicacion-manual-teselas {
+  display: grid;
+  gap: 8px;
+}
+
+.ubicacion-manual-error {
+  color: var(--color-danger);
+}
