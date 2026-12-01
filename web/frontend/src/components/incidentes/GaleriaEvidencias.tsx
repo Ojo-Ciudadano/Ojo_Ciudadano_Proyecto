@@ -232,6 +232,7 @@ function VisorEvidencias({
                 type="button"
                 className="evidencia-boton"
                 onClick={() => {
+                  restablecerZoom()
                   ventanaRef.current?.focus()
                   reintentar()
                 }}
