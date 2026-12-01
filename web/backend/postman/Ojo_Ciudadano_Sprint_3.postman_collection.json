@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ojo Ciudadano - Sprint 3",
-    "description": "Colección versionada de Postman derivada de la colección del Sprint 2 (#157) para ejecutar y verificar los contratos del Sprint 3 a través del API Gateway (/api/v1): registro (#315), edición de perfil y cambio de contraseña (#325), filtros combinados por ciudad y comuna (#314/#315) y marcado individual y masivo de notificaciones como leídas (#327). Las carpetas 1 a 6 se conservan del Sprint 2 y aportan el encadenamiento de tokens, incidentes y notificaciones necesario para las nuevas verificaciones.\n\nIMPORTANTE: Para ejecutar contra el entorno remoto en Kubernetes UCT, desactivar obligatoriamente 'SSL certificate verification' (OFF) en Postman Settings -> General.",
+    "description": "Colección versionada de Postman derivada de la colección del Sprint 2 (#157) para ejecutar y verificar los contratos del Sprint 3 a través del API Gateway (/api/v1): registro (#315), edición de perfil y cambio de contraseña (#325), filtros combinados por ciudad y comuna (#314/#315) y marcado individual y masivo de notificaciones como leídas (#327). Las carpetas 1 a 6 se conservan del Sprint 2 y aportan el encadenamiento de tokens, incidentes y notificaciones necesario para las nuevas verificaciones.\n\nIMPORTANTE: Para ejecutar contra el entorno remoto en Kubernetes UCT, mantener habilitada la verificación SSL/TLS en Postman. Si el entorno utiliza una CA o certificado institucional, configurar la CA/cadena de confianza autorizada en el equipo o cliente; no desactivar la verificación SSL.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1569,6 +1569,62 @@
           }
         },
         {
+          "name": "9.1.1 Crear incidente de contraste en otra comuna (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test('El incidente de contraste se crea en la comuna alternativa', function () {",
+                  "    pm.expect(jsonData).to.have.property('id').that.is.a('string').and.not.empty;",
+                  "    pm.expect(jsonData).to.have.property('ubicacion').that.is.an('object');",
+                  "    pm.expect(jsonData.ubicacion).to.have.property('comuna', pm.environment.get('comunaContraste'));",
+                  "    pm.expect(pm.environment.get('comunaContraste')).to.not.equal(pm.environment.get('comunaFiltro'));",
+                  "});",
+                  "pm.environment.set('incidenteContrasteId', jsonData.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ciudadanoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Incidente de contraste para filtro combinado\",\n  \"descripcion\": \"Registro generado por la colección Sprint 3 para comprobar que el filtro por comuna excluye incidentes de otra comuna del ámbito de Villarrica.\",\n  \"categoriaId\": \"{{categoriaId}}\",\n  \"usuarioReportaId\": \"{{ciudadanoId}}\",\n  \"ubicacion\": {\n    \"latitud\": -39.2858,\n    \"longitud\": -72.2274,\n    \"direccionReferencia\": \"Centro de Villarrica\",\n    \"comuna\": \"{{comunaContraste}}\",\n    \"region\": \"La Araucanía\",\n    \"sector\": \"Centro\"\n  }\n}"
+            }
+          }
+        },
+        {
           "name": "9.2 Consultar incidentes con ciudad y comuna combinadas (200 OK)",
           "event": [
             {
@@ -1600,6 +1656,12 @@
                   "pm.test('El incidente creado para el filtro está entre los resultados', function () {",
                   "    const ids = jsonData.map(function (incidente) { return incidente.id; });",
                   "    pm.expect(ids).to.include(pm.environment.get('incidenteFiltroId'));",
+                  "});",
+                  "pm.test('El incidente de contraste de otra comuna no aparece en los resultados', function () {",
+                  "    const incidenteContrasteId = pm.environment.get('incidenteContrasteId');",
+                  "    pm.expect(incidenteContrasteId, 'Ejecute 9.1.1 antes de consultar los filtros').to.be.a('string').and.not.empty;",
+                  "    const ids = jsonData.map(function (incidente) { return incidente.id; });",
+                  "    pm.expect(ids).to.not.include(incidenteContrasteId);",
                   "});"
                 ],
                 "type": "text/javascript"
