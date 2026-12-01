@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
@@ -22,6 +21,10 @@ interface UseUsuariosResult {
   actualizandoRolId: string | null
   mensajeRol: string | null
   errorRol: string | null
+  busqueda: string
+  filtroRol: RolUsuario | ''
+  setBusqueda: (valor: string) => void
+  setFiltroRol: (valor: RolUsuario | '') => void
   cambiarRol: (
     usuarioId: string,
     nuevoRol: RolUsuario,
@@ -32,23 +35,28 @@ interface UseUsuariosResult {
 }
 
 export function useUsuarios(): UseUsuariosResult {
+  const [usuariosTotales, setUsuariosTotales] =
+    useState<UsuarioListado[]>([])
+
   const [usuarios, setUsuarios] = useState<UsuarioListado[]>([])
   const [meta, setMeta] = useState<UsuariosPaginationMeta | null>(null)
 
   const [pagina, setPagina] = useState(1)
+  const [busqueda, setBusquedaEstado] = useState('')
+  const [filtroRol, setFiltroRolEstado] = useState<RolUsuario | ''>('')
+
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [intento, setIntento] = useState(0)
 
-  // Issue #148: estados para actualizar roles
   const [actualizandoRolId, setActualizandoRolId] =
     useState<string | null>(null)
   const [mensajeRol, setMensajeRol] = useState<string | null>(null)
   const [errorRol, setErrorRol] = useState<string | null>(null)
 
-  // Evita solicitudes simultáneas y duplicadas
   const actualizandoRef = useRef<string | null>(null)
 
+  // Cargar todos los usuarios, respetando la paginación del backend.
   useEffect(() => {
     const controller = new AbortController()
     let vigente = true
@@ -58,18 +66,32 @@ export function useUsuarios(): UseUsuariosResult {
       setError(null)
 
       try {
-        const resultado = await obtenerUsuarios(
-          pagina,
+        const primeraPagina = await obtenerUsuarios(
+          1,
           LIMITE_USUARIOS,
           controller.signal,
         )
 
-        if (!vigente || controller.signal.aborted) {
-          return
+        let todos = [...primeraPagina.data]
+
+        // Recuperar el resto de las páginas del backend.
+        for (
+          let paginaBackend = 2;
+          paginaBackend <= primeraPagina.meta.totalPages;
+          paginaBackend++
+        ) {
+          const resultado = await obtenerUsuarios(
+            paginaBackend,
+            LIMITE_USUARIOS,
+            controller.signal,
+          )
+
+          todos = [...todos, ...resultado.data]
         }
 
-        setUsuarios(resultado.data)
-        setMeta(resultado.meta)
+        if (!vigente || controller.signal.aborted) return
+
+        setUsuariosTotales(todos)
       } catch (err: unknown) {
         if (
           !vigente ||
@@ -79,6 +101,7 @@ export function useUsuarios(): UseUsuariosResult {
           return
         }
 
+        setUsuariosTotales([])
         setUsuarios([])
         setMeta(null)
 
@@ -109,14 +132,70 @@ export function useUsuarios(): UseUsuariosResult {
       vigente = false
       controller.abort()
     }
-  }, [pagina, intento])
+  }, [intento])
 
-  // Issue #148: cambiar el rol de un usuario
+  // Aplicar búsqueda y filtro de rol localmente.
+  useEffect(() => {
+    const texto = busqueda.trim().toLowerCase()
+
+    const filtrados = usuariosTotales.filter((usuario) => {
+      const coincideBusqueda =
+        !texto ||
+        usuario.nombre.toLowerCase().includes(texto) ||
+        usuario.email.toLowerCase().includes(texto)
+
+      const coincideRol =
+        !filtroRol || usuario.roles.includes(filtroRol)
+
+      return coincideBusqueda && coincideRol
+    })
+
+    const total = filtrados.length
+    const totalPages = Math.ceil(total / LIMITE_USUARIOS)
+
+    // Evitar quedar en una página que ya no existe.
+    const paginaValida =
+      totalPages === 0 ? 1 : Math.min(pagina, totalPages)
+
+    if (paginaValida !== pagina) {
+      setPagina(paginaValida)
+      return
+    }
+
+    const inicio = (pagina - 1) * LIMITE_USUARIOS
+    const paginados = filtrados.slice(
+      inicio,
+      inicio + LIMITE_USUARIOS,
+    )
+
+    setUsuarios(paginados)
+
+    setMeta({
+      page: pagina,
+      limit: LIMITE_USUARIOS,
+      total,
+      totalPages,
+    })
+  }, [usuariosTotales, busqueda, filtroRol, pagina])
+
+  function setBusqueda(valor: string) {
+    setBusquedaEstado(valor)
+    setPagina(1)
+    setMensajeRol(null)
+    setErrorRol(null)
+  }
+
+  function setFiltroRol(valor: RolUsuario | '') {
+    setFiltroRolEstado(valor)
+    setPagina(1)
+    setMensajeRol(null)
+    setErrorRol(null)
+  }
+
   async function cambiarRol(
     usuarioId: string,
     nuevoRol: RolUsuario,
   ): Promise<boolean> {
-    // Impedir peticiones duplicadas
     if (actualizandoRef.current !== null || cargando) {
       return false
     }
@@ -125,11 +204,8 @@ export function useUsuarios(): UseUsuariosResult {
       (item) => item.id === usuarioId,
     )
 
-    if (!usuario) {
-      return false
-    }
+    if (!usuario) return false
 
-    // No solicitar un cambio si ya tiene ese rol
     if (
       usuario.roles.length === 1 &&
       usuario.roles[0] === nuevoRol
@@ -148,8 +224,8 @@ export function useUsuarios(): UseUsuariosResult {
         nuevoRol,
       )
 
-      // Actualizar solo después de la confirmación
-      setUsuarios((actuales) =>
+      // Actualizar el listado completo tras la confirmación.
+      setUsuariosTotales((actuales) =>
         actuales.map((item) =>
           item.id === resultado.id
             ? { ...item, roles: resultado.roles }
@@ -166,12 +242,9 @@ export function useUsuarios(): UseUsuariosResult {
       let mensaje = 'No fue posible actualizar el rol del usuario.'
       let statusCode: number | undefined
 
-      // Reconocer errores originales de Axios
       if (axios.isAxiosError(err)) {
         statusCode = err.response?.status
-      }
-      // Reconocer ApiError transformado por el interceptor HTTP
-      else if (
+      } else if (
         typeof err === 'object' &&
         err !== null &&
         'statusCode' in err &&
@@ -180,7 +253,6 @@ export function useUsuarios(): UseUsuariosResult {
         statusCode = err.statusCode
       }
 
-      // Mensajes específicos según el código HTTP
       if (statusCode === 403) {
         mensaje = 'No tienes permisos para cambiar este rol.'
       } else if (statusCode === 404) {
@@ -200,7 +272,6 @@ export function useUsuarios(): UseUsuariosResult {
       setErrorRol(mensaje)
       return false
     } finally {
-      // Liberar bloqueo incluso cuando ocurre un error
       actualizandoRef.current = null
       setActualizandoRolId(null)
     }
@@ -236,9 +307,7 @@ export function useUsuarios(): UseUsuariosResult {
   }
 
   function reintentar() {
-    if (actualizandoRef.current !== null) {
-      return
-    }
+    if (actualizandoRef.current !== null) return
 
     setIntento((actual) => actual + 1)
   }
@@ -252,6 +321,10 @@ export function useUsuarios(): UseUsuariosResult {
     actualizandoRolId,
     mensajeRol,
     errorRol,
+    busqueda,
+    filtroRol,
+    setBusqueda,
+    setFiltroRol,
     cambiarRol,
     siguientePagina,
     paginaAnterior,
