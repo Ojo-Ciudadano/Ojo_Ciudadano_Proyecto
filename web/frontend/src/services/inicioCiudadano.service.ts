@@ -1,9 +1,13 @@
+
 import { apiClient } from './api'
 import { normalizarIncidentes } from './incidentes.service'
 import type { Incidente } from '../types/incidente'
 
 export interface ConsultaInicioCiudadano {
+  ciudad?: string
+  comuna?: string
   estadoId?: string
+  categoriaId?: string
   usuarioReportaId?: string
 }
 
@@ -18,11 +22,26 @@ export async function obtenerIncidentesCiudadano(
 ): Promise<Incidente[]> {
   const params: Record<string, string> = {}
 
+  const ciudad = consulta.ciudad?.trim()
+  const comuna = consulta.comuna?.trim()
   const estadoId = consulta.estadoId?.trim()
+  const categoriaId = consulta.categoriaId?.trim()
   const usuarioReportaId = consulta.usuarioReportaId?.trim()
+
+  if (ciudad) {
+    params.ciudad = ciudad
+  }
+
+  if (comuna) {
+    params.comuna = comuna
+  }
 
   if (estadoId) {
     params.estadoId = estadoId
+  }
+
+  if (categoriaId) {
+    params.categoriaId = categoriaId
   }
 
   if (usuarioReportaId) {

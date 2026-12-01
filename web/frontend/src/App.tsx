@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -123,7 +122,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Gestión de incidentes: exclusiva para ADMIN */}
+        {/* Listado de incidentes: exclusivo para ADMIN */}
         <Route
           path="incidentes"
           element={

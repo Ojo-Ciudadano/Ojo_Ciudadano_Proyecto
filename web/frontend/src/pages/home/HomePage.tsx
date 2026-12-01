@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { FiltrosIncidentesCiudadano } from '../incidentes/IncidentesPage'
 import { Link } from 'react-router-dom'
 import { CarruselEvidencias } from '../../components/incidentes/CarruselEvidencias'
 import { IncidentMap } from '../../components/map/IncidentMap'
@@ -31,17 +32,18 @@ export function HomePage() {
   const {
     sesionDisponible,
     vista,
-    estadoId,
+    filtros,
     busqueda,
+    cambiarBusqueda,
+    categorias,
+    cambiarFiltros,
+    limpiarFiltros,
     estados,
     incidentesFiltrados,
     incidentesPagina,
     cargando,
     error,
     cambiarVista,
-    cambiarEstado,
-    cambiarBusqueda,
-    restablecerEstado,
     reintentar,
     paginaActual,
     totalPaginas,
@@ -88,81 +90,12 @@ export function HomePage() {
       </header>
 
       {sesionDisponible && (
-        <div className="inicio-ciudadano-filtros">
-          <div
-            className="inicio-ciudadano-vistas"
-            role="group"
-            aria-label="Reportes que deseas consultar"
-          >
-            <button
-              type="button"
-              aria-pressed={vista === 'todos'}
-              onClick={() => cambiarVista('todos')}
-            >
-              Todos
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={vista === 'mis-reportes'}
-              onClick={() => cambiarVista('mis-reportes')}
-            >
-              Mis reportes
-            </button>
-          </div>
-
-          <div className="inicio-ciudadano-buscador">
-            <label htmlFor="inicio-ciudadano-busqueda">
-              Categoría o comuna
-            </label>
-
-            <input
-              id="inicio-ciudadano-busqueda"
-              type="search"
-              placeholder="Ej.: incendio, Lautaro…"
-              value={busqueda}
-              onChange={(event) =>
-                cambiarBusqueda(event.target.value)
-              }
-            />
-          </div>
-
-          <div className="inicio-ciudadano-filtro-estado">
-            <label htmlFor="inicio-ciudadano-estado">
-              Estado
-            </label>
-
-            <select
-              id="inicio-ciudadano-estado"
-              value={estadoId}
-              onChange={(event) => cambiarEstado(event.target.value)}
-            >
-              <option value="">Todos los estados</option>
-
-              {estadoId &&
-                !estados.some((estado) => estado.id === estadoId) && (
-                  <option value={estadoId}>
-                    Estado seleccionado
-                  </option>
-                )}
-
-              {estados.map((estado) => (
-                <option key={estado.id} value={estado.id}>
-                  {estado.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            className="inicio-ciudadano-restablecer"
-            onClick={restablecerEstado}
-            disabled={!estadoId}
-          >
-            Restablecer estado
-          </button>
-        </div>
+        <FiltrosIncidentesCiudadano
+          vista={vista} filtros={filtros} estados={estados} categorias={categorias}
+          busqueda={busqueda} cambiarBusqueda={cambiarBusqueda}
+          cambiarVista={cambiarVista} cambiarFiltros={cambiarFiltros}
+          limpiarFiltros={limpiarFiltros}
+        />
       )}
 
       <div className="inicio-ciudadano-distribucion">
@@ -194,7 +127,7 @@ export function HomePage() {
               <EstadoVistaMensaje
                 tipo="empty"
                 mensaje={
-                  estadoId || busqueda.trim()
+                  (Object.values(filtros).some(Boolean) || busqueda.trim())
                     ? 'No se encontraron reportes con los filtros seleccionados.'
                     : vista === 'mis-reportes'
                       ? 'Todavía no tienes reportes registrados.'

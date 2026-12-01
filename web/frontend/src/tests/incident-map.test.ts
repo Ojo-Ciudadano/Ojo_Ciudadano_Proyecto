@@ -1,5 +1,13 @@
-import { describe, it } from 'node:test'
+import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
+import * as L from 'leaflet'
+import 'leaflet.markercluster'
+import {
+  COORDENADAS_CERCANAS_MAPA,
+  COORDENADA_AISLADA_MAPA,
+  IDS_CERCANOS_MAPA,
+  ID_AISLADO_MAPA,
+} from './incidentMapFixtures'
 import {
   ARAUCANIA_BOUNDS,
   ARAUCANIA_CENTER,
@@ -1703,5 +1711,263 @@ describe('Integración de la barra compartida con el mapa Web (#321)', () => {
     )
     assert.equal(segundo.solicitud?.id, 2)
     assert.equal(segundo.estado.ultimoId, 2)
+  })
+})
+
+/** jsdom normaliza los colores hexadecimales a `rgb(r, g, b)`. */
+function convertirHexARgb(hex: string): string {
+  const valor = hex.replace('#', '')
+  const rojo = Number.parseInt(valor.slice(0, 2), 16)
+  const verde = Number.parseInt(valor.slice(2, 4), 16)
+  const azul = Number.parseInt(valor.slice(4, 6), 16)
+  return `rgb(${rojo}, ${verde}, ${azul})`
+}
+
+describe('Iconos de prioridad en el DOM real (#323)', () => {
+  const casos = [
+    {
+      prioridad: 5,
+      categoria: 'critica',
+      etiqueta: 'Crítica',
+      color: '#B91C1C',
+      simbolo: '!!',
+    },
+    {
+      prioridad: 4,
+      categoria: 'alta',
+      etiqueta: 'Alta',
+      color: '#C2410C',
+      simbolo: '!',
+    },
+    {
+      prioridad: 3,
+      categoria: 'media',
+      etiqueta: 'Media',
+      color: '#1D4ED8',
+      simbolo: '–',
+    },
+    {
+      prioridad: 2,
+      categoria: 'baja',
+      etiqueta: 'Baja',
+      color: '#15803D',
+      simbolo: '↓',
+    },
+    {
+      prioridad: 1,
+      categoria: 'baja',
+      etiqueta: 'Baja',
+      color: '#15803D',
+      simbolo: '↓',
+    },
+  ] as const
+
+  it('genera símbolo, color, clase, rol y etiqueta accesible para los cinco niveles', () => {
+    for (const caso of casos) {
+      const elemento = crearElementoPrioridadMarcador(
+        { ...marcadorBase, prioridad: caso.prioridad },
+        document,
+      )
+
+      assert.equal(elemento.tagName, 'SPAN')
+      assert.equal(elemento.className, 'incident-map__marker-circulo')
+      assert.equal(elemento.getAttribute('data-prioridad'), caso.categoria)
+      assert.equal(elemento.getAttribute('role'), 'img')
+      assert.equal(elemento.textContent, caso.simbolo)
+      assert.equal(
+        elemento.style.backgroundColor,
+        convertirHexARgb(caso.color),
+      )
+      assert.equal(
+        elemento.getAttribute('aria-label'),
+        `Prioridad ${caso.etiqueta}, nivel ${caso.prioridad}`,
+      )
+    }
+  })
+
+  it('usa el respaldo neutral para prioridad inválida o nula en el DOM real', () => {
+    const prioridades: (number | null | undefined)[] = [
+      null,
+      undefined,
+      0,
+      6,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]
+
+    for (const prioridad of prioridades) {
+      const elemento = crearElementoPrioridadMarcador(
+        { ...marcadorBase, prioridad },
+        document,
+      )
+
+      assert.equal(elemento.getAttribute('data-prioridad'), 'sin-prioridad')
+      assert.equal(elemento.getAttribute('role'), 'img')
+      assert.equal(elemento.textContent, '?')
+      assert.equal(
+        elemento.style.backgroundColor,
+        convertirHexARgb('#64748B'),
+      )
+      assert.equal(elemento.getAttribute('aria-label'), 'Sin prioridad')
+    }
+  })
+})
+
+function fijarTamanoMapa(
+  contenedor: HTMLElement,
+  ancho: number,
+  alto: number,
+): void {
+  Object.defineProperty(contenedor, 'clientWidth', {
+    configurable: true,
+    value: ancho,
+  })
+  Object.defineProperty(contenedor, 'clientHeight', {
+    configurable: true,
+    value: alto,
+  })
+}
+
+interface MarcadorClusterPrueba extends L.Marker {
+  incidenteId: string
+}
+
+function crearMarcadorClusterPrueba(
+  incidenteId: string,
+  coordenada: readonly [number, number],
+): MarcadorClusterPrueba {
+  const marcador = L.marker([
+    coordenada[0],
+    coordenada[1],
+  ]) as MarcadorClusterPrueba
+  marcador.incidenteId = incidenteId
+  return marcador
+}
+
+/** Detecta una capa clúster usando su API pública en tiempo de ejecución. */
+function esClusterMarkerCluster(
+  capa: L.Layer | null,
+): capa is L.MarkerCluster {
+  const candidato = capa as Partial<L.MarkerCluster> | null
+  return Boolean(
+    candidato &&
+      typeof candidato.getChildCount === 'function' &&
+      typeof candidato.getAllChildMarkers === 'function',
+  )
+}
+
+function idsDelCluster(cluster: L.MarkerCluster): string[] {
+  return cluster
+    .getAllChildMarkers()
+    .map((marcador) => (marcador as MarcadorClusterPrueba).incidenteId)
+    .sort()
+}
+
+function crearMapaDePrueba(): {
+  contenedor: HTMLDivElement
+  mapa: L.Map
+} {
+  const contenedor = document.createElement('div')
+  fijarTamanoMapa(contenedor, 800, 600)
+  document.body.appendChild(contenedor)
+
+  // Animaciones deshabilitadas: el algoritmo agrupa de forma síncrona en jsdom.
+  const mapa = L.map(contenedor, {
+    center: [-38.7359, -72.5904],
+    zoom: 10,
+    minZoom: 8,
+    maxZoom: 18,
+    zoomAnimation: false,
+    fadeAnimation: false,
+    markerZoomAnimation: false,
+  })
+
+  return { contenedor, mapa }
+}
+
+describe('Agrupación real con Leaflet MarkerCluster (#323)', () => {
+  it('agrupa exactamente los cuatro cercanos, conserva el aislado y muestra el conteo', () => {
+    const { contenedor, mapa } = crearMapaDePrueba()
+
+    try {
+      const grupo = L.markerClusterGroup({ showCoverageOnHover: false })
+      mapa.addLayer(grupo)
+
+      const cercanos = COORDENADAS_CERCANAS_MAPA.map((coordenada, indice) => {
+        const marcador = crearMarcadorClusterPrueba(
+          IDS_CERCANOS_MAPA[indice],
+          coordenada,
+        )
+        grupo.addLayer(marcador)
+        return marcador
+      })
+      const aislado = crearMarcadorClusterPrueba(
+        ID_AISLADO_MAPA,
+        COORDENADA_AISLADA_MAPA,
+      )
+      grupo.addLayer(aislado)
+
+      const padres = cercanos.map((marcador) =>
+        grupo.getVisibleParent(marcador),
+      )
+      assert.equal(padres.every(esClusterMarkerCluster), true)
+
+      const cluster = padres[0]
+      assert.ok(esClusterMarkerCluster(cluster))
+      assert.equal(cluster.getChildCount(), 4)
+      assert.deepEqual(idsDelCluster(cluster), [...IDS_CERCANOS_MAPA].sort())
+      assert.equal(cluster.getAllChildMarkers().includes(aislado), false)
+
+      const padreAislado = grupo.getVisibleParent(aislado)
+      assert.equal(padreAislado, aislado)
+      assert.equal(esClusterMarkerCluster(padreAislado), false)
+
+      const iconosCluster = contenedor.querySelectorAll('.marker-cluster')
+      assert.equal(iconosCluster.length, 1)
+      assert.equal(iconosCluster[0].textContent, '4')
+      assert.equal(
+        cluster.getChildCount() + 1,
+        IDS_CERCANOS_MAPA.length + 1,
+      )
+    } finally {
+      mapa.remove()
+      contenedor.remove()
+    }
+  })
+
+  it('separa los marcadores cercanos al aumentar el zoom según el algoritmo real', () => {
+    const { contenedor, mapa } = crearMapaDePrueba()
+
+    try {
+      const grupo = L.markerClusterGroup({ showCoverageOnHover: false })
+      mapa.addLayer(grupo)
+
+      const cercanos = COORDENADAS_CERCANAS_MAPA.map((coordenada, indice) => {
+        const marcador = crearMarcadorClusterPrueba(
+          IDS_CERCANOS_MAPA[indice],
+          coordenada,
+        )
+        grupo.addLayer(marcador)
+        return marcador
+      })
+
+      for (const marcador of cercanos) {
+        assert.equal(
+          esClusterMarkerCluster(grupo.getVisibleParent(marcador)),
+          true,
+        )
+      }
+
+      // A zoom 14 los ~1–1,7 km entre puntos superan el radio de 80 px.
+      mapa.setZoom(14, { animate: false })
+
+      for (const marcador of cercanos) {
+        assert.equal(grupo.getVisibleParent(marcador), marcador)
+      }
+    } finally {
+      mapa.remove()
+      contenedor.remove()
+    }
   })
 })
