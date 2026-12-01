@@ -546,7 +546,7 @@ export function NuevoIncidentePage() {
 
                 {errorUbicacion && (
                   <p className="nuevo-reporte-error" role="alert">
-                    {errorUbicacion} También puedes ingresar la ubicación manualmente.
+                    {errorUbicacion} Puedes volver a intentar obtener tu ubicación mediante GPS.
                   </p>
                 )}
 
@@ -564,7 +564,7 @@ export function NuevoIncidentePage() {
             ) : (
               <p role="status">
                 GPS desactivado. Ingresa los datos de ubicación del incidente.
-                El envío manual estará disponible cuando se implemente BAR-02.
+                Por el momento, debes utilizar la ubicación GPS para enviar tu reporte.
               </p>
             )}
 
