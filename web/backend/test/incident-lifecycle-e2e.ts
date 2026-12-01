@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { randomUUID } from 'node:crypto';
 import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,6 +51,14 @@ interface E2EReport {
     titulo: string;
     categoriaId: string;
     categoriaNombre: string;
+    ubicacionManual: {
+      latitud: number;
+      longitud: number;
+      direccionReferencia: string;
+      comuna: string;
+      region: string;
+      sector: string;
+    };
     comuna: string;
     estadoInicial: string;
     estadoConfirmado: string;
@@ -130,20 +139,34 @@ async function main(): Promise<void> {
   const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'admin@ojociudadano.cl';
   const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? 'Admin123!';
 
-  const citizenEmail =
+  const citizenEmailBase =
     process.env.E2E_CITIZEN_EMAIL ?? 'ciudadano.e2e@ojociudadano.cl';
+  const runTag = `E2E-158-352-${Date.now()}-${randomUUID().slice(0, 8)}`;
+  const emailSeparator = citizenEmailBase.lastIndexOf('@');
+  const citizenEmail =
+    emailSeparator > 0
+      ? `${citizenEmailBase.slice(0, emailSeparator)}+${runTag.toLowerCase()}${citizenEmailBase.slice(emailSeparator)}`
+      : citizenEmailBase;
   const citizenPassword = process.env.E2E_CITIZEN_PASSWORD ?? 'Ciudadano123!';
-  const citizenName =
-    process.env.E2E_CITIZEN_NAME ?? 'Ciudadano Prueba E2E';
-  const autoRegisterCitizen =
-    (process.env.E2E_AUTO_REGISTER_CITIZEN ?? 'true').toLowerCase() !== 'false';
+  const citizenName = process.env.E2E_CITIZEN_NAME ?? 'Ciudadano Prueba E2E';
+  const registeredCitizenName = `${citizenName} ${runTag}`;
+  const updatedCitizenName = `${citizenName} Actualizado ${runTag}`;
+  const updatedCitizenPhone = '+56912345678';
+  const ubicacionManual = {
+    latitud: -38.7359,
+    longitud: -72.5904,
+    direccionReferencia: 'Av. Alemania 0211, Campus Norte',
+    comuna: 'Temuco',
+    region: 'La Araucanía',
+    sector: 'Centro',
+  };
 
   const reportOutputPath = path.resolve(
     process.cwd(),
-    process.env.E2E_REPORT_PATH ?? '../../docs/REPORTE_EJECUCION_E2E_158.json',
+    process.env.E2E_REPORT_PATH ??
+      '../../docs/REPORTE_EJECUCION_E2E_352.json',
   );
 
-  const runTag = `E2E-158-${Date.now()}`;
   const executedAt = new Date().toISOString();
 
   const httpsAgent = new https.Agent({
@@ -228,7 +251,7 @@ async function main(): Promise<void> {
   };
 
   const report: E2EReport = {
-    issue: '#158',
+    issue: '#158 + #352',
     runTag,
     executedAt,
     environment: {
@@ -244,6 +267,7 @@ async function main(): Promise<void> {
       titulo: '',
       categoriaId: '',
       categoriaNombre: '',
+      ubicacionManual,
       comuna: 'Temuco',
       estadoInicial: '',
       estadoConfirmado: '',
@@ -263,7 +287,9 @@ async function main(): Promise<void> {
 
   try {
     console.log('============================================================');
-    console.log(`Iniciando prueba E2E de ciclo de vida de incidente (#158)`);
+    console.log(
+      `Iniciando prueba E2E de ciclo de vida de incidente (#158, #352)`,
+    );
     console.log(`API Gateway Base URL: ${apiBaseUrl}`);
     console.log(`Identificador de corrida: ${runTag}`);
     console.log('============================================================\n');
@@ -279,44 +305,60 @@ async function main(): Promise<void> {
     const loginUrl = buildEndpointUrl(apiBaseUrl, 'auth/login');
     const registerUrl = buildEndpointUrl(apiBaseUrl, 'auth/register');
 
-    // 1. Autenticar Ciudadano (o registrarlo si aún no existe en el entorno)
-    let citizenLoginRes = await client.post(loginUrl, {
+    // Registrar una cuenta única para esta corrida y rechazar el duplicado
+    const registrationPayload = {
+      nombre: registeredCitizenName,
       email: citizenEmail,
       password: citizenPassword,
-    });
-
-    if (citizenLoginRes.status === 401 && autoRegisterCitizen) {
-      const registerRes = await client.post(registerUrl, {
-        nombre: citizenName,
-        email: citizenEmail,
-        password: citizenPassword,
-        telefono: '+56911112222',
-      });
-
-      recordCheck(
-        '01-A',
-        'Registro automático de cuenta Ciudadano de prueba',
-        'POST',
-        '/api/v1/auth/register',
-        registerUrl,
-        registerRes.status === 409 ? 409 : 201,
-        registerRes,
-        () => ({
-          email: citizenEmail,
-          status: registerRes.status,
-        }),
-      );
-
-      citizenLoginRes = await client.post(loginUrl, {
-        email: citizenEmail,
-        password: citizenPassword,
-      });
-    }
-
+      telefono: '+56911112222',
+    };
+    const registerRes = await client.post(registerUrl, registrationPayload);
     let citizenToken = '';
     let citizenId = '';
     let citizenRoles: string[] = [];
 
+    recordCheck(
+      '00',
+      'Registro de una cuenta Ciudadano nueva para esta ejecución',
+      'POST',
+      '/api/v1/auth/register',
+      registerUrl,
+      201,
+      registerRes,
+      () => {
+        citizenId = registerRes.data?.id;
+        assertCondition(
+          UUID_REGEX.test(citizenId),
+          `El registro no devolvió un UUID válido: ${citizenId}`,
+        );
+        assertCondition(
+          registerRes.data?.email === citizenEmail,
+          'El correo del usuario registrado no coincide con el enviado',
+        );
+        return { ciudadanoId: citizenId, email: citizenEmail };
+      },
+    );
+
+    const duplicateRegisterRes = await client.post(
+      registerUrl,
+      registrationPayload,
+    );
+    recordCheck(
+      '00-A',
+      'Rechazo del registro repetido con el mismo correo electrónico',
+      'POST',
+      '/api/v1/auth/register',
+      registerUrl,
+      409,
+      duplicateRegisterRes,
+      () => ({ email: citizenEmail }),
+    );
+
+    // Iniciar sesión con la cuenta recién registrada
+    const citizenLoginRes = await client.post(loginUrl, {
+      email: citizenEmail,
+      password: citizenPassword,
+    });
     recordCheck(
       '01',
       'Autenticación real de usuario con rol CIUDADANO',
@@ -334,12 +376,16 @@ async function main(): Promise<void> {
         const jwtPayload = decodeJwtPayload(citizenToken);
         const userObj =
           citizenLoginRes.data?.usuario ?? citizenLoginRes.data?.user;
-        citizenId = userObj?.id ?? jwtPayload.sub ?? '';
+        const loginCitizenId = userObj?.id ?? jwtPayload.sub ?? '';
         citizenRoles = userObj?.roles ?? jwtPayload.roles ?? [];
 
         assertCondition(
-          UUID_REGEX.test(citizenId),
-          `El id del Ciudadano no es un UUID válido: ${citizenId}`,
+          UUID_REGEX.test(loginCitizenId),
+          `El id del Ciudadano no es un UUID válido: ${loginCitizenId}`,
+        );
+        assertCondition(
+          loginCitizenId === citizenId,
+          'El id del usuario autenticado no coincide con el usuario recién registrado',
         );
         assertCondition(
           citizenRoles.includes('CIUDADANO'),
@@ -347,8 +393,61 @@ async function main(): Promise<void> {
         );
 
         return {
-          ciudadanoId: citizenId,
+          ciudadanoId: loginCitizenId,
           roles: citizenRoles,
+        };
+      },
+    );
+
+    // Actualizar y consultar el perfil usando el token de la cuenta creada
+    const perfilUrl = buildEndpointUrl(apiBaseUrl, 'usuarios/me');
+    const updateProfileRes = await client.patch(
+      perfilUrl,
+      { nombre: updatedCitizenName, telefono: updatedCitizenPhone },
+      { headers: { Authorization: `Bearer ${citizenToken}` } },
+    );
+    recordCheck(
+      '01-A',
+      'Actualización del nombre y teléfono del perfil autenticado',
+      'PATCH',
+      '/api/v1/usuarios/me',
+      perfilUrl,
+      200,
+      updateProfileRes,
+      () => ({
+        nombre: updateProfileRes.data?.nombre,
+        telefono: updateProfileRes.data?.telefono,
+      }),
+    );
+
+    const getProfileRes = await client.get(perfilUrl, {
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    });
+    recordCheck(
+      '01-B',
+      'Consulta del perfil confirmando los cambios persistidos',
+      'GET',
+      '/api/v1/usuarios/me',
+      perfilUrl,
+      200,
+      getProfileRes,
+      () => {
+        assertCondition(
+          getProfileRes.data?.id === citizenId,
+          'El perfil consultado no corresponde al usuario autenticado',
+        );
+        assertCondition(
+          getProfileRes.data?.nombre === updatedCitizenName,
+          'El nombre actualizado no se persistió en el perfil',
+        );
+        assertCondition(
+          getProfileRes.data?.telefono === updatedCitizenPhone,
+          'El teléfono actualizado no se persistió en el perfil',
+        );
+        return {
+          ciudadanoId: getProfileRes.data?.id,
+          nombre: getProfileRes.data?.nombre,
+          telefono: getProfileRes.data?.telefono,
         };
       },
     );
@@ -457,7 +556,7 @@ async function main(): Promise<void> {
     // 4. Crear incidente como Ciudadano
     const tituloIncidente = `Luminaria apagada sector universitario [${runTag}]`;
     const descripcionIncidente =
-      'Reporte automatizado E2E (#158) para verificar creación, transición de estado e historial.';
+      'Reporte automatizado E2E (#158, #352) para verificar creación, transición de estado e historial.';
     const incidentesUrl = buildEndpointUrl(apiBaseUrl, 'incidentes');
 
     const createIncidenteRes = await client.post(
@@ -467,14 +566,7 @@ async function main(): Promise<void> {
         descripcion: descripcionIncidente,
         categoriaId,
         usuarioReportaId: citizenId,
-        ubicacion: {
-          latitud: -38.7359,
-          longitud: -72.5904,
-          direccionReferencia: 'Av. Alemania 0211, Campus Norte',
-          comuna: 'Temuco',
-          region: 'La Araucanía',
-          sector: 'Centro',
-        },
+        ubicacion: ubicacionManual,
       },
       {
         headers: { Authorization: `Bearer ${citizenToken}` },
@@ -624,6 +716,51 @@ async function main(): Promise<void> {
       },
     );
 
+    const notificacionesUrl = buildEndpointUrl(apiBaseUrl, 'notificaciones');
+    const getNotificacionesRes = await client.get(notificacionesUrl, {
+      headers: { Authorization: `Bearer ${citizenToken}` },
+    });
+    recordCheck(
+      '07-A',
+      'Consulta de la notificación generada por el cambio de estado del incidente reportado',
+      'GET',
+      '/api/v1/notificaciones',
+      notificacionesUrl,
+      200,
+      getNotificacionesRes,
+      () => {
+        assertCondition(
+          Array.isArray(getNotificacionesRes.data),
+          'La consulta de notificaciones no devolvió un arreglo',
+        );
+        const notificacion = getNotificacionesRes.data.find(
+          (item: {
+            usuarioId?: string;
+            incidenteId?: string;
+            mensaje?: string;
+          }) =>
+            item?.usuarioId === citizenId && item?.incidenteId === incidenteId,
+        );
+        assertCondition(
+          Boolean(notificacion),
+          `No se encontró una notificación para el incidente ${incidenteId} dirigida al usuario ${citizenId}`,
+        );
+        const mensajeEsperado =
+          `Tu incidente "${tituloIncidente}" cambió de estado de "Nuevo" a "En revisión". ` +
+          `Observación: ${observacionAdmin}`;
+        assertCondition(
+          notificacion.mensaje === mensajeEsperado,
+          'El mensaje de la notificación no coincide con el cambio de estado del incidente',
+        );
+        return {
+          notificacionId: notificacion.id,
+          usuarioId: notificacion.usuarioId,
+          incidenteId: notificacion.incidenteId,
+          mensaje: notificacion.mensaje,
+        };
+      },
+    );
+
     // 7. Consultar el incidente para comprobar su estado confirmado
     const getIncidenteConfirmadoRes = await client.get(incidenteDetalleUrl, {
       headers: { Authorization: `Bearer ${citizenToken}` },
@@ -648,9 +785,22 @@ async function main(): Promise<void> {
           estadoConfirmado === 'En revisión',
           `El estado persistido al consultar el incidente es "${estadoConfirmado}" en lugar de "En revisión"`,
         );
+        const ubicacion = getIncidenteConfirmadoRes.data?.ubicacion;
+        for (const [campo, valorEsperado] of Object.entries(ubicacionManual)) {
+          const valorActual = ubicacion?.[campo];
+          const coincide =
+            typeof valorEsperado === 'number'
+              ? Number(valorActual) === valorEsperado
+              : valorActual === valorEsperado;
+          assertCondition(
+            coincide,
+            `La ubicación persistida no coincide en "${campo}": ${valorActual}`,
+          );
+        }
         return {
           incidenteId,
           estadoConfirmado,
+          ubicacion,
         };
       },
     );
