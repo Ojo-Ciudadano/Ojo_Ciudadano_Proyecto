@@ -219,6 +219,8 @@ export function IncidenteDetallePage() {
     cargando,
     error,
     noEncontrado,
+    actualizando,
+    errorActualizacion,
     reintentar,
     actualizarEstadoConfirmado,
     actualizarAsignacionConfirmada,
@@ -273,6 +275,30 @@ export function IncidenteDetallePage() {
         ) : incidente ? (
           <>
             <DatosIncidente incidente={incidente} />
+            {actualizando && (
+              <p role="status" aria-live="polite">
+                Actualizando información del incidente…
+              </p>
+            )}
+
+            {errorActualizacion && (
+              <div className="gestion-error" role="alert">
+                <p>{errorActualizacion.mensaje}</p>
+
+                {errorActualizacion.permiteReintentar && (
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--primary"
+                    onClick={() => void recargarDetalle()}
+                    disabled={actualizando}
+                  >
+                    {actualizando
+                      ? 'Actualizando…'
+                      : 'Reintentar actualización'}
+                  </button>
+                )}
+              </div>
+            )}
 
             {esAdmin && (
               <>
