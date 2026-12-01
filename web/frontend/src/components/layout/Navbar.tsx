@@ -90,7 +90,11 @@ export function Navbar({ noLeidas }: NavbarProps) {
         </div>
       )}
 
-      <div className="ws-user">
+      <RouterLink
+        to="/perfil"
+        className={`ws-user ${isActivePath('/perfil') ? 'active' : ''}`}
+        aria-label="Ir a mi perfil"
+      >
         <div className="avatar">
           {user?.nombre
             ? user.nombre.charAt(0).toUpperCase()
@@ -101,7 +105,7 @@ export function Navbar({ noLeidas }: NavbarProps) {
           <strong>{user?.nombre || 'Usuario'}</strong>
           <span>{roleLabel}</span>
         </div>
-      </div>
+      </RouterLink>
 
       <button className="web-logout" onClick={handleLogout}>
         Cerrar sesión

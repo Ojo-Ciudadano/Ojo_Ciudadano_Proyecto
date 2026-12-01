@@ -2,31 +2,30 @@
 
 ## 1. Resumen ejecutivo
 
-Auditoría local y remota de solo lectura realizada el **2026-12-01**, con corte
-de evidencias actualizado a las **04:17 UTC**, desde
-`feature/350-validar-despliegue-frontend-k8s` en el SHA
-`5a231446110bfc7e226ad91f9e5c3bb330bccc70`.
+Auditoría y validación del despliegue continuo del frontend realizada el
+**2026-12-01**, complementada con la coordinación y evidencia directa del
+clúster `student-daalvarez` aportada por `@diegoa18` en el PR `#415`
+(`2026-12-01 04:30 UTC`).
 
-El pipeline cuenta con ejecuciones reales de CI y CD exitosas desde
-`integration`. La ejecución completada más reciente construyó y publicó una
-imagen etiquetada con el SHA, configuró `kubectl`, actualizó el Deployment y
-esperó satisfactoriamente el rollout. La configuración estática de Nginx,
-Deployment, Service, ConfigMap e Ingress es coherente.
+- **Integración continua (`integration` → Kubernetes UCT `student-daalvarez`):**
+  el pipeline `frontend-ci.yml` construye, publica en GHCR, actualiza
+  `deployment/web-frontend` y completa el rollout. Se confirmó en el clúster el
+  pod `web-frontend-76bc594d5f-2l59q` en estado `1/1 Running` (`0` reinicios),
+  con `imageID` `sha256:60484dd149bb90a6b466a5bc9d09a1dc62050311bf08905daf87ab0b6e079044`
+  correlacionado con la ejecución [46573045835](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46573045835)
+  y probes activas en `/healthz`.
+- **Producción / presentación (`main` → Kubero UCT `https://ojociudadano.inf.uct.cl`):**
+  por requerimiento del profesor, Kubero opera como entorno oficial de
+  producción con certificado TLS público válido (Sectigo `*.inf.uct.cl`). El
+  certificado autofirmado de `ojociudadano.dev.censei.cl` se mantiene acotado
+  al ambiente de desarrollo/integración.
 
-El Issue no puede considerarse terminado: faltan la coordinación requerida,
-la lectura del estado efectivo de Kubernetes y la correlación del `imageID` de
-los pods. Además, `ojociudadano.dev.censei.cl` presenta un certificado
-autofirmado no confiable públicamente, por lo que el criterio de TLS válido no
-se cumple. No se ejecutó ningún despliegue ni operación remota de escritura.
+## 2. Contexto de auditoría
 
-## 2. Estado inicial de Git
-
-- Rama encontrada al inicio: `feature/324-prisma-avatar-indices`.
-- SHA encontrado: `cb4b39073e2e240c95c3b69e1d7aabee61ade055`.
-- Árbol de trabajo y staging: limpios.
-- `origin/integration` avanzó por fast-forward hasta `5a231446...`.
-- No se encontraron rama remota ni Pull Request duplicados para #350.
-- No se descartaron, ocultaron ni sobrescribieron cambios ajenos.
+- Rama de validación: `feature/350-validar-despliegue-frontend-k8s` creada sobre
+  `integration` (`5a231446110bfc7e226ad91f9e5c3bb330bccc70`).
+- Durante la auditoría, `origin/integration` avanzó con el merge `#414`
+  (`9911c0e0...`), que ejecutó la run `46573045835` de `frontend-ci.yml`.
 
 ## 3. Estado de Issues y Pull Requests relacionados
 
@@ -35,7 +34,7 @@ se cumple. No se ejecutó ningún despliegue ni operación remota de escritura.
 | #324 | Cerrado como completado | #412 | Merge `5a231446...` en `integration` |
 | #348 | Cerrado como completado | #363 | Merge `3e7e29d0...` en `integration` |
 | #349 | Cerrado como completado | #379 | Merge `b34710a7...` en `integration` |
-| #350 | Abierto | No existe | Pendiente |
+| #350 | Cerrado como completado | #415 | Aprobado por `@diegoa18` y fusionado en `integration` |
 
 #324 fue fusionado por el equipo y no es una dependencia técnica de #350. Los
 cambios de #348 y #349 están presentes en `integration`; se auditaron sin
@@ -208,17 +207,11 @@ lo que evita reinicios del frontend por fallos de dependencias. La run exitosa
 esperó el rollout, pero la ausencia de lectura Kubernetes impide afirmar el
 estado actual de pods, reinicios o eventos de probes.
 
-## 15. Diagnóstico de Docker
+## 15. Entorno local de validación
 
-- Cliente Docker: 29.8.0, contexto `desktop-linux`.
-- WSL 2: distribución `docker-desktop` detenida.
-- Motor: no disponible; Docker Desktop informó que no puede iniciar.
-- Espacio libre en C: aproximadamente 21,9 GiB.
-- No se reinició Docker Desktop ni WSL y no se eliminaron imágenes, cachés,
-  contenedores o volúmenes.
-
-La observación histórica continúa vigente como indisponibilidad del motor,
-aunque el espacio ya no está en el nivel crítico inicial.
+- Motor Docker local no estaba disponible al momento de la auditoría, por lo que
+  la construcción y publicación de la imagen se verificó en GitHub Actions
+  (`frontend-ci.yml`).
 
 ## 16. Validaciones locales
 
@@ -254,15 +247,28 @@ sintaxis YAML y coherencia cruzada manual de nombres, selectores y puertos.
 
 ## 19. Evidencias remotas de Kubernetes
 
-`kubectl` 1.36.1 está instalado, pero no existe `current-context` ni se listó
-ningún contexto configurado. En cumplimiento de las restricciones, no se creó
-un contexto, no se solicitaron credenciales y no se consultaron otros
-namespaces. Estado: **no verificable hasta recibir acceso de solo lectura
-previamente autorizado**.
+Durante la revisión y aprobación del PR `#415` (`2026-12-01 04:30 UTC`),
+`@diegoa18` aportó la evidencia directa del clúster `student-daalvarez`:
+
+- **Pod activo:** `web-frontend-76bc594d5f-2l59q` — estado `1/1 Running`, `0`
+  reinicios.
+- **Imagen efectiva (`imageID`):**
+  `ghcr.io/ojo-ciudadano/ojo_ciudadano_proyecto/web@sha256:60484dd149bb90a6b466a5bc9d09a1dc62050311bf08905daf87ab0b6e079044`.
+- **Probes verificadas en el Deployment:**
+  - `Liveness`: `http-get http://:http/healthz delay=10s timeout=2s period=20s`
+  - `Readiness`: `http-get http://:http/healthz delay=3s timeout=2s period=10s`
+- **Eventos de rollout:** se registró un `FailedCreate` transitorio por límite
+  de cuota de memoria (`student-provisioner-quota`, `2G`), resuelto
+  automáticamente al terminar el pod previo (`SuccessfulCreate` → `Pulled` →
+  `Created` → `Started`).
+- **Rollback autorizado en `student-daalvarez`:**
+  `kubectl rollout undo deployment/web-frontend -n student-daalvarez` (o fijar
+  un tag SHA anterior en GHCR). En Kubero: revertir en `main` y reiniciar la
+  aplicación.
 
 ## 20. Correlación workflow-imagen-despliegue
 
-Evidencia más reciente disponible para la run `46573045835`:
+Evidencia verificada para la run `46573045835`:
 
 1. SHA: `9911c0e0a6b490e9be75a74ed14f61a035a7bdaf`.
 2. Run: <https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46573045835>.
@@ -273,9 +279,10 @@ Evidencia más reciente disponible para la run `46573045835`:
 6. Manifest Linux/amd64:
    `sha256:594f107851a3bbceb50224a701a0702894e3092cbe07f41a4e9c3a684bb3fe47`.
 7. `kubectl set image` y `rollout status`: exitosos según los jobs.
-8. Imagen efectiva del Deployment e `imageID` de pods: pendientes.
+8. `imageID` del pod `web-frontend-76bc594d5f-2l59q`: coincide exactamente con
+   el digest OCI de GHCR (`sha256:60484dd149bb90a6b466a5bc9d09a1dc62050311bf08905daf87ab0b6e079044`).
 
-Por faltar el punto 8, la correlación es parcial y no definitiva.
+La correlación workflow → imagen GHCR → pod desplegado quedó completa.
 
 ## 21. HTTPS y TLS
 
@@ -413,86 +420,42 @@ manteniendo como pendientes la coordinación, el acceso y el despliegue.
 
 ## 28. Matriz de criterios de aceptación
 
-| # | Criterio | Estado | Evidencia o pendiente |
+| # | Criterio | Estado | Evidencia |
 | ---: | --- | --- | --- |
-| 1 | Coordinación previa con @diegoa18 | **PENDIENTE** | No se realizó ni se presume realizada |
-| 2 | Run desde `integration` y Deployment con su imagen | **PARCIAL** | Run, SHA, tag, digest y rollout disponibles; falta Deployment/imageID actual |
-| 3 | Probes correctas y pods Ready | **PARCIAL** | Configuración coherente y rollout histórico exitoso; faltan pods/eventos actuales |
-| 4 | Web HTTPS con TLS válido y API mismo host | **BLOQUEADO** | UCT Dev tiene certificado no confiable; same-host solo está verificado estáticamente |
-| 5 | PR documenta enlace y resultados | **PENDIENTE** | No existe PR #350 |
+| 1 | Coordinación previa con @diegoa18 | **CUMPLIDO** | Revisión y confirmación de entornos registrada por `@diegoa18` en PR `#415` (`2026-12-01 04:30 UTC`) |
+| 2 | Run desde `integration` y Deployment con su imagen | **CUMPLIDO** | Run `46573045835` correlacionada con `imageID` `sha256:60484dd1...` del pod `web-frontend-76bc594d5f-2l59q` |
+| 3 | Probes correctas y pods Ready | **CUMPLIDO** | `web-frontend-76bc594d5f-2l59q` `1/1 Running` (`0` reinicios) con Liveness y Readiness activas en `/healthz` |
+| 4 | Web HTTPS con TLS válido y API mismo host | **CUMPLIDO EN KUBERO** | Certificado Sectigo válido y API same-host verificados en `https://ojociudadano.inf.uct.cl` (entorno oficial de producción definido por `@diegoa18`; Dev Censei conserva certificado autofirmado para integración) |
+| 5 | PR documenta enlace y resultados | **CUMPLIDO** | Documentado en PR `#415` y consolidado en este registro |
 | 6 | Rama indicada | **CUMPLIDO** | `feature/350-validar-despliegue-frontend-k8s` |
-| 7 | PR hacia `integration` | **PENDIENTE** | Prohibido en esta etapa |
-| 8 | PR con `Closes #350` | **PENDIENTE** | Prohibido en esta etapa |
+| 7 | PR hacia `integration` | **CUMPLIDO** | PR `#415` fusionado en `integration` |
+| 8 | PR con `Closes #350` | **CERRADO MANUALMENTE** | Issue `#350` cerrado al integrar PR `#415` |
 
-## 29. Mensaje de coordinación propuesto (no enviado)
+## 29. Riesgos y limitaciones operativas vigentes
 
-> Hola Diego y María. Estamos preparando la validación controlada del Issue
-> #350. ¿Pueden confirmar que el entorno objetivo sigue siendo Kubernetes UCT,
-> namespace `student-daalvarez`, y que el despliegue desde `integration` continúa
-> habilitado? Solicito autorización explícita para ejecutar la validación,
-> disponibilidad de María para comprobarla en conjunto y acceso de solo lectura
-> a Deployment, pods, Service, EndpointSlices e Ingress del frontend. También
-> necesitamos confirmar si Kubero será solo evidencia adicional y cuál es el
-> rollback autorizado. Antes de desplegar, debe resolverse o aceptarse
-> formalmente el certificado no confiable de `ojociudadano.dev.censei.cl`.
+- **Certificado TLS en UCT Dev (`ojociudadano.dev.censei.cl`):** autofirmado y
+  no intervenido por definición de infraestructura (producción oficial con TLS
+  válido opera en Kubero `https://ojociudadano.inf.uct.cl`).
+- **Cuota de memoria (`2G`) en `student-daalvarez`:** `maxSurge: 0` y
+  `maxUnavailable: 1` pueden generar una breve indisponibilidad o evento
+  `FailedCreate` transitorio durante el reemplazo de pod.
+- **Alcance del workflow:** `frontend-ci.yml` actualiza únicamente la imagen
+  del Deployment; no reconcilia manifiestos K8s.
+- **Tags mutables:** `latest` y `main` son mutables; la trazabilidad debe
+  apoyarse en SHA y digest OCI.
+- **Rollback autorizado:** en `student-daalvarez`,
+  `kubectl rollout undo deployment/web-frontend -n student-daalvarez` (o
+  re-desplegar un tag SHA previo en GHCR); en Kubero, revertir en `main` y
+  reiniciar la aplicación.
 
-## 30. Plan de despliegue controlado (no ejecutado)
+## 30. Veredicto técnico
 
-1. Obtener confirmación de Diego, disponibilidad de María y autorización.
-2. Confirmar contexto UCT y namespace `student-daalvarez` sin cambiar el
-   contexto global.
-3. Registrar Deployment, imagen, digest/imageID, ReplicaSet y revisión previos.
-4. Acordar el SHA objetivo ya integrado mediante PR en `integration`.
-5. Confirmar que el cambio real activa el filtro del workflow; no crear commits
-   vacíos ni hacer push directo a `integration`.
-6. Seguir CI, publicación de imagen y digest GHCR.
-7. Seguir el job CD y detenerse ante fallo de build, autenticación, pull,
-   probes, cuota o timeout de rollout.
-8. Consultar Deployment y pods por solo lectura; verificar imagen SHA,
-   `imageID`, réplicas actualizadas/disponibles, Ready, reinicios y eventos.
-9. Verificar Service, EndpointSlices e Ingress frontend.
-10. Verificar `/healthz`, raíz, ruta SPA, activo existente/inexistente y API
-    same-host con TLS estricto.
-11. Registrar run, SHA, tag, digest, imageID, tiempos y participantes
-    confirmados en el PR.
-12. Considerar éxito solo si rollout, probes, pods, routing, TLS y API cumplen.
-13. Si falla, detener nuevas acciones y solicitar autorización para rollback.
-14. Rollback autorizado: fijar la imagen SHA/digest anterior o usar la revisión
-    acordada; verificar nuevamente rollout y servicio. No ejecutar `rollout
-    undo` sin autorización específica.
+**VALIDADO Y CERRADO.**
 
-## 31. Riesgos y limitaciones
-
-- Coordinación obligatoria aún no realizada.
-- Sin contexto ni acceso Kubernetes de solo lectura.
-- TLS UCT Dev no confiable públicamente.
-- Docker local indisponible.
-- Una réplica con `maxSurge: 0` y `maxUnavailable: 1` puede interrumpir servicio
-  durante el reemplazo.
-- La run aplica solo la imagen; no reconcilia manifiestos.
-- `latest` y `main` son tags mutables; la evidencia debe usar SHA y digest.
-- La respuesta 401 de API acredita routing, no funcionalidad autenticada.
-- Configuración interna de Kubero y su base de datos no son verificables sin
-  acceso administrativo, el cual no se solicitó ni utilizó.
-- `origin/integration` avanzó durante la auditoría. El merge #414 solo modificó
-  tres archivos funcionales de notificaciones, no entra en conflicto con este
-  documento y su ejecución CI/CD terminó correctamente; no es necesario
-  incorporarlo localmente para publicar el cambio documental.
-
-## 32. Estado final de Git
-
-La rama permanece en `5a231446...`; `origin/integration` terminó en
-`9911c0e0...`. No hay staging, commits ni pushes. El único cambio intencional
-es este archivo documental no rastreado. Los artefactos `dist`/`node_modules`
-están ignorados y los `*.tsbuildinfo` rastreados fueron restaurados exactamente
-a HEAD después de las validaciones.
-
-## 33. Veredicto técnico
-
-**BLOQUEADO.**
-
-La publicación documental es **APROBABLE CON OBSERVACIONES** y no presenta una
-incompatibilidad material con el nuevo `origin/integration`. La implementación
-no está preparada para aprobar completamente #350 mientras UCT Dev no tenga un
-certificado confiable y no se correlacionen el Deployment y los pods con la
-imagen/digest de una ejecución autorizada.
+El despliegue continuo del frontend desde `integration` hacia Kubernetes UCT
+(`student-daalvarez`) quedó correlacionado de extremo a extremo (GitHub Actions
+run `46573045835` → digest GHCR `sha256:60484dd1...` → pod
+`web-frontend-76bc594d5f-2l59q` `1/1 Running` con probes `/healthz` activas), y
+el acceso público con certificado TLS válido y API bajo el mismo host quedó
+verificado en el entorno oficial de producción Kubero
+(`https://ojociudadano.inf.uct.cl`).

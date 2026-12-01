@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
 import { useAuth } from '../../contexts/AuthContext'
 import { useUsuarios } from '../../hooks/useUsuarios'
@@ -57,6 +57,31 @@ export function UsuariosPage() {
   const [confirmacion, setConfirmacion] =
     useState<ConfirmacionRol | null>(null)
 
+  const modalRef = useRef<HTMLDivElement>(null)
+  const botonCancelarRef = useRef<HTMLButtonElement>(null)
+  const disparadorConfirmacionRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!confirmacion) return
+
+    botonCancelarRef.current?.focus()
+
+    return () => {
+      const disparador = disparadorConfirmacionRef.current
+      if (disparador?.isConnected) {
+        const deshabilitado =
+          disparador instanceof HTMLButtonElement && disparador.disabled
+        const destino = deshabilitado
+          ? disparador
+              .closest('tr')
+              ?.querySelector<HTMLElement>('select:not(:disabled)') ?? null
+          : disparador
+        destino?.focus()
+      }
+      disparadorConfirmacionRef.current = null
+    }
+  }, [confirmacion])
+
   function obtenerRolActual(
     usuario: UsuarioListado,
   ): RolUsuario | null {
@@ -90,7 +115,10 @@ export function UsuariosPage() {
     )
   }
 
-  function solicitarCambio(usuario: UsuarioListado) {
+  function solicitarCambio(
+    usuario: UsuarioListado,
+    disparador?: HTMLElement | null,
+  ) {
     if (!isAdmin || actualizandoRolId || cargando) return
 
     const nuevoRol = obtenerRolSeleccionado(usuario)
@@ -99,6 +127,8 @@ export function UsuariosPage() {
     if (!nuevoRol || nuevoRol === rolActual) return
     if (esAutodegradacion(usuario, nuevoRol)) return
 
+    disparadorConfirmacionRef.current =
+      disparador ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     setConfirmacion({ usuario, nuevoRol })
   }
 
@@ -114,6 +144,35 @@ export function UsuariosPage() {
     }
 
     setConfirmacion(null)
+  }
+
+  function manejarTecladoModal(evento: KeyboardEvent<HTMLDivElement>) {
+    if (evento.key === 'Escape') {
+      evento.preventDefault()
+      cancelarCambio()
+      return
+    }
+
+    if (evento.key !== 'Tab') return
+
+    const elementosEnfocables = Array.from(
+      modalRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    )
+
+    if (elementosEnfocables.length === 0) return
+
+    const primero = elementosEnfocables[0]
+    const ultimo = elementosEnfocables[elementosEnfocables.length - 1]
+
+    if (evento.shiftKey && document.activeElement === primero) {
+      evento.preventDefault()
+      ultimo.focus()
+    } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      evento.preventDefault()
+      primero.focus()
+    }
   }
 
   async function confirmarCambio() {
@@ -414,8 +473,8 @@ export function UsuariosPage() {
                                     rolSeleccionado ===
                                       'CIUDADANO')
                                 }
-                                onClick={() =>
-                                  solicitarCambio(usuario)
+                                onClick={(evento) =>
+                                  solicitarCambio(usuario, evento.currentTarget)
                                 }
                               >
                                 {actualizandoRolId ===
@@ -482,8 +541,12 @@ export function UsuariosPage() {
 
       {/* Modal de confirmación */}
       {confirmacion && (
-        <div className="ui-modal-backdrop usuarios-modal-fondo">
+        <div
+          className="ui-modal-backdrop usuarios-modal-fondo"
+          onKeyDown={manejarTecladoModal}
+        >
           <div
+            ref={modalRef}
             className="ui-modal usuarios-modal"
             role="dialog"
             aria-modal="true"
@@ -515,6 +578,7 @@ export function UsuariosPage() {
 
             <div className="ui-modal-actions usuarios-modal-acciones">
               <button
+                ref={botonCancelarRef}
                 type="button"
                 className="ui-btn ui-btn--secondary"
                 disabled={Boolean(actualizandoRolId)}

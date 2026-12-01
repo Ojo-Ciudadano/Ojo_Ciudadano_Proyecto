@@ -68,6 +68,8 @@ async function descargar(entrada: Entrada) {
       entrada.consumidores.size > 0
   }
 
+  let urlARevocar: string | null = null
+
   if (!sigueVigente()) return
   try {
     const archivo = await obtenerArchivoEvidencia(entrada.evidencia, intento.signal)
@@ -77,7 +79,7 @@ async function descargar(entrada: Entrada) {
       error: null,
       cargando: false,
     }
-    if (urlAnterior) URL.revokeObjectURL(urlAnterior)
+    urlARevocar = urlAnterior
   } catch (error) {
     if (!sigueVigente()) return
     entrada.resultado = {
@@ -88,6 +90,7 @@ async function descargar(entrada: Entrada) {
   }
 
   notificar(entrada)
+  if (urlARevocar) URL.revokeObjectURL(urlARevocar)
 }
 
 export function consultarFotografia(recurso: Recurso) {

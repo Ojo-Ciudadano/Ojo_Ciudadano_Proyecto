@@ -71,9 +71,28 @@
   margin-top: auto;
   padding: 14px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 3px solid transparent;
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--white);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ws-user:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ws-user.active {
+  background: rgba(255, 255, 255, 0.09);
+  border-left-color: var(--orange);
+}
+
+.ws-user:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
 }
 
 .ws-user .avatar {
