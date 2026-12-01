@@ -21,7 +21,23 @@ Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones 
 - Frontend CI: no tuvo ejecución previa al merge. La ausencia no representa una falla ni una omisión posterior verificable, sino una limitación histórica del pipeline.
 - Conclusión: el estado de la revisión cruzada sigue válido y aprobatorio; no se detectaron observaciones nuevas ni comentarios abiertos desde la revisión anterior.
 
-## Revisión actualizada — 30 de noviembre de 2026
+## Revisión actualizada — 1 de diciembre de 2026 (cierre de `integration`)
+
+Actualización posterior al corte histórico del 30 de noviembre para reflejar el estado real de los PRs en `integration`:
+
+- **PRs marcados previamente como «Abiertos / No fusionar aún» ya fueron integrados en `integration`:**
+  - `#388`, `#389`, `#393` y `#398` (móvil Android, integrados el 30 de noviembre).
+  - `#400` (`#337`, selector de ubicación GPS/manual, fusionado tras 4 rondas de revisión).
+  - `#401` (`#318`, filtros ciudadano, aprobado tras correcciones por `martinchinaski`, con `Closes #318` y `frontend-ci` en verde).
+- **PRs posteriores del Sprint 3 integrados en `integration` (`#402`–`#435`):**
+  - **Backend / Infraestructura:** `#403` (puertos HTTP Gateway, cierre POST notificaciones, 32 comunas y cancelación Axios), `#406` (`kubero-main.yml` para producción en Kubero UCT), `#408` (`#322` seed mapa con 34 incidentes), `#412` (`#324` Prisma `Usuario.avatar` e índices), `#413` (`#325` API perfil, avatar y contraseña), `#415` (`#350` validación despliegue frontend K8s), `#421` (`#352` E2E registro/perfil/ubicación/notificaciones), `#425` (`#358` documentación API Sprint 3 y despliegue), `#427` (`#353` E2E filtros y permisos), `#432` (`#347` colección Postman Sprint 3).
+  - **Plataforma Web:** `#409` (`#328` polling y contador notificaciones), `#411` (`#323` pruebas Vitest mapa), `#414` (`#329` vista notificaciones), `#416` (`#330` validaciones registro), `#417` (`#326` perfil web), `#418` (`#339` visor de evidencias), `#419` (`#331` integración registro), `#420` (`#340` estabilización carga de fotografías), `#424` (`#343` diseño responsivo), `#426` (`#338` ubicación manual en mapa), `#428` (`#344` revisión visual), `#430` (`#341` pruebas Vitest ubicación/visor), `#431` (`#422` reutilización de descargas autenticadas de evidencias), `#433` (`#429` etiquetas accesibles en Login), `#434` (`#345` gestión de usuarios admin), `#435` (`#346` actualización de detalle de incidente admin).
+  - **Móvil Android:** `#404`, `#410` (`#309`, `#310`).
+- **Observación de gobernanza registrada para mejora continua:** durante el cierre del Sprint 3 se detectaron dos auto-merges sin aprobación formal (`#417`, `#419`) y aprobaciones sin checklist explícito; las incidencias técnicas resultantes (como `PerfilPage`/enlace `/perfil`, teclado con zoom en el visor y consistencia documental) se corrigieron mediante PR dedicado sobre `integration`, y se recomienda activar *Branch Protection* en `integration` exigiendo al menos una revisión `APPROVED`.
+
+---
+
+## Revisión histórica — 30 de noviembre de 2026 (corte anterior)
 
 - Los PRs #381, #385 y #386, antes abiertos, ahora están fusionados. #381 y #386 tienen aprobación formal registrada; #385 no tiene una revisión formal registrada.
 - #387, #390, #391 y #392 también se fusionaron sin una revisión formal registrada.
@@ -75,18 +91,18 @@ Este es un registro retrospectivo de ramas base, vínculos a Issues, revisiones 
 | [#385](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/385) | #278, #280 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#386](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/386) | #304 | Fusionado | Sí | N/A (rutas) | N/A (rutas) |
 | [#387](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/387) | #302 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#388](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/388) | #286 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#389](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/389) | #283, #284 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#388](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/388) | #286 | Fusionado (30-nov) | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#389](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/389) | #283, #284 | Fusionado (30-nov) | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#390](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/390) | #296 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#391](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/391) | #294 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
 | [#392](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/392) | #298 | Fusionado | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#393](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/393) | #305 | Abierto | Cambios solicitados | N/A (rutas) | N/A (rutas) |
+| [#393](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/393) | #305 | Fusionado (30-nov) | Cambios solicitados previos | N/A (rutas) | N/A (rutas) |
 | [#395](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/395) | #320 | Fusionado | Aprobada | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46334095778) |
 | [#396](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/396) | #394 | Fusionado | Aprobada tras correcciones | [Éxito tras corrección](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46340937256) | N/A (rutas) |
 | [#397](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/397) | #321 | Fusionado | Aprobada | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46343082881) |
-| [#398](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/398) | #306 | Abierto | No encontrada | N/A (rutas) | N/A (rutas) |
-| [#400](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/400) | #337 | Abierto | Cambios solicitados | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46363966604) |
-| [#401](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/401) | #318 | Abierto | Cambios solicitados | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46370804053) |
+| [#398](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/398) | #306 | Fusionado (30-nov) | No encontrada | N/A (rutas) | N/A (rutas) |
+| [#400](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/400) | #337 | Fusionado (1-dic) | Aprobada tras 4 rondas (`Kurainek`) | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46363966604) |
+| [#401](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/401) | #318 | Fusionado (1-dic) | Aprobada tras correcciones (`martinchinaski`) | N/A (rutas) | [Éxito en el PR](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46370804053) |
 
 ## Fallos, observaciones y pendientes
 
