@@ -11,6 +11,7 @@ import { IncidenteDetallePage } from './pages/incidentes/IncidenteDetallePage'
 import { IncidentMapPage } from './pages/map/IncidentMapPage'
 import { UsuariosPage } from './pages/usuarios/UsuariosPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PerfilPage } from './pages/perfil/PerfilPage'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { RoleGuard } from './components/auth/RoleGuard'
 import {
@@ -175,7 +176,17 @@ function AppRoutes() {
           }
         />
 
-        {/* AdministraciÃ³n: exclusiva para ADMIN */}
+        {/* Perfil: disponible para CIUDADANO y ADMIN - Issue #326 */}
+        <Route
+          path="perfil"
+          element={
+            <RoleGuard allowedRoles={[ROLES.CIUDADANO, ROLES.ADMIN]}>
+              <PerfilPage />
+            </RoleGuard>
+          }
+        />
+
+        {/* Administración: exclusiva para ADMIN */}
         <Route
           path="admin"
           element={
