@@ -18,8 +18,23 @@
 }
 
 @media (max-width: 56rem) {
-  .web-shell:has(> .web-main > :is(.inicio-ciudadano, .incidentes-pagina, .nuevo-reporte-pagina)) {
+  .web-shell:has(> .web-main > :is(
+    .inicio-ciudadano,
+    .incidentes-pagina,
+    .nuevo-reporte-pagina,
+    .inicio-admin,
+    .usuarios-page,
+    .detalle-pagina,
+    .mapa-pagina,
+    .notificaciones-pagina,
+    .perfil-pagina
+  )) {
     flex-direction: column;
+
+    > .web-main {
+      min-width: 0;
+      padding: clamp(8px, 2vw, 24px);
+    }
 
     > .web-sidebar {
       width: 100%;
