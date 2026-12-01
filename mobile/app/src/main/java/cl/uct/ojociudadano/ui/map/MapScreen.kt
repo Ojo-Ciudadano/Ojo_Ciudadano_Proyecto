@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,6 +67,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
+import cl.uct.ojociudadano.ui.components.EmptyStateView
 import cl.uct.ojociudadano.ui.components.IncidentPriorityBadge
 import cl.uct.ojociudadano.ui.components.IncidentStatusBadge
 import cl.uct.ojociudadano.ui.theme.LocalDarkTheme
@@ -1043,9 +1046,11 @@ private fun MapStatusOverlay(
             }
 
             MapUiState.Empty -> MapStatusCard(Modifier.testTag(MapTestTags.EMPTY)) {
-                Text(
-                    "No hay incidentes con ubicación disponible.",
-                    style = MaterialTheme.typography.bodyMedium
+                EmptyStateView(
+                    icon = Icons.Filled.LocationOff,
+                    title = "Mapa sin incidentes",
+                    subtitle = "No hay incidentes con ubicación disponible.",
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -1068,16 +1073,15 @@ private fun MapStatusOverlay(
 
             is MapUiState.Success -> if (state.isFilteredEmpty) {
                 MapStatusCard(Modifier.testTag(MapTestTags.FILTERED_EMPTY)) {
-                    Text(
-                        "Ningún incidente coincide con los filtros seleccionados.",
-                        style = MaterialTheme.typography.bodyMedium
+                    EmptyStateView(
+                        icon = Icons.Filled.FilterAltOff,
+                        title = "Sin coincidencias en el mapa",
+                        subtitle = "Ningún incidente coincide con los filtros seleccionados.",
+                        actionLabel = "Restablecer filtros",
+                        onAction = onClearFilters,
+                        actionTestTag = MapTestTags.FILTERED_EMPTY_RESET,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedButton(
-                        onClick = onClearFilters,
-                        modifier = Modifier.testTag(MapTestTags.FILTERED_EMPTY_RESET)
-                    ) {
-                        Text("Restablecer filtros")
-                    }
                 }
             }
         }
