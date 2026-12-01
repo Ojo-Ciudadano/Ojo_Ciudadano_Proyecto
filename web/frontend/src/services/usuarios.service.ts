@@ -12,10 +12,12 @@ import type {
 import type { User } from '../types'
 
 // Issue #147: listado paginado de usuarios
+// Issue #147 y #345: listado paginado y filtrado de usuarios
 export async function obtenerUsuarios(
   page: number = 1,
   limit: number = 10,
   signal?: AbortSignal,
+  rol?: RolUsuario,
 ): Promise<UsuariosListadoResponse> {
   const response = await apiClient.get<UsuariosListadoResponse>(
     '/usuarios',
@@ -23,6 +25,7 @@ export async function obtenerUsuarios(
       params: {
         page,
         limit,
+        ...(rol ? { rol } : {}),
       },
       signal,
     },

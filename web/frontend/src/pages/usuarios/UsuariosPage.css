@@ -315,3 +315,72 @@
     padding: 22px;
   }
 }
+/* Issue #345: búsqueda y filtros de usuarios */
+
+.usuarios-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.usuarios-busqueda,
+.usuarios-filtro-rol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usuarios-busqueda {
+  flex: 1;
+  min-width: 220px;
+}
+
+.usuarios-filtro-rol {
+  min-width: 180px;
+}
+
+.usuarios-busqueda label,
+.usuarios-filtro-rol label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.usuarios-input-busqueda,
+.usuarios-select-filtro {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 9px 12px;
+  font-size: var(--text-sm);
+}
+
+.usuarios-input-busqueda:focus-visible,
+.usuarios-select-filtro:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.usuarios-btn-limpiar {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .usuarios-filtros {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .usuarios-busqueda,
+  .usuarios-filtro-rol {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .usuarios-btn-limpiar {
+    width: 100%;
+  }
+}
