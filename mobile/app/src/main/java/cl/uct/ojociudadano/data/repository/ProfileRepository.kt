@@ -9,4 +9,6 @@ import cl.uct.ojociudadano.data.model.UserProfile
  */
 interface ProfileRepository {
     suspend fun getProfile(): UserProfile
+
+    suspend fun changePassword(currentPassword: String, newPassword: String)
 }

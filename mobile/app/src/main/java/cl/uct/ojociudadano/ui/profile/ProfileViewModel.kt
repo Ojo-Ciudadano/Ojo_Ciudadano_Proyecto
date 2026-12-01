@@ -27,6 +27,10 @@ class ProfileViewModel(
     private val _state = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val state = _state.asStateFlow()
 
+    private val _passwordChange = MutableStateFlow(PasswordChangeStatus.Idle)
+    val passwordChange = _passwordChange.asStateFlow()
+    private var passwordChangeJob: Job? = null
+
     private var loadJob: Job? = null
     private var hasObservedSession = false
     private var observedUserId: String? = null
@@ -36,6 +40,10 @@ class ProfileViewModel(
             sessionManager.state.collect { sessionState ->
                 val userId = (sessionState as? SessionState.Authenticated)?.session?.userId
                 if (hasObservedSession && userId == observedUserId) return@collect
+                if (hasObservedSession) {
+                    passwordChangeJob?.cancel()
+                    _passwordChange.value = PasswordChangeStatus.Idle
+                }
                 hasObservedSession = true
                 observedUserId = userId
                 loadJob?.cancel()
@@ -63,6 +71,30 @@ class ProfileViewModel(
                     canRetry = exception.isProfileRetryable()
                 )
             }
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmation: String) {
+        val status = _passwordChange.value
+        if (status == PasswordChangeStatus.Submitting || status == PasswordChangeStatus.Success) return
+        if (!validatePasswordChange(currentPassword, newPassword, confirmation).isValid) return
+
+        _passwordChange.value = PasswordChangeStatus.Submitting
+        passwordChangeJob = viewModelScope.launch {
+            _passwordChange.value = try {
+                repository.changePassword(currentPassword, newPassword)
+                PasswordChangeStatus.Success
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                exception.toPasswordChangeStatus()
+            }
+        }
+    }
+
+    fun clearPasswordChangeResult() {
+        if (_passwordChange.value != PasswordChangeStatus.Submitting) {
+            _passwordChange.value = PasswordChangeStatus.Idle
         }
     }
 

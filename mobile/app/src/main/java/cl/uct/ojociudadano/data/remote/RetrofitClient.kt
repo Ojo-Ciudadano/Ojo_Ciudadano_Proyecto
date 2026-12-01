@@ -94,7 +94,7 @@ object RetrofitClient {
             .configureEnvironmentTls(normalizedBaseUrl)
             .addInterceptor(EvidenceUploadTimeoutInterceptor())
             .addInterceptor(RegistrationRequestInterceptor())
-            .addInterceptor(StatusPatchInterceptor())
+            .addInterceptor(OneShotPatchInterceptor())
             .apply {
                 tokenProvider?.let {
                     addInterceptor(
