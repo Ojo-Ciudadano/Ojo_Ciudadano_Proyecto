@@ -23,6 +23,9 @@ const testsRoot = path.join(frontendRoot, 'src', 'tests')
 const EXCLUSIONES_VITEST = new Set([
   'incident-map.test.ts',
   'incident-map.integration.test.tsx',
+  'nuevo-incidente-ubicacion.integration.test.tsx',
+  'ubicacion-manual.test.ts',
+  'galeria-evidencias.test.tsx',
   'reutilizacion-fotografia-evidencia.integration.test.tsx',
 ])
 

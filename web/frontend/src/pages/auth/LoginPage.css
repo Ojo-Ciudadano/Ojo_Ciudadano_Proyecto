@@ -131,6 +131,10 @@
   outline-offset: 4px;
 }
 
+.web-auth:not(.web-auth-register) .btn.btn-primary:focus-visible {
+  outline-color: var(--color-accent);
+}
+
 .web-auth .btn.btn-primary:disabled {
   border-color: #d4d7dd;
   background: #e9edf3;

@@ -1,5 +1,5 @@
-import { Link as RouterLink } from 'react-router-dom'
-import { Box, Typography, Button, Container } from '@mui/material'
+import { Link } from 'react-router-dom'
+import { Box, Typography, Container } from '@mui/material'
 
 export function NotFoundPage() {
   return (
@@ -14,9 +14,9 @@ export function NotFoundPage() {
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
           La página que buscas no existe o fue movida.
         </Typography>
-        <Button variant="contained" component={RouterLink} to="/">
+        <Link className="ui-btn ui-btn--primary" to="/">
           Volver al inicio
-        </Button>
+        </Link>
       </Box>
     </Container>
   )
