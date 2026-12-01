@@ -6,4 +6,20 @@
     <string name="app_name">ojoCiudadano</string>
     <string name="session_expired_notice">Tu sesión expiró. Vuelve a iniciar sesión</string>
     <string name="dismiss_notice">Cerrar aviso</string>
+    <string name="profile_edit_title">Editar datos personales</string>
+    <string name="profile_edit_name">Nombre</string>
+    <string name="profile_edit_phone">Teléfono</string>
+    <string name="profile_edit_email">Correo electrónico</string>
+    <string name="profile_edit_role">Rol</string>
+    <string name="profile_edit_phone_hint">Déjalo vacío para eliminar el teléfono registrado.</string>
+    <string name="profile_edit_name_required">Ingresa tu nombre.</string>
+    <string name="profile_edit_name_too_long">El nombre admite hasta 120 caracteres.</string>
+    <string name="profile_edit_phone_invalid">Ingresa un teléfono válido con al menos 7 dígitos.</string>
+    <string name="profile_edit_save">Guardar cambios</string>
+    <string name="profile_edit_cancel">Cancelar</string>
+    <string name="profile_edit_saving">Guardando…</string>
+    <string name="profile_edit_success">Datos personales actualizados.</string>
+    <string name="profile_edit_network_error">No se pudo conectar. Revisa tu conexión y vuelve a intentarlo.</string>
+    <string name="profile_edit_invalid_data">El servidor rechazó los datos. Revisa el nombre y el teléfono e inténtalo de nuevo.</string>
+    <string name="profile_edit_save_failed">No se pudo completar el guardado. Inténtalo de nuevo.</string>
 </resources>

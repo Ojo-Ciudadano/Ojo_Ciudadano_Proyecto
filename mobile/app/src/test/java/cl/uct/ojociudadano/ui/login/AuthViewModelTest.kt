@@ -3,6 +3,7 @@ package cl.uct.ojociudadano.ui.login
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.AuthRepository
 import cl.uct.ojociudadano.data.session.AuthenticatedSession
+import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.data.session.SessionState
 import cl.uct.ojociudadano.data.session.TokenSnapshot
@@ -288,6 +289,10 @@ private class FakeSessionManager(
         establishFailure?.let { throw it }
         establishedSession = session
         return SessionState.Authenticated(session).also { _state.value = it }
+    }
+
+    override suspend fun updatePersonalData(expectedIdentity: SessionIdentity, name: String, phone: String?) {
+        error("Profile editing is not exercised by this test")
     }
 
     override suspend fun logout() {

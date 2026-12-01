@@ -70,18 +70,49 @@ fun ProfileScreen(
             ProfileViewModel.Factory(application.container.profileRepository, sessionManager)
         }
     )
-    val state by model.state.collectAsState()
     val themePreferences = application.container.themePreferences
     val themeMode by themePreferences.mode.collectAsState()
     ProfileContent(
-        state = state,
-        onRetry = model::retry,
+        model = model,
         onLogout = onLogout,
         themeMode = themeMode,
         onThemeModeChange = themePreferences::setMode,
         modifier = modifier,
         onBack = onBack
     )
+}
+
+@Composable
+internal fun ProfileContent(
+    model: ProfileViewModel,
+    onLogout: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null
+) {
+    val state by model.state.collectAsState()
+    val edit by model.edit.collectAsState()
+    ProfileContent(
+        state = state,
+        onRetry = model::retry,
+        onLogout = onLogout,
+        themeMode = themeMode,
+        onThemeModeChange = onThemeModeChange,
+        modifier = modifier,
+        onBack = onBack,
+        onEditProfile = model::openEditor
+    )
+    edit?.let { draft ->
+        EditProfileDialog(
+            draft = draft,
+            role = roleLabel(draft.original.roles),
+            onNameChange = model::changeName,
+            onPhoneChange = model::changePhone,
+            onSave = model::saveProfile,
+            onDismiss = model::dismissEditor
+        )
+    }
 }
 
 @Composable
@@ -92,7 +123,8 @@ fun ProfileContent(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onEditProfile: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -108,6 +140,14 @@ fun ProfileContent(
             is ProfileUiState.Success -> {
                 ProfileIdentity(state.profile)
                 ProfileDetails(state.profile)
+                if (state.changesSaved) {
+                    CitizenMessage(stringResource(R.string.profile_edit_success))
+                }
+                if (onEditProfile != null) {
+                    OutlinedButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.profile_edit_title))
+                    }
+                }
             }
         }
         ThemeSettingsCard(themeMode, onThemeModeChange)
@@ -222,7 +262,7 @@ private fun ProfileDetails(profile: UserProfile) {
 }
 
 @Composable
-private fun ProfileDetail(label: String, value: String) {
+internal fun ProfileDetail(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             label,

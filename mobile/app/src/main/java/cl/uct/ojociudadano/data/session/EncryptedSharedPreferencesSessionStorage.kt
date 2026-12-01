@@ -176,6 +176,7 @@ class EncryptedSharedPreferencesSessionStorage(
             .put(JSON_USER_ID, session.userId)
             .put(JSON_EMAIL, session.email)
             .put(JSON_NAME, session.name)
+            .put(JSON_PHONE, session.phone)
             .put(JSON_ROLES, JSONArray(session.roles))
             .toString()
 
@@ -194,6 +195,7 @@ class EncryptedSharedPreferencesSessionStorage(
                         userId = json.requiredString(JSON_USER_ID),
                         email = json.requiredString(JSON_EMAIL),
                         name = json.requiredString(JSON_NAME),
+                        phone = if (json.isNull(JSON_PHONE)) null else json.get(JSON_PHONE) as String,
                         // Older sessions without role information remain explicitly Missing.
                         // Preserve schema v1 and the original backend values for known/unknown roles.
                         roles = if (json.has(JSON_ROLES)) {
@@ -248,6 +250,7 @@ class EncryptedSharedPreferencesSessionStorage(
         const val JSON_USER_ID = "userId"
         const val JSON_EMAIL = "email"
         const val JSON_NAME = "name"
+        const val JSON_PHONE = "phone"
         const val JSON_ROLES = "roles"
     }
 }

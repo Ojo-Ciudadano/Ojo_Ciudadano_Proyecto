@@ -10,7 +10,8 @@ data class AuthenticatedSession(
     val userId: String,
     val email: String,
     val name: String,
-    val roles: List<String>
+    val roles: List<String>,
+    val phone: String? = null
 ) {
     /** Derived from this user's persisted login response, never from UI labels or JWT decoding. */
     val roleState: SessionRoles

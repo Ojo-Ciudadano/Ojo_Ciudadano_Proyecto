@@ -8,6 +8,7 @@ import cl.uct.ojociudadano.data.model.EvidenceUploadConstraints
 import cl.uct.ojociudadano.data.model.IncidentFilters
 import cl.uct.ojociudadano.data.model.Notification
 import cl.uct.ojociudadano.data.remote.ApiService
+import cl.uct.ojociudadano.data.remote.dto.UpdateProfileRequestDto
 import cl.uct.ojociudadano.data.remote.dto.CategoryDto
 import cl.uct.ojociudadano.data.remote.dto.CreateIncidentRequestDto
 import cl.uct.ojociudadano.data.remote.dto.EvidenceDto
@@ -575,6 +576,11 @@ class RemoteRepositoryTest {
 
         var lastProfileSession: TokenSnapshot? = null
             private set
+
+        override suspend fun updateMyProfile(
+            request: UpdateProfileRequestDto,
+            expectedSession: TokenSnapshot
+        ): UsuarioDto = error("Unused")
 
         override suspend fun getMyProfile(expectedSession: TokenSnapshot?): UsuarioDto {
             lastProfileSession = expectedSession
