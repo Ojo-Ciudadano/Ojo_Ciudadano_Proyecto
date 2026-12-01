@@ -186,7 +186,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Administración: exclusiva para ADMIN */}
+        {/* AdministraciÃ³n: exclusiva para ADMIN */}
         <Route
           path="admin"
           element={

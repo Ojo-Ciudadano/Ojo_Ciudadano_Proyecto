@@ -105,6 +105,15 @@ function VisorEvidencias({
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
 
     const paso = event.key === 'ArrowLeft' ? -1 : 1
+    if (event.target === ventanaRef.current && zoom > ZOOM_INICIAL) {
+      if (event.shiftKey) {
+        event.preventDefault()
+        ventanaRef.current.scrollBy(paso * 80, 0)
+      }
+      // Con zoom activo y foco en el área desplazable, conservar paneo horizontal nativo.
+      return
+    }
+
     if (event.shiftKey) {
       if (event.target === ventanaRef.current) {
         event.preventDefault()
@@ -215,7 +224,11 @@ function VisorEvidencias({
         className="galeria-visor-ventana"
         role="region"
         aria-label="Área desplazable de la fotografía"
-        aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+        aria-keyshortcuts={
+          zoom > ZOOM_INICIAL
+            ? 'ArrowLeft ArrowRight ArrowUp ArrowDown'
+            : 'Shift+ArrowLeft Shift+ArrowRight'
+        }
         tabIndex={0}
       >
         {cargando ? (

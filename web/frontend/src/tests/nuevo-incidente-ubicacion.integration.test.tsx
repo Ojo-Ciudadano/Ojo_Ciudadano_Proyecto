@@ -29,7 +29,13 @@ vi.mock('react-leaflet', async () => {
       },
     ),
     TileLayer: () => null,
-    CircleMarker: () => null,
+    CircleMarker: ({ center }: { center: [number, number] }) => (
+      <div
+        data-testid="marcador-manual"
+        data-lat={String(center[0])}
+        data-lng={String(center[1])}
+      />
+    ),
     useMapEvents({ click }: { click: ClickMapa }) {
       useEffect(() => {
         eventosMapa.click = click
@@ -124,6 +130,9 @@ async function seleccionarPunto({ latitud, longitud }: CoordenadasReporte) {
 function esperarPuntoManual({ latitud, longitud }: CoordenadasReporte) {
   expect(elemento('.ubicacion-manual-mapa [role="status"]').textContent)
     .toBe(`Latitud: ${latitud.toFixed(6)} · Longitud: ${longitud.toFixed(6)}`)
+  const marcador = elemento('[data-testid="marcador-manual"]')
+  expect(Number(marcador.getAttribute('data-lat'))).toBeCloseTo(latitud, 6)
+  expect(Number(marcador.getAttribute('data-lng'))).toBeCloseTo(longitud, 6)
 }
 
 async function responderGps(indice: number) {
@@ -158,6 +167,8 @@ async function enviarYComprobar(coordenadas: CoordenadasReporte) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  resetApiAuthStateForTests()
   envios = []
   solicitudesGps = []
   solicitudesInesperadas = []
@@ -202,6 +213,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => raiz.unmount())
   contenedor.remove()
+  localStorage.clear()
   resetApiAuthStateForTests()
   apiClient.defaults.adapter = adaptadorOriginal
   if (geolocalizacionOriginal) {

@@ -23,6 +23,7 @@ export default defineConfig({
       'src/tests/galeria-evidencias.test.tsx',
       'src/tests/reutilizacion-fotografia-evidencia.integration.test.tsx',
       'src/tests/login-etiquetas.integration.test.tsx',
+      'src/tests/perfil-navegacion-estabilidad.integration.test.tsx',
     ],
     setupFiles: ['./src/tests/vitest.setup.ts'],
     testTimeout: 15_000,

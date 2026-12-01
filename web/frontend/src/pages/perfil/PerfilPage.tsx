@@ -36,12 +36,13 @@ function obtenerNombreRol(roles: string[]): string {
 }
 
 export function PerfilPage() {
-  const { refreshProfile } = useAuth()
+  const { syncUserProfile } = useAuth()
   const { showNotification } = useNotification()
 
   const [perfil, setPerfil] = useState<User | null>(null)
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
+  const [intentoCarga, setIntentoCarga] = useState(0)
   const [cargandoPerfil, setCargandoPerfil] = useState(true)
   const [guardandoPerfil, setGuardandoPerfil] = useState(false)
   const [errorPerfil, setErrorPerfil] = useState<string | null>(null)
@@ -88,7 +89,7 @@ export function PerfilPage() {
     return () => {
       activo = false
     }
-  }, [])
+  }, [intentoCarga])
 
   const validarPerfil = (): string | null => {
     if (!nombre.trim()) {
@@ -131,12 +132,8 @@ export function PerfilPage() {
       setNombre(perfilActualizado.nombre ?? '')
       setTelefono(perfilActualizado.telefono ?? '')
 
-      // Sincroniza los datos actualizados con AuthContext.
-      try {
-        await refreshProfile()
-      } catch {
-        // El perfil ya se actualizó correctamente en el backend.
-      }
+      // Sincroniza los datos actualizados en AuthContext sin desmontar la app ni cerrar sesión.
+      syncUserProfile(perfilActualizado)
 
       showNotification('Tu perfil se actualizó correctamente.', 'success')
     } catch (error) {
@@ -165,6 +162,11 @@ export function PerfilPage() {
       setErrorPassword(
         'La nueva contraseña debe tener entre 6 y 128 caracteres.',
       )
+      return
+    }
+
+    if (nuevaPassword === passwordActual) {
+      setErrorPassword('La nueva contraseña debe ser distinta a la actual.')
       return
     }
 
@@ -224,7 +226,7 @@ export function PerfilPage() {
           <button
             type="button"
             className="perfil-boton perfil-boton--secundario"
-            onClick={() => window.location.reload()}
+            onClick={() => setIntentoCarga((actual) => actual + 1)}
           >
             Reintentar
           </button>
@@ -236,7 +238,7 @@ export function PerfilPage() {
   if (!perfil) return null
 
   return (
-    <main className="perfil-pagina">
+    <main className="perfil-pagina" aria-labelledby="perfil-titulo">
       <header className="perfil-encabezado">
         <div className="perfil-encabezado-icono" aria-hidden="true">
           <svg
@@ -277,7 +279,10 @@ export function PerfilPage() {
                 id="perfil-nombre"
                 type="text"
                 value={nombre}
-                onChange={(event) => setNombre(event.target.value)}
+                onChange={(event) => {
+                  setNombre(event.target.value)
+                  if (errorPerfil) setErrorPerfil(null)
+                }}
                 maxLength={120}
                 autoComplete="name"
                 required
@@ -304,7 +309,10 @@ export function PerfilPage() {
                 id="perfil-telefono"
                 type="tel"
                 value={telefono}
-                onChange={(event) => setTelefono(event.target.value)}
+                onChange={(event) => {
+                  setTelefono(event.target.value)
+                  if (errorPerfil) setErrorPerfil(null)
+                }}
                 autoComplete="tel"
                 placeholder="Ej. +56 9 1234 5678"
               />
@@ -366,7 +374,10 @@ export function PerfilPage() {
                 id="password-actual"
                 type="password"
                 value={passwordActual}
-                onChange={(event) => setPasswordActual(event.target.value)}
+                onChange={(event) => {
+                  setPasswordActual(event.target.value)
+                  if (errorPassword) setErrorPassword(null)
+                }}
                 autoComplete="current-password"
                 required
               />
@@ -378,7 +389,10 @@ export function PerfilPage() {
                 id="password-nueva"
                 type="password"
                 value={nuevaPassword}
-                onChange={(event) => setNuevaPassword(event.target.value)}
+                onChange={(event) => {
+                  setNuevaPassword(event.target.value)
+                  if (errorPassword) setErrorPassword(null)
+                }}
                 autoComplete="new-password"
                 minLength={6}
                 maxLength={128}
@@ -397,7 +411,10 @@ export function PerfilPage() {
                 id="password-confirmar"
                 type="password"
                 value={confirmarPassword}
-                onChange={(event) => setConfirmarPassword(event.target.value)}
+                onChange={(event) => {
+                  setConfirmarPassword(event.target.value)
+                  if (errorPassword) setErrorPassword(null)
+                }}
                 autoComplete="new-password"
                 required
               />
