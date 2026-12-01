@@ -1,3 +1,5 @@
+import type { useInicioCiudadano } from '../../hooks/useInicioCiudadano'
+import { REGIONES_COMUNAS } from '../../config/regionesComunas'
 import { IncidentFilterBar } from '../../components/incidentes/IncidentFilterBar'
 import { CIUDADES_INCIDENTES } from '../../config/ciudadesIncidentes'
 import { Link } from 'react-router-dom'
@@ -285,5 +287,34 @@ export function IncidentesPage() {
         </div>
       </nav>
     </section>
+  )
+}
+
+// Catálogo compatible con las agrupaciones del servicio de incidentes (#315).
+const ciudadesCiudadano = (REGIONES_COMUNAS.find(region => region.nombre === 'La Araucanía')?.comunas ?? []).map(ciudad => ({
+  ciudad,
+  comunas: CIUDADES_INCIDENTES.find(opcion => opcion.ciudad === ciudad)?.comunas ?? [ciudad],
+}))
+
+type PropsFiltrosCiudadano = Pick<ReturnType<typeof useInicioCiudadano>,
+  'vista' | 'filtros' | 'estados' | 'categorias' | 'busqueda' | 'cambiarBusqueda' |
+  'cambiarVista' | 'cambiarFiltros' | 'limpiarFiltros'>
+
+export function FiltrosIncidentesCiudadano(props: PropsFiltrosCiudadano) {
+  return (
+    <div className="inicio-ciudadano-filtros">
+      <div className="inicio-ciudadano-vistas" role="group" aria-label="Reportes que deseas consultar">
+        <button type="button" aria-pressed={props.vista === 'todos'} onClick={() => props.cambiarVista('todos')}>Todos</button>
+        <button type="button" aria-pressed={props.vista === 'mis-reportes'} onClick={() => props.cambiarVista('mis-reportes')}>Mis reportes</button>
+      </div>
+      <div className="inicio-ciudadano-buscador">
+        <label htmlFor="inicio-ciudadano-busqueda">Buscar reportes</label>
+        <input id="inicio-ciudadano-busqueda" type="search" value={props.busqueda}
+          placeholder="Buscar por categoría o comuna" onChange={event => props.cambiarBusqueda(event.target.value)} />
+      </div>
+      <IncidentFilterBar filtros={props.filtros} ciudades={ciudadesCiudadano}
+        estados={props.estados} categorias={props.categorias} onChange={props.cambiarFiltros}
+        onLimpiar={props.limpiarFiltros} defaultExpanded />
+    </div>
   )
 }
