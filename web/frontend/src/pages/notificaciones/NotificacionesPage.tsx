@@ -1,5 +1,5 @@
-
-import { useOutletContext } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
 import { useAuth } from '../../contexts/AuthContext'
 import type { UseNotificacionesResult } from '../../hooks/useNotificaciones'
@@ -10,17 +10,31 @@ import {
 } from '../../utils/notificacionesFormato'
 import './NotificacionesPage.css'
 
+type FiltroNotificaciones = 'todas' | 'no-leidas'
+
 export function NotificacionesPage() {
   const { isAuthenticated, isLoading } = useAuth()
+  const [filtro, setFiltro] = useState<FiltroNotificaciones>('todas')
 
   const {
     notificaciones,
+    noLeidas,
     cargando,
     error,
+    errorAccion,
+    marcandoIds,
+    marcandoTodas,
     reintentar,
+    marcarComoLeida,
+    marcarTodasComoLeidas,
   } = useOutletContext<UseNotificacionesResult>()
 
   const consultando = isLoading || cargando
+
+  const notificacionesVisibles =
+    filtro === 'no-leidas'
+      ? notificaciones.filter((notificacion) => !notificacion.leido)
+      : notificaciones
 
   return (
     <section
@@ -57,7 +71,7 @@ export function NotificacionesPage() {
         {consultando ? (
           <EstadoVistaMensaje
             tipo="loading"
-            mensaje="Cargando notificaciones…"
+            mensaje="Cargando notificaciones..."
           />
         ) : !isAuthenticated ? (
           <EstadoVistaMensaje
@@ -99,28 +113,111 @@ export function NotificacionesPage() {
               </div>
             )}
 
-            {notificaciones.length === 0 ? (
+            <div className="notificaciones-controles">
+              <div
+                className="notificaciones-filtros"
+                role="group"
+                aria-label="Filtrar notificaciones"
+              >
+                <button
+                  type="button"
+                  className={`notificaciones-filtro ${
+                    filtro === 'todas' ? 'activo' : ''
+                  }`}
+                  aria-pressed={filtro === 'todas'}
+                  onClick={() => setFiltro('todas')}
+                >
+                  Todas
+                  <span>{notificaciones.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`notificaciones-filtro ${
+                    filtro === 'no-leidas' ? 'activo' : ''
+                  }`}
+                  aria-pressed={filtro === 'no-leidas'}
+                  onClick={() => setFiltro('no-leidas')}
+                >
+                  No leídas
+                  <span>{noLeidas}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="notificaciones-marcar-todas"
+                onClick={() => void marcarTodasComoLeidas()}
+                disabled={
+                  noLeidas === 0 ||
+                  marcandoTodas ||
+                  marcandoIds.size > 0
+                }
+              >
+                {marcandoTodas
+                  ? 'Marcando todas...'
+                  : 'Marcar todas como leídas'}
+              </button>
+            </div>
+
+            {errorAccion && (
+              <div
+                className="notificaciones-error-accion"
+                role="alert"
+              >
+                {errorAccion}
+              </div>
+            )}
+
+            {notificacionesVisibles.length === 0 ? (
               <EstadoVistaMensaje
                 tipo="empty"
-                titulo="No tienes notificaciones"
-                mensaje="Cuando haya avisos para tu cuenta, aparecerán aquí."
+                titulo={
+                  filtro === 'no-leidas'
+                    ? 'No tienes notificaciones sin leer'
+                    : 'No tienes notificaciones'
+                }
+                mensaje={
+                  filtro === 'no-leidas'
+                    ? '¡Estás al día! No hay notificaciones pendientes.'
+                    : 'Cuando haya avisos para tu cuenta, aparecerán aquí.'
+                }
               />
             ) : (
               <ol
                 className="notificaciones-lista"
                 aria-label="Notificaciones de tu cuenta"
               >
-                {notificaciones.map((notificacion) => {
+                {notificacionesVisibles.map((notificacion) => {
                   const fecha = interpretarFecha(notificacion.fecha)
-                  const referencia = texto(notificacion.incidenteId)
+                  const referencia = texto(
+                    notificacion.incidenteId,
+                  ).trim()
+                  const marcando = marcandoIds.has(notificacion.id)
 
                   return (
                     <li
                       key={notificacion.id}
-                      className="notificaciones-tarjeta"
+                      className={`notificaciones-tarjeta ${
+                        notificacion.leido ? 'leida' : 'no-leida'
+                      }`}
                       data-notificacion-id={notificacion.id}
                     >
                       <article>
+                        <div className="notificaciones-tarjeta-encabezado">
+                          <span
+                            className={`notificaciones-estado ${
+                              notificacion.leido
+                                ? 'estado-leida'
+                                : 'estado-no-leida'
+                            }`}
+                          >
+                            {notificacion.leido
+                              ? 'Leída'
+                              : 'No leída'}
+                          </span>
+                        </div>
+
                         <h2>
                           {texto(notificacion.mensaje) ||
                             'Mensaje no disponible.'}
@@ -149,6 +246,32 @@ export function NotificacionesPage() {
                             </div>
                           )}
                         </dl>
+
+                        <div className="notificaciones-acciones">
+                          {referencia && (
+                            <Link
+                              className="notificaciones-enlace-incidente"
+                              to={`/incidentes/${encodeURIComponent(referencia)}`}
+                            >
+                              Ver incidente
+                            </Link>
+                          )}
+
+                          {!notificacion.leido && (
+                            <button
+                              type="button"
+                              className="notificaciones-marcar-leida"
+                              onClick={() =>
+                                void marcarComoLeida(notificacion.id)
+                              }
+                              disabled={marcando || marcandoTodas}
+                            >
+                              {marcando
+                                ? 'Marcando...'
+                                : 'Marcar como leída'}
+                            </button>
+                          )}
+                        </div>
                       </article>
                     </li>
                   )
