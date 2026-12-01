@@ -279,15 +279,7 @@ export function useInicioCiudadano() {
   }
 
   function limpiarFiltros() {
-    setSeleccion({ ...seleccionActual, ...crearFiltrosBarraVacios(), pagina: 1, intento: intento + 1 })
-  }
-
-  function cambiarEstado(nuevoEstadoId: string) {
-    setSeleccion({
-      ...seleccionActual,
-      estadoId: nuevoEstadoId,
-      pagina: 1,
-    })
+    setSeleccion({ ...seleccionActual, ...crearFiltrosBarraVacios(), busqueda: '', pagina: 1, intento: intento + 1 })
   }
 
   function cambiarBusqueda(nuevaBusqueda: string) {
@@ -296,10 +288,6 @@ export function useInicioCiudadano() {
       busqueda: nuevaBusqueda,
       pagina: 1,
     })
-  }
-
-  function restablecerEstado() {
-    cambiarEstado('')
   }
 
   function reintentar() {
@@ -335,7 +323,6 @@ export function useInicioCiudadano() {
     categorias,
     cambiarFiltros,
     limpiarFiltros,
-    estadoId,
     busqueda,
     estados,
     incidentesFiltrados,
@@ -343,9 +330,7 @@ export function useInicioCiudadano() {
     cargando,
     error,
     cambiarVista,
-    cambiarEstado,
     cambiarBusqueda,
-    restablecerEstado,
     reintentar,
     paginaActual,
     totalPaginas,

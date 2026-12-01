@@ -602,3 +602,16 @@
 .inicio-ciudadano-ver-detalle:hover {
   background: #1a356b;
 }
+
+/* Selector y búsqueda del listado ciudadano (#318). */
+.inicio-ciudadano-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.inicio-ciudadano-filtros .incident-filter-bar {
+  min-width: 0;
+}
+.inicio-ciudadano-filtros .inicio-ciudadano-buscador {
+  min-width: 0;
+}

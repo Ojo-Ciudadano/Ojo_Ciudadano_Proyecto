@@ -75,11 +75,6 @@ function RoleHomeRedirect() {
   return <HomePage />
 }
 
-function IncidentesPorRol() {
-  const { user } = useAuth()
-  return user?.roles?.includes(ROLES.ADMIN) ? <IncidentesPage /> : <HomePage />
-}
-
 function AppRoutes() {
   return (
     <>
@@ -127,12 +122,12 @@ function AppRoutes() {
           }
         />
 
-        {/* Listado de incidentes: vista según el rol */}
+        {/* Listado de incidentes: exclusivo para ADMIN */}
         <Route
           path="incidentes"
           element={
-            <RoleGuard allowedRoles={[ROLES.CIUDADANO, ROLES.ADMIN]} redirectTo="/">
-              <IncidentesPorRol />
+            <RoleGuard allowedRoles={[ROLES.ADMIN]} redirectTo="/">
+              <IncidentesPage />
             </RoleGuard>
           }
         />
