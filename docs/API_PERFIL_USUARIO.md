@@ -129,6 +129,9 @@ Respuesta `200 OK`:
 
 Las rutas, DTO y respuestas aquí descritos corresponden a los controladores de
 `auth-usuarios` y a sus rutas autenticadas en el API Gateway. La colección
-Postman Sprint 3 de #347 sigue pendiente: en `integration` solo está disponible
-la colección Sprint 2, por lo que estos ejemplos aún no pueden contrastarse
-contra solicitudes Sprint 3 de Postman. No se modificó la colección.
+Postman del Sprint 3 (#347) los verifica en
+[`Ojo_Ciudadano_Sprint_3.postman_collection.json`](../web/backend/postman/Ojo_Ciudadano_Sprint_3.postman_collection.json):
+la carpeta 7 cubre el registro y la carpeta 8 cubre la edición de nombre y
+teléfono y el cambio de contraseña con una clave actual válida y una
+incorrecta. Las instrucciones de ejecución están en el
+[README de Postman](../web/backend/postman/README.md).

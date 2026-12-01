@@ -170,4 +170,4 @@ npm run lint
 * **Despliegue y verificación del frontend en Kubernetes UCT (#349, #350):** [docs/DESPLIEGUE_WEB_K8S_GHCR.md](docs/DESPLIEGUE_WEB_K8S_GHCR.md)
 * **Evidencia detallada de validación del despliegue (#350):** [docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md](docs/VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md)
 
-> **Postman:** #347 sigue pendiente y la colección disponible es la [colección Sprint 2](web/backend/postman/Ojo_Ciudadano_Sprint_2.postman_collection.json). Los ejemplos Sprint 3 de estas referencias se contrastaron con los controladores y el Gateway; todavía no pueden verificarse contra una colección Sprint 3.
+> **Postman:** la [colección Sprint 3](web/backend/postman/Ojo_Ciudadano_Sprint_3.postman_collection.json) (#347) verifica los contratos de registro, perfil y contraseña, filtros por ciudad y comuna, y notificaciones leídas descritos en estas referencias. Instrucciones de ejecución en [web/backend/postman/README.md](web/backend/postman/README.md). La colección del Sprint 2 se conserva en el mismo directorio.
