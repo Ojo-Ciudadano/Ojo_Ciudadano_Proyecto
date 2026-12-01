@@ -191,4 +191,76 @@ describe('ProxyController', () => {
     expectForwarded(req);
     expect(service.forward).toHaveBeenCalledTimes(1);
   });
+
+  // Issue #325: edición de perfil, contraseña y avatar del usuario autenticado
+  it('handleActualizarMiPerfilProxy debe delegar en proxyService.forward', async () => {
+    const req = {
+      method: 'PATCH',
+      path: '/api/v1/usuarios/me',
+      headers: { authorization: 'Bearer token-de-prueba' },
+      body: { nombre: 'Camila Soto', telefono: '+56987654321' },
+    } as Request;
+    const res = createResponse();
+
+    await controller.handleActualizarMiPerfilProxy(req, res);
+
+    expectForwarded(req);
+    expect(service.forward).toHaveBeenCalledTimes(1);
+  });
+
+  it('handleCambiarMiPasswordProxy debe delegar en proxyService.forward', async () => {
+    const req = {
+      method: 'PATCH',
+      path: '/api/v1/usuarios/me/password',
+      headers: { authorization: 'Bearer token-de-prueba' },
+      body: { passwordActual: 'Actual123!', nuevaPassword: 'Nueva456!' },
+    } as Request;
+    const res = createResponse();
+
+    await controller.handleCambiarMiPasswordProxy(req, res);
+
+    expectForwarded(req);
+    expect(service.forward).toHaveBeenCalledTimes(1);
+  });
+
+  it('handleSubirMiAvatarProxy debe leer el stream multipart y delegar en proxyService.forward', async () => {
+    const chunk = Buffer.from('--boundary\r\nContent-Disposition: form-data; name="avatar"\r\n\r\nimg\r\n--boundary--');
+    const req = {
+      ...createRequest(),
+      method: 'POST',
+      path: '/api/v1/usuarios/me/avatar',
+      headers: {
+        authorization: 'Bearer token-de-prueba',
+        'content-type': 'multipart/form-data; boundary=boundary',
+      },
+      async *[Symbol.asyncIterator]() {
+        yield chunk;
+      },
+    } as Request;
+    const res = createResponse();
+
+    await controller.handleSubirMiAvatarProxy(req, res);
+
+    expect(service.forward).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/v1/usuarios/me/avatar',
+        body: chunk,
+      }),
+    );
+  });
+
+  it('handleObtenerMiAvatarProxy debe delegar en proxyService.forward', async () => {
+    const req = {
+      method: 'GET',
+      path: '/api/v1/usuarios/me/avatar',
+      headers: { authorization: 'Bearer token-de-prueba' },
+    } as Request;
+    const res = createResponse();
+
+    await controller.handleObtenerMiAvatarProxy(req, res);
+
+    expectForwarded(req);
+    expect(service.forward).toHaveBeenCalledTimes(1);
+  });
 });

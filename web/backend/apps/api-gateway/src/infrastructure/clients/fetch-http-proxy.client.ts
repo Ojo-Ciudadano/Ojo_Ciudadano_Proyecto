@@ -73,6 +73,18 @@ export class FetchHttpProxyClient implements HttpProxyPort {
       if (cacheControl) {
         responseHeaders['Cache-Control'] = cacheControl;
       }
+      const xContentTypeOptions = response.headers.get(
+        'x-content-type-options',
+      );
+      if (xContentTypeOptions) {
+        responseHeaders['X-Content-Type-Options'] = xContentTypeOptions;
+      }
+      const contentSecurityPolicy = response.headers.get(
+        'content-security-policy',
+      );
+      if (contentSecurityPolicy) {
+        responseHeaders['Content-Security-Policy'] = contentSecurityPolicy;
+      }
       return {
         status: response.status,
         headers: responseHeaders,

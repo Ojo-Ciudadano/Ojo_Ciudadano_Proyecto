@@ -11,12 +11,14 @@ import { UsuariosService } from './application/services/usuarios.service';
 import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.port';
 import { PASSWORD_HASHER } from './application/ports/password-hasher.port';
 import { ACCESS_TOKEN_GENERATOR } from './application/ports/access-token-generator.port';
+import { AVATARES_STORAGE } from './application/ports/avatares-storage.port';
 import { JwtStrategy } from './infrastructure/security/jwt.strategy';
 import { RolesGuard } from './infrastructure/security/roles.guard';
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
 import { PrismaUsuariosRepository } from './infrastructure/persistence/repositories/prisma-usuarios.repository';
 import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
 import { JwtAccessTokenGenerator } from './infrastructure/security/jwt-access-token-generator';
+import { AvatarStorageService } from './infrastructure/storage/avatar-storage.service';
 
 @Module({
   imports: [
@@ -53,6 +55,11 @@ import { JwtAccessTokenGenerator } from './infrastructure/security/jwt-access-to
     {
       provide: ACCESS_TOKEN_GENERATOR,
       useExisting: JwtAccessTokenGenerator,
+    },
+    AvatarStorageService,
+    {
+      provide: AVATARES_STORAGE,
+      useExisting: AvatarStorageService,
     },
     JwtStrategy,
     RolesGuard,

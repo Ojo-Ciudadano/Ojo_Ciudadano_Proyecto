@@ -11,6 +11,7 @@ describe('PrismaUsuariosRepository', () => {
     usuario: {
       findUnique: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
     },
@@ -125,7 +126,10 @@ describe('PrismaUsuariosRepository', () => {
         skip: 10,
         take: 10,
         orderBy: [{ fechaRegistro: 'desc' }, { id: 'asc' }],
-        select: expect.not.objectContaining({ passwordHash: true }),
+        select: expect.not.objectContaining({
+          passwordHash: true,
+          avatar: true,
+        }),
       }),
     );
     expect(prisma.usuario.count).toHaveBeenCalledWith(
@@ -210,5 +214,115 @@ describe('PrismaUsuariosRepository', () => {
     expect(tx.usuarioRol.create).toHaveBeenCalledWith({
       data: { usuarioId: 'usuario-1', rolId: 'rol-admin' },
     });
+  });
+
+  it('actualiza nombre y teléfono del perfil excluyendo passwordHash y devuelve null si no existe', async () => {
+    prisma.usuario.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.actualizarPerfil('inexistente', { nombre: 'Otro' }),
+    ).resolves.toBeNull();
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+
+    prisma.usuario.findUnique.mockResolvedValueOnce({ id: 'usuario-1' });
+    prisma.usuario.update.mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Camila Soto',
+      email: 'camila@ejemplo.com',
+      telefono: '+56987654321',
+      fechaRegistro: new Date('2026-10-01'),
+      roles: [{ rol: { nombre: Role.CIUDADANO } }],
+    });
+
+    const actualizado = await repository.actualizarPerfil('usuario-1', {
+      nombre: 'Camila Soto',
+      telefono: '+56987654321',
+    });
+
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
+      data: { nombre: 'Camila Soto', telefono: '+56987654321' },
+      select: expect.not.objectContaining({ passwordHash: true }),
+    });
+    expect(actualizado?.roles).toEqual([Role.CIUDADANO]);
+    expect(actualizado).not.toHaveProperty('passwordHash');
+  });
+
+  it('consulta credenciales y actualiza el hash de contraseña del usuario', async () => {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      id: 'usuario-1',
+      passwordHash: 'hash-anterior',
+    });
+
+    const credenciales = await repository.buscarCredencialesPorId('usuario-1');
+    expect(credenciales).toEqual({
+      id: 'usuario-1',
+      passwordHash: 'hash-anterior',
+    });
+
+    prisma.usuario.update.mockResolvedValueOnce({ id: 'usuario-1' });
+    await repository.actualizarPasswordHash('usuario-1', 'hash-nuevo');
+
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
+      data: { passwordHash: 'hash-nuevo' },
+      select: { id: true },
+    });
+  });
+
+  it('obtiene la clave de avatar almacenada en Usuario.avatar y retorna null si no existe', async () => {
+    prisma.usuario.findUnique.mockResolvedValueOnce({
+      avatar: 'avatars/usuario-1/foto.jpg',
+    });
+
+    await expect(repository.obtenerClaveAvatar('usuario-1')).resolves.toBe(
+      'avatars/usuario-1/foto.jpg',
+    );
+    expect(prisma.usuario.findUnique).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
+      select: { avatar: true },
+    });
+
+    prisma.usuario.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.obtenerClaveAvatar('inexistente'),
+    ).resolves.toBeNull();
+  });
+
+  it('persiste Usuario.avatar excluyendo passwordHash y devuelve null si el usuario no existe', async () => {
+    prisma.usuario.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.actualizarAvatar('inexistente', 'avatars/inexistente/a.jpg'),
+    ).resolves.toBeNull();
+    expect(prisma.usuario.update).not.toHaveBeenCalled();
+
+    prisma.usuario.findUnique.mockResolvedValueOnce({ id: 'usuario-1' });
+    prisma.usuario.update.mockResolvedValueOnce({
+      id: 'usuario-1',
+      nombre: 'Camila Soto',
+      email: 'camila@ejemplo.com',
+      telefono: '+56987654321',
+      avatar: 'avatars/usuario-1/a.jpg',
+      fechaRegistro: new Date('2026-10-01'),
+      roles: [{ rol: { nombre: Role.CIUDADANO } }],
+    });
+
+    const actualizado = await repository.actualizarAvatar(
+      'usuario-1',
+      'avatars/usuario-1/a.jpg',
+    );
+
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
+      data: { avatar: 'avatars/usuario-1/a.jpg' },
+      select: expect.objectContaining({ avatar: true }),
+    });
+    expect(prisma.usuario.update).toHaveBeenCalledWith({
+      where: { id: 'usuario-1' },
+      data: { avatar: 'avatars/usuario-1/a.jpg' },
+      select: expect.not.objectContaining({ passwordHash: true }),
+    });
+    expect(actualizado?.avatar).toBe('avatars/usuario-1/a.jpg');
+    expect(actualizado?.roles).toEqual([Role.CIUDADANO]);
+    expect(actualizado).not.toHaveProperty('passwordHash');
   });
 });
