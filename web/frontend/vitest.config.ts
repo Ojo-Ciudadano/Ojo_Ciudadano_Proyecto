@@ -2,11 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 /**
- * Configuración mínima de Vitest para las pruebas del mapa web (#323).
+ * Configuración de Vitest para mapa web (#323), ubicación y evidencias (#341).
  *
- * Solo incluye las pruebas que necesitan DOM real y el algoritmo real de
- * Leaflet MarkerCluster. El resto de la suite continúa con `node:test` mediante
- * `tsx`, tal como estaba definido en `package.json`.
+ * Mantener `include` sincronizado con las exclusiones de run-legacy-tests.mjs.
  */
 export default defineConfig({
   plugins: [react()],
@@ -20,6 +18,9 @@ export default defineConfig({
     include: [
       'src/tests/incident-map.test.ts',
       'src/tests/incident-map.integration.test.tsx',
+      'src/tests/nuevo-incidente-ubicacion.integration.test.tsx',
+      'src/tests/ubicacion-manual.test.ts',
+      'src/tests/galeria-evidencias.test.tsx',
     ],
     setupFiles: ['./src/tests/vitest.setup.ts'],
     testTimeout: 15_000,
