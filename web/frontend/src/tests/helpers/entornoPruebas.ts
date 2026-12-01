@@ -198,12 +198,7 @@ export async function escribir(
   await act(async () => {
     setter?.call(campo, valor)
 
-    Simulate.change(campo, {
-      target: {
-        name: campo.name,
-        value: valor,
-      },
-    })
+    Simulate.change(campo)
   })
 }
 
