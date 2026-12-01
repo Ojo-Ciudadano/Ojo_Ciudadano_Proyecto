@@ -26,6 +26,7 @@ const EXCLUSIONES_VITEST = new Set([
   'nuevo-incidente-ubicacion.integration.test.tsx',
   'ubicacion-manual.test.ts',
   'galeria-evidencias.test.tsx',
+  'reutilizacion-fotografia-evidencia.integration.test.tsx',
   'login-etiquetas.integration.test.tsx',
 ])
 
