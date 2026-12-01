@@ -264,6 +264,7 @@ describe('UsuariosService', () => {
         nombre: 'Administrador',
         email: 'admin@ejemplo.com',
         telefono: null,
+        avatar: null,
         fechaRegistro,
         roles: [Role.ADMIN],
       });
@@ -420,6 +421,7 @@ describe('UsuariosService', () => {
         nombre: 'Camila Soto',
         email: 'camila@ejemplo.com',
         telefono: null,
+        avatar: null,
         fechaRegistro,
         roles: [Role.ADMIN],
       };
@@ -542,6 +544,7 @@ describe('UsuariosService', () => {
       nombre: 'Camila Soto',
       email: 'camila@ejemplo.com',
       telefono: null,
+      avatar: null,
       fechaRegistro: new Date('2026-10-01'),
       roles: [Role.CIUDADANO],
     };

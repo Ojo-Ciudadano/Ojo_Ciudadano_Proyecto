@@ -126,7 +126,10 @@ describe('PrismaUsuariosRepository', () => {
         skip: 10,
         take: 10,
         orderBy: [{ fechaRegistro: 'desc' }, { id: 'asc' }],
-        select: expect.not.objectContaining({ passwordHash: true }),
+        select: expect.not.objectContaining({
+          passwordHash: true,
+          avatar: true,
+        }),
       }),
     );
     expect(prisma.usuario.count).toHaveBeenCalledWith(

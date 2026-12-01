@@ -4,6 +4,7 @@ import type {
   UsuarioConRolesEntity,
   UsuarioCredencialesEntity,
   UsuarioEntity,
+  UsuarioPerfilEntity,
   UsuarioPublicEntity,
   UsuarioRolesEntity,
 } from '../entities/usuario.entity';
@@ -38,11 +39,11 @@ export interface UsuariosRepository {
   listar(
     opciones: { skip: number; take: number; rol?: Role },
   ): Promise<{ usuarios: UsuarioPublicEntity[]; total: number }>;
-  obtenerPerfil(usuarioId: string): Promise<UsuarioPublicEntity | null>;
+  obtenerPerfil(usuarioId: string): Promise<UsuarioPerfilEntity | null>;
   actualizarPerfil(
     usuarioId: string,
     datos: ActualizarPerfilUsuarioData,
-  ): Promise<UsuarioPublicEntity | null>;
+  ): Promise<UsuarioPerfilEntity | null>;
   actualizarPasswordHash(
     usuarioId: string,
     passwordHash: string,
@@ -51,7 +52,7 @@ export interface UsuariosRepository {
   actualizarAvatar(
     usuarioId: string,
     claveAvatar: string | null,
-  ): Promise<UsuarioPublicEntity | null>;
+  ): Promise<UsuarioPerfilEntity | null>;
   buscarOCrearRol(nombre: string): Promise<RolEntity>;
   asignarRol(usuarioId: string, rolId: string): Promise<void>;
   transaccion<T>(

@@ -24,7 +24,7 @@ import type {
   ActualizarPerfilUsuarioData,
   UsuarioAutenticacionEntity,
   UsuarioEntity,
-  UsuarioPublicEntity,
+  UsuarioPerfilEntity,
 } from '../../domain/entities/usuario.entity';
 import type { UsuariosRepository } from '../../domain/repositories/usuarios.repository';
 import { AvatarUploadResponseDto } from '../dto/avatar-response.dto';
@@ -185,7 +185,7 @@ export class UsuariosService {
   }
 
   // Obtener el perfil del usuario autenticado (Issue #118)
-  async obtenerMiPerfil(usuarioId: string): Promise<UsuarioPublicEntity> {
+  async obtenerMiPerfil(usuarioId: string): Promise<UsuarioPerfilEntity> {
     const usuario = await this.usuariosRepository.obtenerPerfil(usuarioId);
 
     if (!usuario) {
@@ -199,7 +199,7 @@ export class UsuariosService {
   async actualizarMiPerfil(
     usuarioId: string,
     datos: UpdatePerfilDto,
-  ): Promise<UsuarioPublicEntity> {
+  ): Promise<UsuarioPerfilEntity> {
     const actualizacion: ActualizarPerfilUsuarioData = {};
 
     if (datos.nombre !== undefined) {
@@ -229,8 +229,8 @@ export class UsuariosService {
   }
 
   private formatearPerfilPublico(
-    usuario: UsuarioPublicEntity,
-  ): UsuarioPublicEntity {
+    usuario: UsuarioPerfilEntity,
+  ): UsuarioPerfilEntity {
     return {
       ...usuario,
       avatar: usuario.avatar ? AVATAR_PUBLIC_URL : null,

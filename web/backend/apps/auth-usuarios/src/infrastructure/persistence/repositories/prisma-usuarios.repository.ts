@@ -6,6 +6,7 @@ import type {
   UsuarioConRolesEntity,
   UsuarioCredencialesEntity,
   UsuarioEntity,
+  UsuarioPerfilEntity,
   UsuarioPublicEntity,
 } from '../../../domain/entities/usuario.entity';
 import type { RolEntity } from '../../../domain/entities/usuario.entity';
@@ -141,7 +142,7 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
 
   async obtenerPerfil(
     usuarioId: string,
-  ): Promise<UsuarioPublicEntity | null> {
+  ): Promise<UsuarioPerfilEntity | null> {
     const usuario = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
       select: {
@@ -176,7 +177,7 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
   async actualizarPerfil(
     usuarioId: string,
     datos: ActualizarPerfilUsuarioData,
-  ): Promise<UsuarioPublicEntity | null> {
+  ): Promise<UsuarioPerfilEntity | null> {
     const existente = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
       select: { id: true },
@@ -237,7 +238,7 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
   async actualizarAvatar(
     usuarioId: string,
     claveAvatar: string | null,
-  ): Promise<UsuarioPublicEntity | null> {
+  ): Promise<UsuarioPerfilEntity | null> {
     const existente = await this.prisma.usuario.findUnique({
       where: { id: usuarioId },
       select: { id: true },

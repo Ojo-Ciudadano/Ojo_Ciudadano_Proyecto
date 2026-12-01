@@ -49,7 +49,11 @@ export interface ActualizarPerfilUsuarioData {
 
 export type UsuarioPublicEntity = Omit<
   UsuarioEntity,
-  'passwordHash' | 'roles'
+  'passwordHash' | 'roles' | 'avatar'
 > & {
   roles: string[];
+};
+
+export type UsuarioPerfilEntity = UsuarioPublicEntity & {
+  avatar: string | null;
 };

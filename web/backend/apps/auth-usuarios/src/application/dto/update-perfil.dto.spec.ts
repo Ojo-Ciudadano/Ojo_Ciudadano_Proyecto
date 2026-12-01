@@ -11,7 +11,7 @@ describe('DTOs de perfil y contraseña (#325)', () => {
   });
 
   describe('UpdatePerfilDto', () => {
-    it('normaliza nombre y teléfono válidos', async () => {
+    it('normaliza nombre y teléfono válidos y acepta extremos de 1 y 120 caracteres', async () => {
       const dto = (await pipe.transform(
         {
           nombre: '  Camila Soto Riquelme  ',
@@ -22,6 +22,18 @@ describe('DTOs de perfil y contraseña (#325)', () => {
 
       expect(dto.nombre).toBe('Camila Soto Riquelme');
       expect(dto.telefono).toBe('+56987654321');
+
+      const minimo = (await pipe.transform(
+        { nombre: 'A' },
+        { type: 'body', metatype: UpdatePerfilDto },
+      )) as UpdatePerfilDto;
+      expect(minimo.nombre).toBe('A');
+
+      const maximo = (await pipe.transform(
+        { nombre: 'A'.repeat(120) },
+        { type: 'body', metatype: UpdatePerfilDto },
+      )) as UpdatePerfilDto;
+      expect(maximo.nombre).toHaveLength(120);
     });
 
     it('acepta telefono null o cadena vacía para limpiar el teléfono guardado', async () => {
