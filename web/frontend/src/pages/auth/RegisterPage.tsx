@@ -11,6 +11,7 @@ import { getInitialRouteForRoles } from '../../config/navigation'
 import { authService } from '../../services/auth.service'
 import type { ApiError } from '../../types'
 import {
+  evaluatePasswordStrength,
   hasRegisterErrors,
   validateRegisterForm,
   type RegisterFieldErrors,
@@ -50,9 +51,12 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
   const { isAuthenticated, user } = useAuth()
   const { showNotification } = useNotification()
   const navigate = useNavigate()
+
+  const passwordStrength = evaluatePasswordStrength(values.password)
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -62,9 +66,34 @@ export function RegisterPage() {
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target
+    const fieldName = name as keyof RegisterFormValues
 
-    setValues((current) => ({ ...current, [name]: value }))
-    setFieldErrors((current) => ({ ...current, [name]: undefined }))
+    const nextValues = {
+      ...values,
+      [fieldName]: value,
+    }
+
+    setValues(nextValues)
+
+    setFieldErrors((currentErrors) => {
+      const errors = validateRegisterForm(nextValues)
+
+      const nextErrors: RegisterFieldErrors = {
+        ...currentErrors,
+        [fieldName]: errors[fieldName as keyof RegisterFieldErrors],
+      }
+
+      if (fieldName === 'password' && nextValues.confirmPassword) {
+        nextErrors.confirmPassword = errors.confirmPassword
+      }
+
+      if (fieldName === 'confirmPassword') {
+        nextErrors.confirmPassword = errors.confirmPassword
+      }
+
+      return nextErrors
+    })
+
     setServerError(null)
   }
 
@@ -92,6 +121,7 @@ export function RegisterPage() {
       })
 
       showNotification(SUCCESS_MESSAGE, 'success')
+
       navigate('/login', {
         replace: true,
         state: {
@@ -191,8 +221,23 @@ export function RegisterPage() {
               value={values.telefono}
               onChange={handleChange}
               autoComplete="tel"
+              aria-invalid={Boolean(fieldErrors.telefono)}
+              aria-describedby={
+                fieldErrors.telefono
+                  ? 'register-telefono-error'
+                  : undefined
+              }
               disabled={isSubmitting}
             />
+            {fieldErrors.telefono && (
+              <p
+                id="register-telefono-error"
+                className="field-error"
+                role="alert"
+              >
+                {fieldErrors.telefono}
+              </p>
+            )}
           </div>
 
           <div className="field">
@@ -208,11 +253,14 @@ export function RegisterPage() {
               aria-describedby={
                 fieldErrors.password
                   ? 'register-password-error'
-                  : undefined
+                  : values.password
+                    ? 'register-password-strength'
+                    : undefined
               }
               disabled={isSubmitting}
               required
             />
+
             {fieldErrors.password && (
               <p
                 id="register-password-error"
@@ -221,6 +269,34 @@ export function RegisterPage() {
               >
                 {fieldErrors.password}
               </p>
+            )}
+
+            {values.password && (
+              <div
+                id="register-password-strength"
+                className={`password-strength password-strength--${passwordStrength.level}`}
+              >
+                <div
+                  className="password-strength__bars"
+                  aria-hidden="true"
+                >
+                  {[1, 2, 3, 4, 5].map((bar) => (
+                    <span
+                      key={bar}
+                      className={
+                        bar <= passwordStrength.score
+                          ? 'password-strength__bar is-active'
+                          : 'password-strength__bar'
+                      }
+                    />
+                  ))}
+                </div>
+
+                <p aria-live="polite">
+                  Fortaleza de la contraseña:{' '}
+                  <strong>{passwordStrength.label}</strong>
+                </p>
+              </div>
             )}
           </div>
 
@@ -244,6 +320,7 @@ export function RegisterPage() {
               disabled={isSubmitting}
               required
             />
+
             {fieldErrors.confirmPassword && (
               <p
                 id="register-confirm-password-error"
