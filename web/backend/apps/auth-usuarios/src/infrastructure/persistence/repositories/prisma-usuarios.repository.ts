@@ -36,7 +36,17 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
       telefono?: string;
     },
   ): Promise<UsuarioEntity> {
-    return this.prisma.usuario.create({ data: usuario });
+    return this.prisma.usuario.create({
+      data: usuario,
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        passwordHash: true,
+        telefono: true,
+        fechaRegistro: true,
+      },
+    });
   }
 
   buscarPorIdConRoles(
