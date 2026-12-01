@@ -1,6 +1,8 @@
+
+import { useOutletContext } from 'react-router-dom'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
 import { useAuth } from '../../contexts/AuthContext'
-import { useNotificaciones } from '../../hooks/useNotificaciones'
+import type { UseNotificacionesResult } from '../../hooks/useNotificaciones'
 import {
   interpretarFecha,
   mostrarFecha,
@@ -16,7 +18,7 @@ export function NotificacionesPage() {
     cargando,
     error,
     reintentar,
-  } = useNotificaciones()
+  } = useOutletContext<UseNotificacionesResult>()
 
   const consultando = isLoading || cargando
 
@@ -62,7 +64,7 @@ export function NotificacionesPage() {
             tipo="empty"
             mensaje="Inicia sesión para consultar tus notificaciones."
           />
-        ) : error ? (
+        ) : error && notificaciones.length === 0 ? (
           <EstadoVistaMensaje
             tipo="error"
             titulo="No se pudieron cargar las notificaciones"
@@ -76,61 +78,84 @@ export function NotificacionesPage() {
               Reintentar
             </button>
           </EstadoVistaMensaje>
-        ) : notificaciones.length === 0 ? (
-          <EstadoVistaMensaje
-            tipo="empty"
-            titulo="No tienes notificaciones"
-            mensaje="Cuando haya avisos para tu cuenta, aparecerán aquí."
-          />
         ) : (
-          <ol
-            className="notificaciones-lista"
-            aria-label="Notificaciones de tu cuenta"
-          >
-            {notificaciones.map((notificacion) => {
-              const fecha = interpretarFecha(notificacion.fecha)
-              const referencia = texto(notificacion.incidenteId)
-
-              return (
-                <li
-                  key={notificacion.id}
-                  className="notificaciones-tarjeta"
-                  data-notificacion-id={notificacion.id}
+          <>
+            {error && notificaciones.length > 0 && (
+              <div
+                className="notificaciones-error"
+                role="alert"
+              >
+                <p>
+                  No se pudieron actualizar las notificaciones.
+                  Se muestran los datos cargados anteriormente.
+                </p>
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--danger"
+                  onClick={reintentar}
                 >
-                  <article>
-                    <h2>
-                      {texto(notificacion.mensaje) ||
-                        'Mensaje no disponible.'}
-                    </h2>
+                  Reintentar
+                </button>
+              </div>
+            )}
 
-                    <dl className="notificaciones-datos">
-                      <div>
-                        <dt>Fecha</dt>
-                        <dd>
-                          {fecha ? (
-                            <time dateTime={fecha.toISOString()}>
-                              {mostrarFecha(fecha)}
-                            </time>
-                          ) : (
-                            'Fecha no disponible'
+            {notificaciones.length === 0 ? (
+              <EstadoVistaMensaje
+                tipo="empty"
+                titulo="No tienes notificaciones"
+                mensaje="Cuando haya avisos para tu cuenta, aparecerán aquí."
+              />
+            ) : (
+              <ol
+                className="notificaciones-lista"
+                aria-label="Notificaciones de tu cuenta"
+              >
+                {notificaciones.map((notificacion) => {
+                  const fecha = interpretarFecha(notificacion.fecha)
+                  const referencia = texto(notificacion.incidenteId)
+
+                  return (
+                    <li
+                      key={notificacion.id}
+                      className="notificaciones-tarjeta"
+                      data-notificacion-id={notificacion.id}
+                    >
+                      <article>
+                        <h2>
+                          {texto(notificacion.mensaje) ||
+                            'Mensaje no disponible.'}
+                        </h2>
+
+                        <dl className="notificaciones-datos">
+                          <div>
+                            <dt>Fecha</dt>
+                            <dd>
+                              {fecha ? (
+                                <time dateTime={fecha.toISOString()}>
+                                  {mostrarFecha(fecha)}
+                                </time>
+                              ) : (
+                                'Fecha no disponible'
+                              )}
+                            </dd>
+                          </div>
+
+                          {referencia && (
+                            <div>
+                              <dt>Incidente de referencia</dt>
+                              <dd className="notificaciones-referencia">
+                                {referencia}
+                              </dd>
+                            </div>
                           )}
-                        </dd>
-                      </div>
-
-                      {referencia && (
-                        <div>
-                          <dt>Incidente de referencia</dt>
-                          <dd className="notificaciones-referencia">
-                            {referencia}
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                  </article>
-                </li>
-              )
-            })}
-          </ol>
+                        </dl>
+                      </article>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </>
         )}
       </div>
     </section>
