@@ -13,6 +13,8 @@ import {
 import { FotografiasReporte } from './FotografiasReporte'
 import './NuevoIncidentePage.css'
 
+type ModoUbicacion = 'gps' | 'manual'
+
 const REGION_REPORTE = 'La Araucanía'
 
 const COMUNAS_DISPONIBLES =
@@ -53,10 +55,11 @@ export function NuevoIncidentePage() {
   } = useCategoriasReporte()
 
   const {
-    coordenadas,
+    coordenadas: coordenadasGps,
     obteniendo: obteniendoUbicacion,
     error: errorUbicacion,
     solicitarUbicacion,
+    cancelarUbicacion,
   } = useUbicacionReporte()
 
   const {
@@ -74,6 +77,11 @@ export function NuevoIncidentePage() {
   const [titulo, setTitulo] = useState('')
   const [descripcion, setDescripcion] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
+
+  const [modoUbicacion, setModoUbicacion] =
+    useState<ModoUbicacion>('manual')
+
+  const coordenadas = modoUbicacion === 'gps' ? coordenadasGps : null
 
   const [ubicacionDescriptiva, setUbicacionDescriptiva] = useState({
     direccionReferencia: '',
@@ -97,9 +105,8 @@ export function NuevoIncidentePage() {
     (categoria) => categoria.id === categoriaId,
   )
 
-  const comunaValida = COMUNAS_DISPONIBLES.includes(
-    ubicacionDescriptiva.comuna,
-  )
+  const comunaSeleccionada = ubicacionDescriptiva.comuna
+  const comunaValida = COMUNAS_DISPONIBLES.includes(comunaSeleccionada)
 
   const formularioCompleto =
     Boolean(titulo.trim()) &&
@@ -107,12 +114,25 @@ export function NuevoIncidentePage() {
     Boolean(user?.id) &&
     categoriaValida &&
     comunaValida &&
-    Object.values(ubicacionDescriptiva).every(
-      (valor) => Boolean(valor.trim()),
-    ) &&
+    Boolean(ubicacionDescriptiva.direccionReferencia.trim()) &&
+    Boolean(ubicacionDescriptiva.sector.trim()) &&
+    modoUbicacion === 'gps' &&
     sonCoordenadasValidas(coordenadas)
 
   const ocupado = enviando || subiendo
+
+  function cambiarModoUbicacion(nuevoModo: ModoUbicacion) {
+    if (ocupado || creado || nuevoModo === modoUbicacion) return
+
+    setModoUbicacion(nuevoModo)
+    setError(null)
+
+    if (nuevoModo === 'gps') {
+      solicitarUbicacion()
+    } else {
+      cancelarUbicacion()
+    }
+  }
 
   const puedeEnviar =
     formularioCompleto &&
@@ -195,6 +215,7 @@ export function NuevoIncidentePage() {
           usuarioReportaId: user.id,
           ubicacion: {
             ...ubicacionDescriptiva,
+            comuna: comunaSeleccionada,
             region: REGION_REPORTE,
             latitud: coordenadas.latitud,
             longitud: coordenadas.longitud,
@@ -483,35 +504,68 @@ export function NuevoIncidentePage() {
           <fieldset disabled={ocupado}>
             <legend>Ubicación del incidente</legend>
 
-            <p>
-              Obtén la ubicación desde el lugar del incidente.
-              Las coordenadas se tomarán del navegador.
-              Selecciona la comuna y completa la dirección y el sector.
-            </p>
+            <div className="nuevo-reporte-modos" role="radiogroup"
+              aria-label="Modo de ubicación">
+              <label>
+                <input
+                  type="radio"
+                  name="modoUbicacion"
+                  value="gps"
+                  checked={modoUbicacion === 'gps'}
+                  onChange={() => cambiarModoUbicacion('gps')}
+                />
+                Usar mi ubicación actual
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="modoUbicacion"
+                  value="manual"
+                  checked={modoUbicacion === 'manual'}
+                  onChange={() => cambiarModoUbicacion('manual')}
+                />
+                Ingresar manualmente
+              </label>
+            </div>
 
-            <button
-              type="button"
-              onClick={solicitarUbicacion}
-              disabled={obteniendoUbicacion}
-            >
-              {obteniendoUbicacion
-                ? 'Obteniendo ubicación…'
-                : coordenadas
-                  ? 'Actualizar mi ubicación'
-                  : 'Obtener mi ubicación'}
-            </button>
+            {modoUbicacion === 'gps' ? (
+              <>
+                {obteniendoUbicacion && (
+                  <p role="status">Obteniendo ubicación…</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    solicitarUbicacion()
+                  }}
+                  disabled={obteniendoUbicacion}
+                >
+                  {coordenadas ? 'Actualizar mi ubicación' : errorUbicacion ? 'Reintentar ubicación' : 'Obtener mi ubicación'}
+                </button>
 
-            {errorUbicacion && (
-              <p className="nuevo-reporte-error" role="alert">
-                {errorUbicacion}
+                {errorUbicacion && (
+                  <p className="nuevo-reporte-error" role="alert">
+                    {errorUbicacion} Puedes volver a intentar obtener tu ubicación mediante GPS.
+                  </p>
+                )}
+
+                {coordenadas && (
+                  <div className="nuevo-reporte-coordenadas" role="status">
+                    <p>Latitud: {coordenadas.latitud}</p>
+                    <p>Longitud: {coordenadas.longitud}</p>
+                    <p>
+                      Verifica que la comuna, la dirección o punto de referencia
+                      y el sector correspondan al punto obtenido por GPS
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p role="status">
+                GPS desactivado. Ingresa los datos de ubicación del incidente.
+                Por el momento, debes utilizar la ubicación GPS para enviar tu reporte.
               </p>
-            )}
-
-            {coordenadas && (
-              <div className="nuevo-reporte-coordenadas" role="status">
-                <p>Latitud: {coordenadas.latitud}</p>
-                <p>Longitud: {coordenadas.longitud}</p>
-              </div>
             )}
 
             <div className="nuevo-reporte-ubicacion">
@@ -528,7 +582,7 @@ export function NuevoIncidentePage() {
                 <label htmlFor="reporte-comuna">Comuna</label>
                 <select
                   id="reporte-comuna"
-                  value={ubicacionDescriptiva.comuna}
+                  value={comunaSeleccionada}
                   onChange={(event) => {
                     const comuna = event.target.value
 
@@ -539,7 +593,9 @@ export function NuevoIncidentePage() {
                   }}
                   required
                 >
-                  <option value="">Selecciona una comuna</option>
+                  <option value="">
+                    Selecciona una comuna
+                  </option>
                   {COMUNAS_DISPONIBLES.map((comuna) => (
                     <option key={comuna} value={comuna}>
                       {comuna}

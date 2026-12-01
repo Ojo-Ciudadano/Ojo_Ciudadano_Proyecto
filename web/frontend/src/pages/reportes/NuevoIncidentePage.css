@@ -394,3 +394,39 @@
     transition: none;
   }
 }
+/* Selector de modo de ubicacion */
+.nuevo-reporte-modos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.nuevo-reporte-modos label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--reporte-borde);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.nuevo-reporte-modos input {
+  accent-color: var(--reporte-azul);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.nuevo-reporte-modos label:has(input:checked) {
+  border-color: var(--reporte-azul);
+  font-weight: 700;
+}
+
+@media (max-width: 650px) {
+  .nuevo-reporte-modos {
+    flex-direction: column;
+  }
+}
