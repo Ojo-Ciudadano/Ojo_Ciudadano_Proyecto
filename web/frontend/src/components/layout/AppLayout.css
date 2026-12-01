@@ -9,3 +9,71 @@
   padding: 26px 30px;
   overflow: auto;
 }
+
+/* Solo las vistas responsivas de Ciudadano y Reportes (#343). */
+.web-main:has(> :is(.inicio-ciudadano, .incidentes-pagina, .nuevo-reporte-pagina)) {
+  container: vistas-reportes / inline-size;
+  min-width: 0;
+  padding: clamp(8px, 2vw, 24px);
+}
+
+@media (max-width: 56rem) {
+  .web-shell:has(> .web-main > :is(.inicio-ciudadano, .incidentes-pagina, .nuevo-reporte-pagina)) {
+    flex-direction: column;
+
+    > .web-sidebar {
+      width: 100%;
+      min-height: auto;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    .ws-brand.ws-brand-ciudadano {
+      justify-content: flex-start;
+      margin-bottom: 8px;
+      padding: 0 0 8px;
+    }
+
+    .ws-brand.ws-brand-ciudadano .sidebar-logo {
+      width: min(100%, 9rem);
+      max-height: 3rem;
+    }
+
+    .ws-nav,
+    .ws-admin-section {
+      display: flex;
+      flex-flow: row wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ws-section-label {
+      flex-basis: 100%;
+      padding: 4px 0;
+    }
+
+    .ws-nav-item,
+    .web-logout {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .ws-user {
+      margin-top: 8px;
+      padding: 8px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ws-user > div:last-child {
+      min-width: 0;
+    }
+
+    .web-logout {
+      align-self: flex-start;
+      margin: 0;
+    }
+  }
+}
