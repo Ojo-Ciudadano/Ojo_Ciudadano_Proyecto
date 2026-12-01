@@ -27,6 +27,7 @@ const EXCLUSIONES_VITEST = new Set([
   'ubicacion-manual.test.ts',
   'galeria-evidencias.test.tsx',
   'reutilizacion-fotografia-evidencia.integration.test.tsx',
+  'login-etiquetas.integration.test.tsx',
 ])
 
 /** Recorre recursivamente un directorio y devuelve rutas absolutas. */
