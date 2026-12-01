@@ -1,5 +1,7 @@
+
 import {
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -52,6 +54,9 @@ export function RegisterPage() {
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Evita solicitudes duplicadas antes de que React actualice el estado.
+  const submissionInProgress = useRef(false)
+
   const { isAuthenticated, user } = useAuth()
   const { showNotification } = useNotification()
   const navigate = useNavigate()
@@ -99,6 +104,12 @@ export function RegisterPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    // Bloqueo inmediato: no depende de la actualización del estado de React.
+    if (submissionInProgress.current) {
+      return
+    }
+
     setServerError(null)
 
     const errors = validateRegisterForm(values)
@@ -108,6 +119,7 @@ export function RegisterPage() {
       return
     }
 
+    submissionInProgress.current = true
     setIsSubmitting(true)
 
     try {
@@ -135,6 +147,7 @@ export function RegisterPage() {
       setServerError(message)
       showNotification(message, 'error')
     } finally {
+      submissionInProgress.current = false
       setIsSubmitting(false)
     }
   }
