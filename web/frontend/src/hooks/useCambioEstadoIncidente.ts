@@ -45,7 +45,7 @@ export function useCambioEstadoIncidente() {
   async function enviarCambio(
     id: string,
     cambio: CambioEstadoIncidente,
-    alConfirmar: (incidente: Incidente) => void,
+    alConfirmar: (incidente: Incidente) => Promise<void>,
     alConflicto: () => Promise<void>,
   ): Promise<boolean> {
     if (bloqueoEnvio.current) {
@@ -66,7 +66,7 @@ export function useCambioEstadoIncidente() {
     try {
       const confirmado = await cambiarEstadoIncidente(id, cambio)
 
-      alConfirmar(confirmado)
+      await alConfirmar(confirmado)
       setExito('El estado del incidente se actualizó correctamente.')
 
       return true

@@ -8,7 +8,7 @@ import type {
 
 interface Props {
   incidente: IncidenteDetalle
-  alConfirmar: (asignacion: AsignacionActiva) => void
+  alConfirmar: (asignacion: AsignacionActiva) => Promise<void>
 }
 
 function codigoError(error: unknown): number | undefined {
@@ -115,7 +115,7 @@ export function AsignacionIncidente({
         candidatoSeleccionado.id,
       )
 
-      alConfirmar(confirmado)
+      await alConfirmar(confirmado)
       setSeleccion('')
       setExito('El responsable se asignó correctamente.')
     } catch (errorConsulta: unknown) {

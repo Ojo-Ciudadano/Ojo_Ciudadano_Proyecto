@@ -9,7 +9,7 @@ import type { IncidenteDetalle } from '../../types/incidenteDetalle'
 
 interface Props {
   incidente: IncidenteDetalle
-  alConfirmar: (incidente: Incidente) => void
+  alConfirmar: (incidente: Incidente) => Promise<void>
 }
 
 function mensajeError(error: unknown): string {
@@ -77,7 +77,7 @@ export function CambioPrioridadIncidente({
         prioridadSeleccionada,
       )
 
-      alConfirmar(confirmado)
+      await alConfirmar(confirmado)
       setSeleccion('')
       setExito('La prioridad se actualizó correctamente.')
     } catch (errorConsulta: unknown) {

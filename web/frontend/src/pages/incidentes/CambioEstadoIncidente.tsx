@@ -9,7 +9,7 @@ import type { IncidenteDetalle } from '../../types/incidenteDetalle'
 
 interface Props {
   incidente: IncidenteDetalle
-  alConfirmar: (incidente: Incidente) => void
+  alConfirmar: (incidente: Incidente) => Promise<void>
   alConflicto: () => Promise<void>
 }
 
