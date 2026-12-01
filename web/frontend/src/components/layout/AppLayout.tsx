@@ -1,16 +1,18 @@
+
 import { Outlet } from 'react-router-dom'
 import { Navbar } from './Navbar'
 import { useNotificaciones } from '../../hooks/useNotificaciones'
 import './AppLayout.css'
 
 export function AppLayout() {
-  const { noLeidas } = useNotificaciones()
+  const notificaciones = useNotificaciones()
 
   return (
     <div className="web-shell">
-      <Navbar noLeidas={noLeidas} />
+      <Navbar noLeidas={notificaciones.noLeidas} />
+
       <div className="web-main">
-        <Outlet />
+        <Outlet context={notificaciones} />
       </div>
     </div>
   )
