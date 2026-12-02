@@ -55,6 +55,9 @@ export interface UsuariosRepository {
   ): Promise<UsuarioPerfilEntity | null>;
   buscarOCrearRol(nombre: string): Promise<RolEntity>;
   asignarRol(usuarioId: string, rolId: string): Promise<void>;
+  listarIdsDestinatariosNotificacion(
+    excluirUsuarioId: string,
+  ): Promise<string[]>;
   transaccion<T>(
     operacion: (repositorio: UsuariosRepositoryTransaction) => Promise<T>,
   ): Promise<T>;

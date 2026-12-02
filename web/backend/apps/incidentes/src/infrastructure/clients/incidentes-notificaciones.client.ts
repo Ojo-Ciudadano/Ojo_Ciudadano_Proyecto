@@ -6,11 +6,13 @@ import type {
   AsignacionIncidenteEvento,
   CambioEstadoEvento,
   IncidentesNotificacionesPort,
+  NuevoIncidenteEvento,
 } from '../../application/ports/incidentes-notificaciones.port';
 
 export type {
   AsignacionIncidenteEvento,
   CambioEstadoEvento,
+  NuevoIncidenteEvento,
 } from '../../application/ports/incidentes-notificaciones.port';
 
 export interface CrearNotificacionPayload {
@@ -60,6 +62,15 @@ export function construirMensajeAsignacion(
     : 'Se te ha asignado como responsable de';
 
   return `${accion} ${referenciaIncidente}.`;
+}
+
+export function construirMensajeNuevoIncidente(
+  evento: Pick<NuevoIncidenteEvento, 'titulo'>,
+): string {
+  const tituloLimpio = evento.titulo?.trim();
+  return tituloLimpio
+    ? `Se ha reportado un nuevo incidente: "${tituloLimpio}".`
+    : 'Se ha reportado un nuevo incidente.';
 }
 
 @Injectable()
@@ -117,6 +128,65 @@ export class IncidentesNotificacionesClient
       incidenteId: evento.incidenteId,
       mensaje,
     });
+  }
+
+  async notificarNuevoIncidente(
+    evento: NuevoIncidenteEvento,
+  ): Promise<boolean> {
+    if (
+      !isUUID(evento?.incidenteId, 'all') ||
+      !isUUID(evento?.usuarioReportaId, 'all')
+    ) {
+      this.logger.warn(
+        `Evento de nuevo incidente omitido por datos incompletos para incidente ${evento?.incidenteId ?? 'desconocido'}`,
+      );
+      return false;
+    }
+
+    const usuarioIds = Array.isArray(evento.usuarioIds)
+      ? evento.usuarioIds.filter(
+          (id) =>
+            isUUID(id, 'all') && id !== evento.usuarioReportaId,
+        )
+      : [];
+
+    if (usuarioIds.length === 0) {
+      return true;
+    }
+
+    const mensaje = construirMensajeNuevoIncidente(evento);
+    const baseUrl = this.getBaseUrl().replace(/\/+$/, '');
+    const url = `${baseUrl}/notificaciones/masivas`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          usuarioIds,
+          incidenteId: evento.incidenteId,
+          mensaje,
+        }),
+      });
+
+      if (!response.ok) {
+        this.logger.warn(
+          `El microservicio de notificaciones respondio con estado ${response.status} al registrar notificaciones para nuevo incidente ${evento.incidenteId}`,
+        );
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      const detalle =
+        error instanceof Error ? error.message : 'Error desconocido';
+      this.logger.error(
+        `Fallo controlado al enviar notificaciones masivas a ${url} para incidente ${evento.incidenteId}: ${detalle}`,
+      );
+      return false;
+    }
   }
 
   async enviarNotificacion(

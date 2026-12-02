@@ -1,16 +1,27 @@
-
 import { useEffect, useRef, useState } from 'react'
 import {
   sonCoordenadasValidas,
   type CoordenadasReporte,
 } from '../types/nuevoIncidente'
 
+const OPCIONES_UBICACION_RAPIDA: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 12000,
+  maximumAge: 60000,
+}
+
+const OPCIONES_UBICACION_PRECISA: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 20000,
+  maximumAge: 0,
+}
+
 function mensajeErrorUbicacion(error: GeolocationPositionError): string {
   switch (error.code) {
     case 1:
       return 'No permitiste el acceso a tu ubicación. Habilita el permiso en el navegador y vuelve a intentarlo.'
     case 2:
-      return 'No se pudo determinar tu ubicación. Comprueba que la ubicación del dispositivo esté activada y vuelve a intentarlo.'
+      return 'No se pudo determinar tu ubicación. Activa la ubicación del dispositivo y permite el acceso del sitio; si continúa, cambia a “Ingresar manualmente”.'
     case 3:
       return 'Se agotó el tiempo para obtener tu ubicación. Vuelve a intentarlo.'
     default:
@@ -21,7 +32,6 @@ function mensajeErrorUbicacion(error: GeolocationPositionError): string {
 export function useUbicacionReporte() {
   const [coordenadas, setCoordenadas] =
     useState<CoordenadasReporte | null>(null)
-
 
   const [obteniendo, setObteniendo] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +47,7 @@ export function useUbicacionReporte() {
   }, [])
 
   function cancelarUbicacion() {
-    // Invalida solicitudes GPS pendientes.
+    // Invalida solicitudes GPS pendientes, incluidos los reintentos.
     numeroSolicitud.current += 1
     solicitudActiva.current = false
 
@@ -71,9 +81,13 @@ export function useUbicacionReporte() {
 
     setObteniendo(true)
 
-    function procesarPosicion(
-      posicion: GeolocationPosition,
-    ) {
+    function finalizar() {
+      if (solicitud !== numeroSolicitud.current) return
+      solicitudActiva.current = false
+      setObteniendo(false)
+    }
+
+    function procesarPosicion(posicion: GeolocationPosition) {
       if (solicitud !== numeroSolicitud.current) return
 
       const ubicacion: CoordenadasReporte = {
@@ -83,6 +97,7 @@ export function useUbicacionReporte() {
 
       try {
         if (!sonCoordenadasValidas(ubicacion)) {
+          setCoordenadas(null)
           setError(
             'El navegador devolvió coordenadas inválidas. Solicita nuevamente tu ubicación.',
           )
@@ -95,51 +110,56 @@ export function useUbicacionReporte() {
         if (solicitud !== numeroSolicitud.current) return
 
         setCoordenadas(null)
-
-        setError(
-          'No se pudo obtener tu ubicación. Vuelve a intentarlo.',
-        )
+        setError('No se pudo obtener tu ubicación. Vuelve a intentarlo.')
       } finally {
-        // Una solicitud antigua no debe modificar una nueva.
-        if (solicitud === numeroSolicitud.current) {
-          solicitudActiva.current = false
-          setObteniendo(false)
-        }
+        finalizar()
       }
     }
 
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (posicion) => {
-          procesarPosicion(posicion)
-        },
-        (fallo) => {
-          if (solicitud !== numeroSolicitud.current) return
-
-          setCoordenadas(null)
-          setError(mensajeErrorUbicacion(fallo))
-
-          solicitudActiva.current = false
-          setObteniendo(false)
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 20000,
-          maximumAge: 0,
-        },
-      )
-    } catch {
+    function registrarFallo(fallo: GeolocationPositionError) {
       if (solicitud !== numeroSolicitud.current) return
 
       setCoordenadas(null)
-
-      setError(
-        'No se pudo solicitar tu ubicación. Revisa los permisos del navegador y vuelve a intentarlo.',
-      )
-
-      solicitudActiva.current = false
-      setObteniendo(false)
+      setError(mensajeErrorUbicacion(fallo))
+      finalizar()
     }
+
+    function iniciar(conAltaPrecision: boolean) {
+      try {
+        navigator.geolocation.getCurrentPosition(
+          procesarPosicion,
+          (fallo) => {
+            if (solicitud !== numeroSolicitud.current) return
+
+            // En equipos sin GPS, una primera solicitud de baja precisión
+            // puede resolver por red/Wi-Fi. Si no hay fix, se reintenta
+            // solicitando alta precisión antes de mostrar el error final.
+            if (
+              !conAltaPrecision &&
+              (fallo.code === 2 || fallo.code === 3)
+            ) {
+              iniciar(true)
+              return
+            }
+
+            registrarFallo(fallo)
+          },
+          conAltaPrecision
+            ? OPCIONES_UBICACION_PRECISA
+            : OPCIONES_UBICACION_RAPIDA,
+        )
+      } catch {
+        if (solicitud !== numeroSolicitud.current) return
+
+        setCoordenadas(null)
+        setError(
+          'No se pudo solicitar tu ubicación. Revisa los permisos del navegador y vuelve a intentarlo.',
+        )
+        finalizar()
+      }
+    }
+
+    iniciar(false)
   }
 
   return {

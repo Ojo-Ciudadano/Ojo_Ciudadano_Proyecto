@@ -125,6 +125,7 @@ describe('IncidentesService - detalle con historial y asignacion activa (#125)',
     service = new IncidentesService(
       new PrismaIncidentesRepository(prisma as unknown as PrismaService),
       {
+        listarIdsDestinatariosNotificacion: async () => [],
         obtenerUsuarioConRoles: async () => ({
           id: USUARIO_REPORTA_ID,
           nombre: 'Usuario',
@@ -135,6 +136,7 @@ describe('IncidentesService - detalle con historial y asignacion activa (#125)',
       {
         notificarCambioEstado: async () => true,
         notificarAsignacion: async () => true,
+        notificarNuevoIncidente: async () => true,
       },
     );
   });

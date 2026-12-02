@@ -186,15 +186,6 @@ function AppRoutes() {
           }
         />
 
-        {/* Administración: exclusiva para ADMIN */}
-        <Route
-          path="admin"
-          element={
-            <RoleGuard allowedRoles={[ROLES.ADMIN]} redirectTo="/">
-              <DashboardPage />
-            </RoleGuard>
-          }
-        />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

@@ -129,6 +129,7 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
     let prisma: { $transaction: jest.Mock };
     let notificacionesClient: {
       notificarCambioEstado: jest.Mock;
+      notificarNuevoIncidente: jest.Mock;
     };
     let service: IncidentesService;
 
@@ -168,11 +169,12 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
 
       notificacionesClient = {
         notificarCambioEstado: jest.fn().mockResolvedValue(true),
+        notificarNuevoIncidente: jest.fn().mockResolvedValue(true),
       };
 
       service = new IncidentesService(
         new PrismaIncidentesRepository(prisma as unknown as PrismaService),
-        { obtenerUsuarioConRoles: jest.fn() } as unknown as AuthUsuariosClient,
+        { obtenerUsuarioConRoles: jest.fn(), listarIdsDestinatariosNotificacion: jest.fn().mockResolvedValue([]) } as unknown as AuthUsuariosClient,
         notificacionesClient as unknown as IncidentesNotificacionesClient,
       );
     });
@@ -353,6 +355,106 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
       );
 
       expect(notificacionesClient.notificarAsignacion).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Integracion con IncidentesService.create - nuevo incidente', () => {
+    it('notifica a otros usuarios excluyendo al reportante tras crear el incidente', async () => {
+      const tx = {
+        ubicacion: {
+          create: jest.fn().mockResolvedValue({ id: '10eebc99-9c0b-4ef8-bb6d-6bb9bd380a10' }),
+        },
+        categoria: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: '40eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+            nombre: 'Vialidad',
+            prioridadBase: 3,
+          }),
+        },
+        estado: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: '30eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+            nombre: 'Nuevo',
+          }),
+        },
+        incidente: {
+          create: jest.fn().mockResolvedValue({
+            id: INCIDENTE_ID,
+            titulo: 'Semáforo apagado',
+            descripcion: 'Sin luz',
+            categoriaId: '40eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+            estadoId: '30eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+            usuarioReportaId: USUARIO_REPORTA_ID,
+            nivelPrioridad: 3,
+            categoria: { id: '40eebc99-9c0b-4ef8-bb6d-6bb9bd380a44', nombre: 'Vialidad' },
+            estado: { id: '30eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', nombre: 'Nuevo' },
+            ubicacion: {
+              latitud: -38.73,
+              longitud: -72.59,
+              direccionReferencia: 'Av. Alemania 0123',
+              comuna: 'Temuco',
+              region: 'La Araucanía',
+              sector: 'Centro',
+            },
+          }),
+        },
+        historialEstado: { create: jest.fn() },
+      };
+
+      const prisma = {
+        $transaction: jest.fn(async (cb: (t: unknown) => unknown) => cb(tx)),
+        ...tx,
+      };
+
+      const authUsuariosClient = {
+        obtenerUsuarioConRoles: jest.fn(),
+        listarIdsDestinatariosNotificacion: jest
+          .fn()
+          .mockResolvedValue([USUARIO_ADMIN_ID, USUARIO_REPORTA_ID, '50eebc99-9c0b-4ef8-bb6d-6bb9bd380a55']),
+      };
+
+      const notificacionesClient = {
+        notificarCambioEstado: jest.fn().mockResolvedValue(true),
+        notificarAsignacion: jest.fn().mockResolvedValue(true),
+        notificarNuevoIncidente: jest.fn().mockResolvedValue(true),
+      };
+
+      const service = new IncidentesService(
+        new PrismaIncidentesRepository(prisma as unknown as PrismaService),
+        authUsuariosClient as unknown as AuthUsuariosClient,
+        notificacionesClient as unknown as IncidentesNotificacionesClient,
+      );
+
+      await service.create({
+        titulo: 'Semáforo apagado',
+        descripcion: 'Sin luz',
+        categoriaId: '40eebc99-9c0b-4ef8-bb6d-6bb9bd380a44',
+        usuarioReportaId: USUARIO_REPORTA_ID,
+        ubicacion: {
+          latitud: -38.73,
+          longitud: -72.59,
+          direccionReferencia: 'Av. Alemania 0123',
+          comuna: 'Temuco',
+          region: 'La Araucanía',
+          sector: 'Centro',
+        },
+      } as any);
+
+      expect(authUsuariosClient.listarIdsDestinatariosNotificacion).toHaveBeenCalledWith(
+        USUARIO_REPORTA_ID,
+      );
+      expect(notificacionesClient.notificarNuevoIncidente).toHaveBeenCalledWith(
+        expect.objectContaining({
+          incidenteId: INCIDENTE_ID,
+          titulo: 'Semáforo apagado',
+          usuarioReportaId: USUARIO_REPORTA_ID,
+        }),
+      );
+      const evento = notificacionesClient.notificarNuevoIncidente.mock.calls[0][0];
+      expect(evento.usuarioIds).not.toContain(USUARIO_REPORTA_ID);
+      expect(evento.usuarioIds).toEqual(
+        expect.arrayContaining([USUARIO_ADMIN_ID, '50eebc99-9c0b-4ef8-bb6d-6bb9bd380a55']),
+      );
     });
   });
 });
