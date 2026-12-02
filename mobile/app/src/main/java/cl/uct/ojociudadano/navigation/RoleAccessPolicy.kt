@@ -21,8 +21,10 @@ object RoleAccessPolicy {
         AppRoutes.INCIDENT_DETAIL to setOf(InitialDestination.CITIZEN),
         AppRoutes.CREATE_REPORT to setOf(InitialDestination.CITIZEN),
         AppRoutes.NOTIFICATIONS to setOf(InitialDestination.CITIZEN),
-        AppRoutes.MAP to setOf(InitialDestination.CITIZEN),
-        AppRoutes.MAP_INCIDENT to setOf(InitialDestination.CITIZEN),
+        // El detalle administrativo abre el mismo mapa centrado en el incidente
+        // que ya utiliza el detalle ciudadano.
+        AppRoutes.MAP to setOf(InitialDestination.CITIZEN, InitialDestination.ADMINISTRATOR),
+        AppRoutes.MAP_INCIDENT to setOf(InitialDestination.CITIZEN, InitialDestination.ADMINISTRATOR),
         AppRoutes.PROFILE to setOf(InitialDestination.CITIZEN, InitialDestination.ADMINISTRATOR)
     )
 
