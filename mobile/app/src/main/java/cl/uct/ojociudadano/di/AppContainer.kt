@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.di
 
+import cl.uct.ojociudadano.data.model.EvidenceUploadConstraints
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import cl.uct.ojociudadano.BuildConfig
@@ -88,7 +89,14 @@ class AppContainer(
         CacheEvidencePhotoFileStore(
             context.applicationContext,
             directoryName = "profile-avatar",
-            maxImportBytes = AvatarMultipartFactory.MAX_FILE_SIZE_BYTES
+            maxImportBytes = EvidenceUploadConstraints.MAX_SOURCE_FILE_SIZE_BYTES
+        )
+    }
+
+    val avatarImageCompressor: EvidenceImageCompressor by lazy {
+        AndroidEvidenceImageCompressor(
+            outputDirectory = File(context.applicationContext.cacheDir, "profile-avatar"),
+            maxUploadBytes = AvatarMultipartFactory.MAX_FILE_SIZE_BYTES
         )
     }
 

@@ -97,6 +97,7 @@ object RetrofitClient {
             .addInterceptor(EvidenceUploadTimeoutInterceptor())
             .addInterceptor(RegistrationRequestInterceptor())
             .addInterceptor(OneShotPatchInterceptor())
+            .addInterceptor(ImageUploadInterceptor())
             .apply {
                 tokenProvider?.let {
                     addInterceptor(

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.pressBack
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.preferences.ThemeMode
@@ -56,6 +57,7 @@ class ProfileEditingTest {
         openEditor()
         field("Nombre").assertTextContains(original.name)
         field("Nombre").performTextReplacement("Otro borrador")
+        closeSoftKeyboard()
         pressBack()
         compose.onNodeWithText("Guardar cambios").assertDoesNotExist()
         openEditor()
@@ -123,8 +125,6 @@ class ProfileEditingTest {
     private inner class RecordingRepository : ProfileRepository {
         var saveCount = 0
         val response = CompletableDeferred<UserProfile>()
-
-        override suspend fun uploadAvatar(file: java.io.File, mimeType: String): UserProfile = error("Unused in profile editing tests")
 
         override suspend fun getProfile() = original
 

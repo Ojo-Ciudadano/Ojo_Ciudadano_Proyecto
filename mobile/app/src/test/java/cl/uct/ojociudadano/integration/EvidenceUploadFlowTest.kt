@@ -14,6 +14,7 @@ import cl.uct.ojociudadano.domain.model.LocationResult
 import cl.uct.ojociudadano.domain.repository.LocationClient
 import cl.uct.ojociudadano.ui.report.CreateReportSubmissionState
 import cl.uct.ojociudadano.ui.report.CreateReportViewModel
+import cl.uct.ojociudadano.ui.report.isInProgress
 import cl.uct.ojociudadano.ui.report.EvidenceUploadFailureKind
 import java.io.File
 import java.nio.file.Files
@@ -189,7 +190,7 @@ class EvidenceUploadFlowTest {
     }
 
     @Test
-    fun `uncertain upload requires confirmation and reuses the created incident`() = runBlocking {
+    fun `uncertain upload queries evidences without resending or recreating the incident`() = runBlocking {
         server.enqueue(
             MockResponse()
                 .setResponseCode(201)
@@ -232,38 +233,46 @@ class EvidenceUploadFlowTest {
             viewModel.formState.evidencePhotos.map { it.fileName }
         )
 
+        server.enqueue(MockResponse().setBody("[${evidenceJson("evidence-2")}]") )
         viewModel.createReport()
-
-        assertEquals(3, server.requestCount)
-
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(201)
-                .setBody(evidenceJson("evidence-3"))
-        )
-        viewModel.confirmRetryAfterPossibleDuplicate()
         awaitTerminalState(viewModel)
-
-        assertEquals(
-            CreateReportSubmissionState.Success(
-                incidentId = INCIDENT_ID,
-                uploadedEvidenceCount = 2
-            ),
-            viewModel.submissionState
-        )
+        val unresolved = viewModel.submissionState as CreateReportSubmissionState.EvidenceUploadFailed
+        assertTrue(unresolved.hasUncertainEvidence)
+        assertFalse(unresolved.isReconciling)
+        assertEquals(1, unresolved.uploadedEvidenceCount)
         assertEquals(4, server.requestCount)
-        assertTrue(viewModel.formState.evidencePhotos.isEmpty())
-
+        assertTrue(firstFile.exists())
         val requests = List(4) { takeRequest() }
-        assertEquals("POST", requests.first().method)
-        assertEquals("/api/v1/incidentes", requests.first().path)
-        assertEquals(
-            3,
-            requests.drop(1).count {
-                it.path == "/api/v1/incidentes/$INCIDENT_ID/evidencias"
-            }
-        )
+        assertEquals("GET", requests.last().method)
+        assertEquals("/api/v1/incidentes/$INCIDENT_ID/evidencias", requests.last().path)
         assertEquals(1, requests.count { it.path == "/api/v1/incidentes" })
+        assertEquals(2, requests.count { it.method == "POST" && it.path?.endsWith("/evidencias") == true })
+    }
+
+    @Test
+    fun `successful upload with incomplete metadata is reconciled by its receipt id without another POST`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(201).setBody(incidentJson()))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            evidenceJson("receipt-id").replace("\"url\":\"/evidencias/receipt-id/archivo\"", "\"url\":null")
+        ))
+        val model = createViewModel()
+        model.onTitleChange("Poste dañado")
+        model.onDescriptionChange("El poste bloquea la vereda")
+        model.onCategorySelected(category)
+        model.onLocationDetailsChange("Plaza", "Temuco", "Araucanía", "Centro")
+        seedPhoto(model, firstFile)
+        model.createReport()
+        awaitTerminalState(model)
+        val pending = model.submissionState as CreateReportSubmissionState.EvidenceUploadFailed
+        assertEquals("receipt-id", pending.pendingEvidence.single().evidenceId)
+        assertTrue(firstFile.exists())
+        server.enqueue(MockResponse().setBody("[${evidenceJson("receipt-id")}]") )
+        model.createReport()
+        awaitTerminalState(model)
+        assertEquals(CreateReportSubmissionState.Success(INCIDENT_ID, 1), model.submissionState)
+        val requests = List(3) { takeRequest() }
+        assertEquals(listOf("POST", "POST", "GET"), requests.map { it.method })
+        assertEquals(3, server.requestCount)
     }
 
     @Test
@@ -342,11 +351,7 @@ class EvidenceUploadFlowTest {
 
     private suspend fun awaitTerminalState(viewModel: CreateReportViewModel) {
         withTimeout(10_000) {
-            while (
-                viewModel.submissionState !is CreateReportSubmissionState.Success &&
-                viewModel.submissionState !is CreateReportSubmissionState.EvidenceUploadFailed &&
-                viewModel.submissionState !is CreateReportSubmissionState.Error
-            ) {
+            while (viewModel.submissionState.isInProgress) {
                 delay(10)
             }
         }

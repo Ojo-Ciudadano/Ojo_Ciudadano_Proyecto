@@ -42,39 +42,16 @@ class CreateReportEvidenceRetryTest {
     }
 
     @Test
-    fun uncertainRetryRequiresConfirmationBeforeCallingTheViewModel() {
+    fun uncertainEvidenceOffersConsultationWithoutARetryOverride() {
         var directRetries = 0
-        var confirmedRetries = 0
-
-        setScreen(
-            submissionState = failedState(
-                failureKind = EvidenceUploadFailureKind.POSSIBLY_UPLOADED
-            ),
-            onCreateReportClick = { directRetries += 1 },
-            onConfirmRetry = { confirmedRetries += 1 }
-        )
-
-        composeTestRule
-            .onNodeWithText("Reintentar evidencias (1)")
-            .performScrollTo()
-            .performClick()
-
-        composeTestRule
-            .onNodeWithText(EvidenceUploadErrors.UNCERTAIN_RETRY_WARNING)
-            .assertIsDisplayed()
-
+        var consultations = 0
+        setScreen(failedState(EvidenceUploadFailureKind.POSSIBLY_UPLOADED),
+            onCreateReportClick = { directRetries++ }, onConfirmRetry = { consultations++ })
+        composeTestRule.onNodeWithText("Consultar evidencias").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Reintentar de todas formas").assertDoesNotExist()
         composeTestRule.runOnIdle {
             assertEquals(0, directRetries)
-            assertEquals(0, confirmedRetries)
-        }
-
-        composeTestRule
-            .onNodeWithText("Reintentar de todas formas")
-            .performClick()
-
-        composeTestRule.runOnIdle {
-            assertEquals(0, directRetries)
-            assertEquals(1, confirmedRetries)
+            assertEquals(1, consultations)
         }
     }
 
@@ -92,12 +69,12 @@ class CreateReportEvidenceRetryTest {
         )
 
         composeTestRule
-            .onNodeWithText("Reintentar evidencias (1)")
+            .onNodeWithText("Consultar y reintentar evidencias (1)")
             .performScrollTo()
             .performClick()
 
         composeTestRule
-            .onNodeWithText(EvidenceUploadErrors.UNCERTAIN_RETRY_WARNING)
+            .onNodeWithText("Reintentar de todas formas")
             .assertDoesNotExist()
 
         composeTestRule.runOnIdle {

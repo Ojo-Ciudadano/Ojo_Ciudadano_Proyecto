@@ -68,6 +68,26 @@ class AndroidEvidenceImageCompressorTest {
     }
 
     @Test
+    fun avatarOriginalAboveFiveMbIsOptimizedToTheBackendLimit(): Unit = runBlocking {
+        val source = writeNoisyPhoto("avatar-original.jpg", 3_000, 2_000)
+        assertTrue(source.length() > AvatarMultipartFactory.MAX_FILE_SIZE_BYTES)
+        assertTrue(source.length() < CacheEvidencePhotoFileStore.MAX_IMPORT_BYTES)
+        val avatarCompressor = AndroidEvidenceImageCompressor(
+            outputDirectory = directory,
+            maxUploadBytes = AvatarMultipartFactory.MAX_FILE_SIZE_BYTES
+        )
+        val result = avatarCompressor.compress(source, "image/jpeg")
+        try {
+            assertTrue(result.isTemporary)
+            assertEquals("image/jpeg", AvatarMultipartFactory.validate(result.file, result.mimeType))
+            assertTrue(result.file.length() < AvatarMultipartFactory.MAX_FILE_SIZE_BYTES)
+        } finally {
+            result.file.delete()
+            source.delete()
+        }
+    }
+
+    @Test
     fun keepsSmallPhotoUntouched(): Unit = runBlocking {
         val source = writePhoto("pequena.jpg", width = 320, height = 240, quality = 80)
 

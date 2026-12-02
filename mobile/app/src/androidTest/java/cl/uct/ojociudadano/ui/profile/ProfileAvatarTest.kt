@@ -166,7 +166,7 @@ class ProfileAvatarTest {
         }
 
         repository.result.completeExceptionally(IOException("offline"))
-        awaitText("No se pudo actualizar la foto de perfil. Intenta nuevamente.")
+        awaitText("No se pudo interpretar la confirmación de la foto de perfil.")
         compose.runOnIdle {
             assertEquals(original, confirmed().profile)
             assertEquals(1, temporaryFiles())

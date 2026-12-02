@@ -55,10 +55,12 @@ object EvidenceUploadErrors {
         total: Int,
         hasUncertainEvidence: Boolean = false
     ): String = buildString {
-        append(
-            "El reporte fue creado, pero no se pudieron subir $failed de $total " +
-                "fotografías. Puedes reintentar el envío de las evidencias pendientes."
-        )
+        append(if (hasUncertainEvidence) {
+            "El reporte fue creado. Quedan $failed de $total fotografías pendientes de confirmación."
+        } else {
+            "El reporte fue creado, pero se rechazaron $failed de $total fotografías. " +
+                "Puedes consultar las evidencias y reintentar las pendientes."
+        })
 
         if (hasUncertainEvidence) {
             append(" ")
@@ -73,14 +75,8 @@ object EvidenceUploadErrors {
      * Advertencia persistente dentro del estado de fallo parcial.
      */
     const val UNCERTAIN_RESULT =
-        "Algunas evidencias no confirmaron si llegaron al servidor; " +
-            "reintentarlas podría duplicarlas."
+        "No podemos determinar si algunas fotos llegaron al servidor: el listado no permite " +
+            "identificarlas con seguridad. Se conservan en el dispositivo y no se reenviarán " +
+            "para evitar duplicados. Puedes volver a consultar las evidencias."
 
-    /**
-     * Texto del diálogo que el usuario debe aceptar antes de reenviar una
-     * evidencia cuyo resultado es incierto.
-     */
-    const val UNCERTAIN_RETRY_WARNING =
-        "Algunas fotografías no confirmaron si llegaron al servidor. " +
-            "Reintentarlas podría crear evidencias duplicadas. ¿Deseas continuar?"
 }

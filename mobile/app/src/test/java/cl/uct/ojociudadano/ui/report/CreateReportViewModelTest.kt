@@ -1721,7 +1721,7 @@ class CreateReportViewModelTest {
                     PendingEvidenceUpload(
                         photo = secondSamplePhoto,
                         failureKind = EvidenceUploadFailureKind.CONFIRMED,
-                        reason = "Archivo inválido"
+                        reason = "HTTP 400"
                     )
                 ),
                 message = EvidenceUploadErrors.partial(failed = 1, total = 3)
@@ -1841,12 +1841,12 @@ class CreateReportViewModelTest {
                     PendingEvidenceUpload(
                         photo = samplePhoto,
                         failureKind = EvidenceUploadFailureKind.CONFIRMED,
-                        reason = "Archivo inválido"
+                        reason = "HTTP 400"
                     ),
                     PendingEvidenceUpload(
                         photo = secondSamplePhoto,
                         failureKind = EvidenceUploadFailureKind.CONFIRMED,
-                        reason = "Archivo inválido"
+                        reason = "HTTP 400"
                     )
                 ),
                 message = EvidenceUploadErrors.partial(failed = 2, total = 2)
@@ -1891,7 +1891,7 @@ class CreateReportViewModelTest {
                     PendingEvidenceUpload(
                         photo = samplePhoto,
                         failureKind = EvidenceUploadFailureKind.CONFIRMED,
-                        reason = "Archivo inválido"
+                        reason = "HTTP 400"
                     )
                 ),
                 message = EvidenceUploadErrors.partial(failed = 1, total = 2)
@@ -1922,7 +1922,7 @@ class CreateReportViewModelTest {
     }
 
     @Test
-    fun `marks a transport failure as possibly uploaded and requires confirmation before retrying`() =
+    fun `lost response stays uncertain after consulting and is never resent`() =
         runTest {
             var attempts = 0
             val incidentRepository = FakeIncidentRepository(
@@ -1970,18 +1970,118 @@ class CreateReportViewModelTest {
                 viewModel.submissionState is CreateReportSubmissionState.EvidenceUploadFailed
             )
 
-            viewModel.confirmRetryAfterPossibleDuplicate()
+            viewModel.checkPendingEvidence()
 
-            assertEquals(
-                CreateReportSubmissionState.Success(
-                    incidentId = "incident-id",
-                    uploadedEvidenceCount = 1
-                ),
-                viewModel.submissionState
-            )
-            assertEquals(2, incidentRepository.uploadAttempts.size)
+            assertTrue(viewModel.submissionState is CreateReportSubmissionState.EvidenceUploadFailed)
+            assertEquals(1, incidentRepository.uploadAttempts.size)
             assertEquals(1, incidentRepository.createInputs.size)
+            assertEquals(2, incidentRepository.evidenceQueries)
+            assertTrue(viewModel.formState.evidencePhotos.contains(samplePhoto))
+
         }
+
+    @Test
+    fun `reconciles a received evidence id without reuploading or creating another incident`() = runTest {
+        val receipt = cl.uct.ojociudadano.domain.model.Evidence(
+            "receipt-id", "incident-id", "image/jpeg", 1024, "2026-12-02T00:00:00Z", "/evidencias/receipt-id/archivo"
+        )
+        val repository = FakeIncidentRepository(
+            onUpload = { _, _ -> throw cl.uct.ojociudadano.data.repository.EvidenceConfirmationException(
+                receipt.id, IllegalStateException("incomplete metadata")) },
+            onList = { listOf(receipt) }
+        )
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto)
+        model.createReport()
+        assertTrue(model.submissionState is CreateReportSubmissionState.EvidenceUploadFailed)
+        model.createReport()
+        assertEquals(CreateReportSubmissionState.Success("incident-id", 1), model.submissionState)
+        assertEquals(1, repository.uploadAttempts.size)
+        assertEquals(1, repository.createInputs.size)
+        assertEquals(1, repository.evidenceQueries)
+    }
+
+    @Test
+    fun `unknown uploads are not confirmed by a larger evidence list or matching size`() = runTest {
+        val repository = FakeIncidentRepository(
+            onUpload = { _, _ -> throw ApiException.Network(IOException("response lost")) },
+            onList = { listOf(cl.uct.ojociudadano.domain.model.Evidence(
+                "unrelated", "incident-id", samplePhoto.mimeType, samplePhoto.sizeBytes,
+                "2026-12-02T00:00:00Z", "/evidencias/${samplePhoto.fileName}")) }
+        )
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto)
+        model.createReport()
+        model.createReport()
+        val result = model.submissionState as CreateReportSubmissionState.EvidenceUploadFailed
+        assertTrue(result.hasUncertainEvidence)
+        assertEquals(0, result.uploadedEvidenceCount)
+        assertEquals(1, repository.uploadAttempts.size)
+        assertEquals(1, repository.createInputs.size)
+    }
+
+    @Test
+    fun `failed reconciliation preserves photos and prevents upload even after a confirmed rejection`() = runTest {
+        val repository = FakeIncidentRepository(
+            onUpload = { _, _ -> throw confirmedUploadFailure() },
+            onList = { throw ApiException.Network(IOException("offline")) }
+        )
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto)
+        model.createReport()
+        model.createReport()
+        assertTrue(model.submissionState is CreateReportSubmissionState.EvidenceUploadFailed)
+        assertTrue(model.formState.evidencePhotos.contains(samplePhoto))
+        assertEquals(1, repository.uploadAttempts.size)
+        assertEquals(1, repository.createInputs.size)
+    }
+
+    @Test
+    fun `parallel recovery clicks make one query and no second upload while querying`() = runTest {
+        val query = CompletableDeferred<List<cl.uct.ojociudadano.domain.model.Evidence>>()
+        val repository = FakeIncidentRepository(
+            onUpload = { _, _ -> throw confirmedUploadFailure() },
+            onList = { query.await() }
+        )
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto)
+        model.createReport()
+        model.createReport()
+        model.createReport()
+        assertTrue(model.submissionState.isInProgress)
+        assertEquals(1, repository.evidenceQueries)
+        assertEquals(1, repository.uploadAttempts.size)
+        query.complete(emptyList())
+        assertEquals(2, repository.uploadAttempts.size)
+        assertEquals(1, repository.createInputs.size)
+    }
+
+    @Test
+    fun `mixed recovery retries only rejected photos while keeping uncertain originals`() = runTest {
+        var secondAttempts = 0
+        val repository = FakeIncidentRepository(onUpload = { file, _ ->
+            if (file.name == samplePhoto.fileName) throw ApiException.Network(IOException("lost response"))
+            secondAttempts++
+            if (secondAttempts == 1) throw confirmedUploadFailure()
+        })
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto, secondSamplePhoto)
+        model.createReport()
+        model.createReport()
+        val pending = model.submissionState as CreateReportSubmissionState.EvidenceUploadFailed
+        assertEquals(1, pending.uploadedEvidenceCount)
+        assertEquals(samplePhoto, pending.pendingEvidence.single().photo)
+        assertTrue(pending.hasUncertainEvidence)
+        assertEquals(EvidenceUploadStatus.UNCERTAIN, model.photoUploadStatuses[samplePhoto.fileName])
+        assertEquals(3, repository.uploadAttempts.size)
+        assertEquals(1, repository.createInputs.size)
+        assertEquals(1, repository.evidenceQueries)
+    }
 
     @Test
     fun `treats server errors as possibly uploaded and blocks automatic retry`() = runTest {
@@ -2175,6 +2275,26 @@ class CreateReportViewModelTest {
             ),
             viewModel.submissionState
         )
+    }
+
+    @Test
+    fun `preview failure after a confirmed upload does not resend that photo`() = runTest {
+        var secondAttempts = 0
+        val repository = FakeIncidentRepository(onUpload = { file, _ ->
+            if (file.name == secondSamplePhoto.fileName && ++secondAttempts == 1) throw confirmedUploadFailure()
+        })
+        val model = createViewModel(FakeCategoryRepository(), incidentRepository = repository)
+        model.fillValidForm()
+        model.seedPhotos(samplePhoto, secondSamplePhoto)
+        model.createReport()
+        val saved = model.submissionState as CreateReportSubmissionState.EvidenceUploadFailed
+        assertEquals(1, saved.uploadedEvidenceCount)
+        model.onPhotoPreviewError(samplePhoto)
+        assertEquals(saved, model.submissionState)
+        model.createReport()
+        assertEquals(CreateReportSubmissionState.Success("incident-id", 2), model.submissionState)
+        assertEquals(1, repository.uploadAttempts.count { it.fileName == samplePhoto.fileName })
+        assertEquals(1, repository.createInputs.size)
     }
 
     @Test
@@ -2679,11 +2799,13 @@ private data class UploadedEvidence(
 private class FakeIncidentRepository(
     private val failure: Throwable? = null,
     private val onCreate: suspend () -> Unit = {},
-    private val onUpload: suspend (file: File, mimeType: String) -> Unit = { _, _ -> }
+    private val onUpload: suspend (file: File, mimeType: String) -> Unit = { _, _ -> },
+    private val onList: suspend () -> List<cl.uct.ojociudadano.domain.model.Evidence> = { emptyList() }
 ) : IncidentRepository {
         override suspend fun updateStatus(incidentId: String, status: String, observation: String): cl.uct.ojociudadano.data.model.Incident = error("Unused")
 
 
+    var evidenceQueries = 0
     val createInputs = mutableListOf<CreateIncidentInput>()
     val uploadAttempts = mutableListOf<UploadedEvidence>()
 
@@ -2718,7 +2840,8 @@ private class FakeIncidentRepository(
     }
 
     override suspend fun getEvidencesByIncident(incidenteId: String): List<cl.uct.ojociudadano.domain.model.Evidence> {
-        return emptyList()
+        evidenceQueries++
+        return onList()
     }
 
     override suspend fun getEvidenceById(id: String): cl.uct.ojociudadano.domain.model.Evidence {

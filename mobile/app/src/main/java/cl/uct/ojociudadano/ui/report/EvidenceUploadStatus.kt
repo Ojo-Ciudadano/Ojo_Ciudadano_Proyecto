@@ -19,7 +19,10 @@ enum class EvidenceUploadStatus {
     COMPLETED,
 
     /** La subida falló y la fotografía puede reintentarse. */
-    ERROR;
+    ERROR,
+
+    /** La respuesta se perdió: se conserva y se consulta antes de cualquier recuperación. */
+    UNCERTAIN;
 
     /**
      * Indica si la fotografía todavía puede eliminarse del formulario.

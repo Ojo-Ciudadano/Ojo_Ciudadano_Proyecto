@@ -23,7 +23,8 @@ enum class EvidenceUploadFailureKind {
 data class PendingEvidenceUpload(
     val photo: IncidentPhotoEvidence,
     val failureKind: EvidenceUploadFailureKind,
-    val reason: String? = null
+    val reason: String? = null,
+    val evidenceId: String? = null
 )
 
 /**
@@ -70,7 +71,8 @@ sealed interface CreateReportSubmissionState {
         val incidentId: String,
         val uploadedEvidenceCount: Int,
         val pendingEvidence: List<PendingEvidenceUpload>,
-        val message: String
+        val message: String,
+        val isReconciling: Boolean = false
     ) : CreateReportSubmissionState {
 
         val failedEvidenceCount: Int
@@ -91,7 +93,8 @@ sealed interface CreateReportSubmissionState {
  */
 val CreateReportSubmissionState.isInProgress: Boolean
     get() = this is CreateReportSubmissionState.CreatingIncident ||
-        this is CreateReportSubmissionState.UploadingEvidence
+        this is CreateReportSubmissionState.UploadingEvidence ||
+        (this is CreateReportSubmissionState.EvidenceUploadFailed && isReconciling)
 
 /**
  * Indica si el usuario todavía puede modificar el formulario.

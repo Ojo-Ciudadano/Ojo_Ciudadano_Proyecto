@@ -33,6 +33,9 @@ import cl.uct.ojociudadano.data.session.UserRole
 import cl.uct.ojociudadano.data.session.requireIdentity
 import cl.uct.ojociudadano.domain.model.Evidence
 import okhttp3.ResponseBody
+import java.io.IOException
+import cl.uct.ojociudadano.data.media.EvidenceImageException
+import cl.uct.ojociudadano.data.media.EvidenceImageFailure
 import java.io.File
 
 class RemoteIncidentRepository(
@@ -133,7 +136,17 @@ class RemoteIncidentRepository(
 
         // #277: la fotografía se redimensiona y recomprime antes de construir el
         // multipart; #276: la parte se crea con el campo y el MIME del contrato.
-        val prepared = evidenceImageCompressor.compress(file, mimeType)
+        val prepared = try {
+            evidenceImageCompressor.compress(file, mimeType)
+        } catch (exception: IOException) {
+            // Todavía no se construyó ni envió la petición. Un fallo del archivo
+            // local no es una respuesta de red perdida ni una subida incierta.
+            throw EvidenceImageException(
+                EvidenceImageFailure.UNAVAILABLE,
+                "No se pudo preparar la fotografía en el dispositivo",
+                exception
+            )
+        }
         try {
             if (prepared.file.length() > EvidenceUploadConstraints.MAX_FILE_SIZE_BYTES) {
                 throw IllegalArgumentException(
@@ -146,7 +159,13 @@ class RemoteIncidentRepository(
             val response = withCurrentIdentity { identity ->
                 apiService.uploadEvidence(incidenteId, body, identity.token)
             }
-            return response.toDomain()
+            return try {
+                require(response.incidenteId == incidenteId && response.id.isNotBlank())
+                response.toDomain()
+            } catch (exception: Exception) {
+                val receivedId: String? = response.id
+                throw EvidenceConfirmationException(receivedId?.takeIf { it.isNotBlank() }, exception)
+            }
         } finally {
             // El archivo comprimido es temporal; el original pertenece al formulario.
             if (prepared.isTemporary) prepared.file.delete()
