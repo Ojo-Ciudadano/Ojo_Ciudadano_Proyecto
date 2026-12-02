@@ -25,6 +25,7 @@ export interface IncidentFilterBarProps {
   categorias: readonly OpcionFiltroIncidente[]
   onChange: (filtros: FiltrosBarraIncidentes) => void
   onLimpiar?: () => void
+  hayFiltrosExternos?: boolean
   defaultExpanded?: boolean
   disabled?: boolean
   titulo?: string
@@ -40,6 +41,7 @@ export function IncidentFilterBar({
   categorias,
   onChange,
   onLimpiar,
+  hayFiltrosExternos = false,
   defaultExpanded = false,
   disabled = false,
   titulo = 'Filtros',
@@ -172,7 +174,7 @@ export function IncidentFilterBar({
           type="button"
           className="incident-filter-bar-clear"
           onClick={handleLimpiar}
-          disabled={disabled || !hayActivos}
+          disabled={disabled || (!hayActivos && !hayFiltrosExternos)}
           data-testid="incident-filter-bar-clear"
         >
           Limpiar filtros

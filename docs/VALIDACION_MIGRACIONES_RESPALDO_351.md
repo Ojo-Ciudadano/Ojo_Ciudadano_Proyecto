@@ -727,7 +727,8 @@ aplicadas al arranque con `RUN_MIGRATIONS=true`.
   previo con `scripts/backup-db.sh`, `gzip -t`, restore en 3 bases, conservación
   de registros, aplicación e idempotencia de las 3 migraciones #324, nulabilidad
   de `Usuario.avatar`, índices válidos, `migrate diff` vacío, lint, builds y
-  556/556 pruebas en verde. Se incorporó `/backups/` en `.gitignore`.
+  556/556 pruebas en verde en la validación base *(ampliadas a 566/566 pruebas
+  tras el endurecimiento de cierre)*. Se incorporó `/backups/` en `.gitignore`.
 - **Producción Kubero UCT (`https://ojociudadano.inf.uct.cl/`):** las 3
   migraciones #324 se verificaron aplicadas en los registros de arranque del
   `2026-12-02` bajo `RUN_MIGRATIONS=true`, con las 5 apps `Running` (`0`

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -22,11 +23,18 @@ describe('EvidenciasController HTTP integration', () => {
     download: jest.fn(),
     remove: jest.fn(),
   };
+  const jwtService = {
+    verifyAsync: jest.fn(),
+  };
 
   beforeAll(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EvidenciasController],
       providers: [
+        {
+          provide: JwtService,
+          useValue: jwtService,
+        },
         {
           provide: EvidenciasService,
           useValue: new EvidenciasService(
@@ -43,6 +51,10 @@ describe('EvidenciasController HTTP integration', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    jwtService.verifyAsync.mockResolvedValue({
+      sub: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      roles: ['CIUDADANO'],
+    });
     prisma.incidente.findUnique.mockResolvedValue({ id: 'inc-1' });
     prisma.evidencia.create.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
@@ -57,9 +69,16 @@ describe('EvidenciasController HTTP integration', () => {
     await app.close();
   });
 
+  it('returns 401 when Authorization header is missing', async () => {
+    await request(app.getHttpServer())
+      .get('/incidentes/inc-1/evidencias')
+      .expect(401);
+  });
+
   it('returns 201 for one valid evidence file', async () => {
     const response = await request(app.getHttpServer())
       .post('/incidentes/inc-1/evidencias')
+      .set('Authorization', 'Bearer token-valido')
       .attach('archivo', Buffer.from('photo'), {
         filename: 'photo.jpg',
         contentType: 'image/jpeg',
@@ -76,6 +95,7 @@ describe('EvidenciasController HTTP integration', () => {
   it('returns 400 when no file is attached', async () => {
     await request(app.getHttpServer())
       .post('/incidentes/inc-1/evidencias')
+      .set('Authorization', 'Bearer token-valido')
       .field('campo', 'valor')
       .expect(400);
   });
@@ -83,6 +103,7 @@ describe('EvidenciasController HTTP integration', () => {
   it('returns 400 when multiple files are attached', async () => {
     await request(app.getHttpServer())
       .post('/incidentes/inc-1/evidencias')
+      .set('Authorization', 'Bearer token-valido')
       .attach('archivo', Buffer.from('one'), {
         filename: 'one.jpg',
         contentType: 'image/jpeg',
@@ -104,6 +125,7 @@ describe('EvidenciasController HTTP integration', () => {
 
     await request(app.getHttpServer())
       .get('/incidentes/inc-1/evidencias/ev-1/archivo')
+      .set('Authorization', 'Bearer token-valido')
       .expect(404);
     expect(storage.download).not.toHaveBeenCalled();
   });

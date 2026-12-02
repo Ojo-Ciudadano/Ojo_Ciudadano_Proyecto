@@ -69,9 +69,9 @@ Menú principal disponible: **Inicio**, **Nuevo reporte**, **Mapa de incidentes*
 1. Selecciona **Nuevo reporte** desde la barra lateral o **Inicio**.
 2. Completa **Título**, **Categoría** y **Descripción** en **Datos del incidente**.
 3. En **Ubicación del incidente**, elige el modo:
-   - **Usar mi ubicación actual (GPS):** concede el permiso de ubicación en el navegador para capturar latitud y longitud automáticamente. Si el permiso es denegado o falla, la interfaz muestra el aviso y permite usar **Reintentar ubicación** o cambiar a modo manual.
-   - **Ingresar manualmente:** selecciona **Ciudad**, elige una **Comuna** compatible y haz clic (o usa el teclado) sobre el **mapa interactivo de La Araucanía** para fijar el marcador. Puedes mover el punto haciendo clic en otra ubicación antes de enviar.
-4. Completa **Comuna**, **Dirección o punto de referencia** y **Sector o barrio** (**Región** es de solo lectura: *La Araucanía*).
+   - **Ingresar manualmente (predeterminado):** selecciona **Comuna** (Región *La Araucanía*), ingresa **Dirección o punto de referencia** y el mapa geocodifica la ubicación automáticamente; además puedes **hacer clic en el mapa** (o usar **Seleccionar el centro del mapa**) para fijar o ajustar el marcador manualmente en cualquier punto dentro de La Araucanía.
+   - **Usar mi ubicación actual (GPS):** concede el permiso de ubicación en el navegador para capturar latitud y longitud y completar la comuna automáticamente. Si la geocodificación inversa falla, el selector **Comuna** se habilita como respaldo manual; si el permiso GPS es denegado, la interfaz muestra el aviso y permite usar **Reintentar ubicación** o cambiar a modo manual.
+4. Verifica o completa **Comuna**, **Dirección o punto de referencia** y **Sector o barrio** (**Región** es de solo lectura: *La Araucanía*).
 5. Opcionalmente adjunta fotografías en **Fotografías opcionales** (JPEG, PNG o WebP, máximo 10 MB por archivo). Puedes previsualizarlas, quitarlas antes de enviar o reintentar si alguna falla.
 6. Pulsa **Crear reporte** (solo se habilita cuando existen coordenadas válidas dentro de La Araucanía).
 
@@ -102,11 +102,11 @@ Menú principal disponible: **Inicio**, **Nuevo reporte**, **Mapa de incidentes*
 
 ## 4. Flujos del rol Administrador
 
-Menú disponible: **Inicio** (`/dashboard`), **Incidentes** (`/incidentes`), **Usuarios** (`/usuarios`), **Mapa de incidentes** (`/mapa`), **Notificaciones** (`/notificaciones`), **Mi perfil** (`/perfil`) y **Administración → Usuarios y reglas** (`/admin`).
+Menú disponible: **Inicio** (`/dashboard`), **Incidentes** (`/incidentes`), **Usuarios** (`/usuarios`), **Mapa de incidentes** (`/mapa`), **Notificaciones** (`/notificaciones`) y **Mi perfil** (`/perfil`).
 
 ### Panel y tabla administrativa de incidentes (`/dashboard` y `/incidentes`)
 
-1. Al iniciar sesión, **Inicio** (`/dashboard`) presenta el resumen operativo.
+1. Al iniciar sesión, **Inicio** (`/dashboard`) presenta el panel operativo con buscador, la barra compartida **Filtros de incidentes** (**Ciudad**, **Comuna**, **Estado**, **Categoría** y **Limpiar filtros**), el listado de reportes y el **Mapa territorial**.
 2. En **Incidentes** (`/incidentes`), combina **Ciudad**, **Comuna**, **Estado** y **Categoría** en **Filtros de incidentes**, o usa **Limpiar filtros**.
 3. La tabla muestra **Folio**, **Categoría**, **Comuna**, **Prioridad**, **Estado**, **Fecha de creación** y **Acciones**. Pulsa **Ver detalle** en la fila deseada.
 

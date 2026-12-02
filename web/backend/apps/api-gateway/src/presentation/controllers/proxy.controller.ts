@@ -2,6 +2,7 @@ import {
   All,
   Controller,
   Get,
+  NotFoundException,
   Patch,
   Post,
   Req,
@@ -132,6 +133,15 @@ export class ProxyController {
     @Res() res: Response,
   ): Promise<void> {
     await this.forward(req, res);
+  }
+
+  // Bloquear rutas internas de auth-usuarios desde el API Gateway público
+  @All([
+    'usuarios/destinatarios-notificacion',
+    'usuarios/destinatarios-notificacion/*',
+  ])
+  handleRutaInternaUsuariosBloqueada(): never {
+    throw new NotFoundException('Ruta no disponible');
   }
 
   // Rutas generales de autenticación y usuarios

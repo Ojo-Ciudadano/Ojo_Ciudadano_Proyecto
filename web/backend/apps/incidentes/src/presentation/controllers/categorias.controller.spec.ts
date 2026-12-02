@@ -1,3 +1,4 @@
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriasController } from './categorias.controller';
 import { CategoriasService } from '../../application/services/categorias.service';
@@ -11,7 +12,10 @@ describe('CategoriasController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CategoriasController],
-      providers: [{ provide: CategoriasService, useValue: mockService }],
+      providers: [
+        { provide: CategoriasService, useValue: mockService },
+        { provide: JwtService, useValue: { verifyAsync: jest.fn() } },
+      ],
     }).compile();
 
     controller = module.get<CategoriasController>(CategoriasController);

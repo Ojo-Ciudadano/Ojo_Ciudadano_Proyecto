@@ -2,6 +2,7 @@ import {
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Response } from 'express';
 import { EvidenciasController } from './evidencias.controller';
@@ -37,6 +38,7 @@ describe('EvidenciasController', () => {
       controllers: [EvidenciasController],
       providers: [
         { provide: EvidenciasService, useValue: mockEvidenciasService },
+        { provide: JwtService, useValue: { verifyAsync: jest.fn() } },
       ],
     }).compile();
 

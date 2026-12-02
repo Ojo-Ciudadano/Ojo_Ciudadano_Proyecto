@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsNotEmpty,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateNotificacionesMasivasDto {
@@ -15,6 +17,9 @@ export class CreateNotificacionesMasivasDto {
   })
   @IsArray({ message: 'usuarioIds debe ser un arreglo' })
   @ArrayNotEmpty({ message: 'usuarioIds no puede estar vacío' })
+  @ArrayMaxSize(500, {
+    message: 'usuarioIds no puede superar los 500 destinatarios por lote',
+  })
   @IsUUID('all', { each: true, message: 'Cada usuarioId debe ser un UUID válido' })
   usuarioIds!: string[];
 
@@ -31,6 +36,9 @@ export class CreateNotificacionesMasivasDto {
   })
   @IsNotEmpty({ message: 'El mensaje de notificacion es requerido' })
   @IsString({ message: 'El mensaje debe ser una cadena de texto' })
+  @MaxLength(500, {
+    message: 'El mensaje de notificación no puede superar los 500 caracteres',
+  })
   mensaje!: string;
 }
 
