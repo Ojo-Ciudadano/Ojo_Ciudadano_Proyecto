@@ -1,3 +1,6 @@
 /.idea/
 node_modules
 .vscode/
+
+# Respaldos locales de bases de datos PostgreSQL
+/backups/
