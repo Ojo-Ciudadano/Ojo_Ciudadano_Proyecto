@@ -31,7 +31,7 @@ class AuthViewModel(
     }
 
     fun login(email: String, password: String) {
-        if (_uiState.value is AuthUiState.Loading) {
+        if (_uiState.value is AuthUiState.Loading || _uiState.value is AuthUiState.Success) {
             return
         }
 
@@ -43,7 +43,17 @@ class AuthViewModel(
                     email = email.trim(),
                     password = password
                 )
-                sessionManager.establish(session)
+                try {
+                    sessionManager.establish(session)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: IllegalArgumentException) {
+                    _uiState.value = AuthUiState.Error(AuthError.InvalidServerResponse)
+                    return@launch
+                } catch (exception: Exception) {
+                    _uiState.value = AuthUiState.Error(AuthError.SessionPersistence)
+                    return@launch
+                }
                 _uiState.value = AuthUiState.Success(session)
             } catch (exception: CancellationException) {
                 throw exception
@@ -51,6 +61,11 @@ class AuthViewModel(
                 _uiState.value = AuthUiState.Error(exception.toAuthError())
             }
         }
+    }
+
+    /** A registration starts a separate flow; its result must not accompany an old login error. */
+    fun clearForRegistration() {
+        if (_uiState.value !is AuthUiState.Loading) _uiState.value = AuthUiState.Idle
     }
 
     /**
@@ -109,6 +124,10 @@ sealed interface AuthError {
 
     data object Server : AuthError {
         override val message = "El servidor no pudo procesar el inicio de sesión. Intenta más tarde."
+    }
+
+    data object SessionPersistence : AuthError {
+        override val message = "El servidor aceptó tus credenciales, pero no se pudo guardar la sesión en este dispositivo. Intenta iniciar sesión nuevamente."
     }
 
     data object Unexpected : AuthError {

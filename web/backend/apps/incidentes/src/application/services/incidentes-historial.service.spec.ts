@@ -41,10 +41,11 @@ describe('IncidentesService - historial (#120)', () => {
     prisma.historialEstado.findMany.mockResolvedValue([]);
     service = new IncidentesService(
       new PrismaIncidentesRepository(prisma as unknown as PrismaService),
-      { obtenerUsuarioConRoles: jest.fn() } as unknown as AuthUsuariosClient,
+      { obtenerUsuarioConRoles: jest.fn(), listarIdsDestinatariosNotificacion: jest.fn().mockResolvedValue([]) } as unknown as AuthUsuariosClient,
       {
         notificarCambioEstado: async () => true,
         notificarAsignacion: async () => true,
+        notificarNuevoIncidente: async () => true,
       },
     );
   });

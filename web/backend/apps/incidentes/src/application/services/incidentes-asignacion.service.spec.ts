@@ -36,6 +36,7 @@ describe('IncidentesService - asignarResponsable (#123)', () => {
 
   const authUsuariosClient = {
     obtenerUsuarioConRoles: jest.fn(),
+      listarIdsDestinatariosNotificacion: jest.fn().mockResolvedValue([]),
   };
 
   let service: IncidentesService;
@@ -82,7 +83,7 @@ describe('IncidentesService - asignarResponsable (#123)', () => {
     service = new IncidentesService(
       new PrismaIncidentesRepository(prisma as unknown as PrismaService),
       authUsuariosClient as unknown as AuthUsuariosClient,
-      { notificarCambioEstado: jest.fn(), notificarAsignacion: jest.fn() },
+      { notificarCambioEstado: jest.fn(), notificarAsignacion: jest.fn(), notificarNuevoIncidente: jest.fn().mockResolvedValue(true) },
     );
   });
 

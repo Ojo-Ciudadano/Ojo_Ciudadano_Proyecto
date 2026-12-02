@@ -52,17 +52,31 @@ class RemoteProfileRepository(
         }
     }
 
-    override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+    override suspend fun downloadAvatar(expectedUserId: String): okhttp3.ResponseBody =
+        withCurrentIdentity { identity ->
+            if (identity.userId != expectedUserId) throw SessionRequiredException()
+            apiService.downloadMyAvatar(identity.token)
+        }
+
+    override suspend fun uploadAvatar(file: File, mimeType: String): String =
         withCurrentIdentity { identity ->
             val part = AvatarMultipartFactory.create(file, mimeType)
-            val uploadResponse = apiService.uploadMyAvatar(
+            val response = apiService.uploadMyAvatar(
                 avatar = part,
                 expectedSession = identity.token
             )
-            val refreshedProfile = apiService.getMyProfile(expectedSession = identity.token).toProfile()
-            refreshedProfile.copy(
-                avatarUrl = refreshedProfile.avatarUrl ?: uploadResponse.avatar.takeIf { it.isNotBlank() }
-            )
+            // Gson puede omitir campos no anulables sin rechazar el JSON.
+            // Un HTTP exitoso sin confirmación utilizable conserva la foto anterior.
+            val reference: String? = response.avatar
+            val mimeType: String? = response.tipoMime
+            check(!reference.isNullOrBlank()) { "Falta la referencia del avatar confirmado" }
+            check(mimeType in setOf("image/jpeg", "image/png", "image/webp")) {
+                "El MIME del avatar confirmado no es válido"
+            }
+            check(response.tamanoArchivo in 1..AvatarMultipartFactory.MAX_FILE_SIZE_BYTES) {
+                "El tamaño del avatar confirmado no es válido"
+            }
+            reference
         }
 
     private suspend fun <T> withCurrentIdentity(block: suspend (SessionIdentity) -> T): T {
@@ -70,6 +84,7 @@ class RemoteProfileRepository(
         val result = executeApiCall { block(identity) }
         // A late response must not be published into another user's session.
         if (runCatching { sessionManager.requireIdentity() }.getOrNull() != identity) {
+            (result as? okhttp3.ResponseBody)?.close()
             throw SessionRequiredException()
         }
         return result

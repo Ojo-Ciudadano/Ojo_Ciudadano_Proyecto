@@ -5,7 +5,7 @@ data class IncidentLocationDto(
     val latitud: Double,
     val longitud: Double,
     val direccionReferencia: String,
-    val comuna: String,
+    val comuna: String? = null,
     val region: String,
     val sector: String
 )

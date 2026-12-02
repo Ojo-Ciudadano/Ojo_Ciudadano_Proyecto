@@ -11,9 +11,9 @@ data class IncidentDto(
     val nivelPrioridad: Int?,
     val fechaCreacion: String,
     val fechaActualizacion: String,
-    val categoria: CategoryDto,
-    val estado: IncidentStatusDto,
-    val ubicacion: IncidentLocationDto,
+    val categoria: CategoryDto? = null,
+    val estado: IncidentStatusDto? = null,
+    val ubicacion: IncidentLocationDto? = null,
     val historial: List<HistorialEstadoDto>? = null,
     val asignacionActiva: AsignacionDto? = null,
     val evidencias: List<EvidenceDto>? = null

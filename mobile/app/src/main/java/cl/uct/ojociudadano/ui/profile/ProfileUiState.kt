@@ -12,7 +12,9 @@ sealed interface ProfileUiState {
     /** El perfil llegó desde `/usuarios/me`. */
     data class Success(
         val profile: UserProfile,
-        val changesSaved: Boolean = false
+        val changesSaved: Boolean = false,
+        val avatarRevision: Long = 0,
+        val avatarSaved: Boolean = false
     ) : ProfileUiState
 
     /** Mensaje apto para el usuario; [canRetry] solo es cierto para fallos recuperables. */

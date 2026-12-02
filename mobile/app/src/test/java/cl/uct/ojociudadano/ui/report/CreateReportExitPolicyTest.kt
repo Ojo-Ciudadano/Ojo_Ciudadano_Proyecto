@@ -27,7 +27,7 @@ class CreateReportExitPolicyTest {
         )
         assertTrue(
             CreateReportExitPolicy.message(requireNotNull(risk))
-                .contains("queda 1 fotografía sin subir")
+                .contains("queda 1 fotografía pendiente de confirmar o enviar")
         )
     }
 

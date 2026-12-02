@@ -55,4 +55,32 @@ export class AuthUsuariosClient implements AuthUsuariosPort {
       throw new HttpException('Servicio de usuarios no disponible', 503);
     }
   }
+
+  async listarIdsDestinatariosNotificacion(
+    excluirUsuarioId: string,
+  ): Promise<string[]> {
+    const url = `${this.authServiceUrl}/usuarios/destinatarios-notificacion/${excluirUsuarioId}`;
+    this.logger.debug(
+      `Consultando destinatarios de notificación en auth-usuarios: ${url}`,
+    );
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<string[]>(url),
+      );
+
+      return Array.isArray(response.data)
+        ? response.data.filter((id): id is string => typeof id === 'string')
+        : [];
+    } catch (error) {
+      const axiosError = error as AxiosError;
+      this.logger.error(
+        `No se pudo obtener destinatarios de notificación: ${axiosError.message}`,
+      );
+      throw new HttpException(
+        'Servicio de usuarios no disponible para notificaciones',
+        503,
+      );
+    }
+  }
 }

@@ -45,7 +45,7 @@ fun AdminIncidentFilterBar(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
             AdminFilterDropdown(
                 label = "Estado",
-                options = state.availableStates.map { FilterOption(it.id, it.name) },
+                options = state.availableStates.filter { cl.uct.ojociudadano.data.model.IncidentStatusTransitions.isCanonical(it.name) && it.id.isNotBlank() }.map { FilterOption(it.id, it.name) },
                 selectedValue = filters.estadoId,
                 onValueSelected = onEstadoSelected,
                 modifier = Modifier.weight(1f)
@@ -92,19 +92,11 @@ fun AdminIncidentFilterBar(
                     Text("Filtros activos", style = MaterialTheme.typography.labelLarge)
                     TextButton(onClick = onClearFilters) { Text("Limpiar filtros") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                    filters.estadoId?.let { id ->
-                        val label = state.availableStates.firstOrNull { it.id == id }?.name ?: "Estado"
-                        ActiveFilterChip("Estado: $label") { onEstadoSelected(null) }
-                    }
-                    filters.categoriaId?.let { id ->
-                        val label = state.categories.firstOrNull { it.id == id }?.name ?: "Categoría"
-                        ActiveFilterChip("Categoría: $label") { onCategoriaSelected(null) }
-                    }
-                    filters.comuna?.let { comuna ->
-                        ActiveFilterChip("Comuna: $comuna") { onComunaSelected(null) }
-                    }
-                }
+                Text(listOfNotNull(
+                    filters.estadoId?.let { id -> "Estado: ${state.availableStates.firstOrNull { it.id == id }?.name ?: "Estado no disponible"}" },
+                    filters.categoriaId?.let { id -> "Categoría: ${state.categories.firstOrNull { it.id == id }?.name ?: "No disponible"}" },
+                    filters.comuna?.let { "Comuna: $it" }
+                ).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

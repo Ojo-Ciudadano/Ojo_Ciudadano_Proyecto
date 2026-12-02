@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import type { LatLng, Map as LeafletMap } from 'leaflet'
-import { CircleMarker, MapContainer, TileLayer, useMapEvents } from 'react-leaflet'
+import type { Map as LeafletMap } from 'leaflet'
+import { CircleMarker, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import {
-  ARAUCANIA_BOUNDS, ARAUCANIA_CENTER, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM,
-  OSM_TILE_URL, OSM_ATTRIBUTION, TILE_ERROR_MESSAGE,
+  ARAUCANIA_BOUNDS,
+  ARAUCANIA_CENTER,
+  DEFAULT_ZOOM,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  OSM_ATTRIBUTION,
+  OSM_TILE_URL,
+  TILE_ERROR_MESSAGE,
 } from '../../components/map/mapConfig'
 import type { CoordenadasReporte } from '../../types/nuevoIncidente'
 import 'leaflet/dist/leaflet.css'
@@ -11,13 +17,12 @@ import './MapaUbicacionManual.css'
 
 interface Props {
   coordenadas: CoordenadasReporte | null
-  alSeleccionar: (punto: CoordenadasReporte) => void
-  errorSeleccion: string | null
-  disabled: boolean
+  titulo?: string
+  descripcion?: string
 }
 
-function SeleccionMapa({ seleccionar }: { seleccionar: (punto: LatLng) => void }) {
-  const mapa = useMapEvents({ click: ({ latlng }) => seleccionar(latlng) })
+function AjustarVista({ coordenadas }: { coordenadas: CoordenadasReporte | null }) {
+  const mapa = useMap()
 
   useEffect(() => {
     const observador = new ResizeObserver(() => {
@@ -27,12 +32,23 @@ function SeleccionMapa({ seleccionar }: { seleccionar: (punto: LatLng) => void }
     return () => observador.disconnect()
   }, [mapa])
 
+  useEffect(() => {
+    if (!coordenadas) return
+    mapa.setView([coordenadas.latitud, coordenadas.longitud], Math.max(mapa.getZoom(), 15), {
+      animate: true,
+    })
+  }, [coordenadas, mapa])
+
   return null
 }
 
-export function MapaUbicacionManual({ coordenadas, alSeleccionar, errorSeleccion, disabled }: Props) {
+export function MapaUbicacionManual({
+  coordenadas,
+  titulo = 'Ubicación en el mapa',
+  descripcion = 'El mapa muestra la ubicación obtenida para el reporte como referencia visual.',
+}: Props) {
   const tituloId = useId()
-  const instruccionesId = useId()
+  const descripcionId = useId()
   const mapa = useRef<LeafletMap | null>(null)
   const [errorTiles, setErrorTiles] = useState(false)
   const [intentoTiles, setIntentoTiles] = useState(0)
@@ -44,25 +60,18 @@ export function MapaUbicacionManual({ coordenadas, alSeleccionar, errorSeleccion
     const contenedor = instancia.getContainer()
     contenedor.setAttribute('role', 'group')
     contenedor.setAttribute('aria-labelledby', tituloId)
-    contenedor.setAttribute('aria-describedby', instruccionesId)
-  }, [tituloId, instruccionesId])
-
-  function seleccionar({ lat, lng }: LatLng) {
-    if (!disabled) alSeleccionar({ latitud: lat, longitud: lng })
-  }
+    contenedor.setAttribute('aria-describedby', descripcionId)
+  }, [tituloId, descripcionId])
 
   return (
     <section className="ubicacion-manual-mapa" aria-labelledby={tituloId}>
-      <p id={tituloId}>Elige un punto en el mapa</p>
-      <p id={instruccionesId}>
-        Haz clic para seleccionar o cambiar el punto. Con el teclado, enfoca el
-        mapa, muévelo con las flechas y usa «Seleccionar el centro del mapa».
-      </p>
+      <p id={tituloId}>{titulo}</p>
+      <p id={descripcionId}>{descripcion}</p>
       <div className="ubicacion-manual-visor">
         <MapContainer
           ref={conectarMapa}
           center={coordenadas ? [coordenadas.latitud, coordenadas.longitud] : ARAUCANIA_CENTER}
-          zoom={DEFAULT_ZOOM}
+          zoom={coordenadas ? 15 : DEFAULT_ZOOM}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
           maxBounds={ARAUCANIA_BOUNDS}
@@ -75,7 +84,7 @@ export function MapaUbicacionManual({ coordenadas, alSeleccionar, errorSeleccion
             attribution={OSM_ATTRIBUTION}
             eventHandlers={{ tileerror: () => setErrorTiles(true) }}
           />
-          <SeleccionMapa seleccionar={seleccionar} />
+          <AjustarVista coordenadas={coordenadas} />
           {coordenadas && (
             <CircleMarker
               center={[coordenadas.latitud, coordenadas.longitud]}
@@ -84,29 +93,25 @@ export function MapaUbicacionManual({ coordenadas, alSeleccionar, errorSeleccion
             />
           )}
         </MapContainer>
-        <span className="ubicacion-manual-mira" aria-hidden="true">+</span>
       </div>
       {errorTiles && (
         <div className="ubicacion-manual-teselas">
           <p role="alert">{TILE_ERROR_MESSAGE}</p>
-          <button type="button" disabled={disabled} onClick={() => {
-            setErrorTiles(false)
-            setIntentoTiles((intento) => intento + 1)
-          }}>
+          <button
+            type="button"
+            onClick={() => {
+              setErrorTiles(false)
+              setIntentoTiles((intento) => intento + 1)
+            }}
+          >
             Reintentar cartografía
           </button>
         </div>
       )}
-      <button type="button" disabled={disabled} onClick={() => {
-        if (mapa.current) seleccionar(mapa.current.getCenter())
-      }}>
-        Seleccionar el centro del mapa
-      </button>
-      {errorSeleccion && <p className="ubicacion-manual-error" role="alert">{errorSeleccion}</p>}
       <p role="status">
         {coordenadas
           ? `Latitud: ${coordenadas.latitud.toFixed(6)} · Longitud: ${coordenadas.longitud.toFixed(6)}`
-          : 'Falta seleccionar un punto en el mapa.'}
+          : 'La ubicación aparecerá en el mapa cuando se obtengan coordenadas válidas.'}
       </p>
     </section>
   )

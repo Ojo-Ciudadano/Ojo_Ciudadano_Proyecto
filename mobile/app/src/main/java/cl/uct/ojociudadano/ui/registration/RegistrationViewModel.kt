@@ -76,7 +76,7 @@ private fun Exception.toRegistrationError(): RegistrationUiState.Error = when (t
             )
             RegistrationUiState.Error("El servidor rechazó los datos. Revisa el formulario.", fields)
         }
-        in 500..599 -> RegistrationUiState.Error("El servidor no pudo completar el registro. Intenta más tarde.")
+        in 500..599 -> RegistrationUiState.Error("El servidor no pudo confirmar el registro. Si tu cuenta ya fue creada, intenta iniciar sesión antes de volver a registrarte.")
         else -> RegistrationUiState.Error("No pudimos confirmar el registro. Intenta iniciar sesión si tu cuenta ya fue creada.")
     }
     else -> RegistrationUiState.Error("No pudimos confirmar el registro. Intenta iniciar sesión si tu cuenta ya fue creada.")

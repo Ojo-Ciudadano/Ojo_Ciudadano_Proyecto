@@ -200,7 +200,41 @@ export class IncidentesService {
       // La prioridad se deriva de la categoría, no del valor enviado por el cliente.
       nivelPrioridad: categoria.prioridadBase,
     });
+
+    // Notificación best-effort: no debe revertir la creación del incidente.
+    await this.notificarNuevoIncidenteCreado(incidente);
+
     return toIncidenteResponse(incidente);
+  }
+
+  private async notificarNuevoIncidenteCreado(incidente: {
+    id: string;
+    titulo: string;
+    usuarioReportaId: string;
+  }): Promise<void> {
+    try {
+      const destinatarios =
+        await this.authUsuariosClient.listarIdsDestinatariosNotificacion(
+          incidente.usuarioReportaId,
+        );
+
+      const usuarioIds = destinatarios.filter(
+        (id) => id !== incidente.usuarioReportaId,
+      );
+
+      if (usuarioIds.length === 0) {
+        return;
+      }
+
+      await this.notificacionesClient.notificarNuevoIncidente({
+        incidenteId: incidente.id,
+        titulo: incidente.titulo,
+        usuarioReportaId: incidente.usuarioReportaId,
+        usuarioIds,
+      });
+    } catch {
+      // El fallo de notificaciones no debe impedir que el reporte se cree.
+    }
   }
 
   async updatePrioridad(id: string, dto: UpdatePrioridadDto) {

@@ -99,18 +99,18 @@ class ResponseDtoDeserializationTest {
         )
         assertNull(incident.nivelPrioridad)
 
-        assertEquals("Alumbrado público", incident.categoria.nombre)
-        assertEquals(2, incident.categoria.prioridadBase)
-        assertFalse(incident.categoria.esEmergenciaCritica)
-        assertNull(incident.categoria.canalOficialContacto)
+        assertEquals("Alumbrado público", requireNotNull(incident.categoria).nombre)
+        assertEquals(2, requireNotNull(incident.categoria).prioridadBase)
+        assertFalse(requireNotNull(incident.categoria).esEmergenciaCritica)
+        assertNull(requireNotNull(incident.categoria).canalOficialContacto)
 
-        assertEquals("Nuevo", incident.estado.nombre)
-        assertEquals(1, incident.estado.orden)
+        assertEquals("Nuevo", requireNotNull(incident.estado).nombre)
+        assertEquals(1, requireNotNull(incident.estado).orden)
 
-        assertEquals(-38.7359, incident.ubicacion.latitud, 0.0)
-        assertEquals(-72.5904, incident.ubicacion.longitud, 0.0)
-        assertEquals("Temuco", incident.ubicacion.comuna)
-        assertEquals("La Araucanía", incident.ubicacion.region)
+        assertEquals(-38.7359, requireNotNull(incident.ubicacion).latitud, 0.0)
+        assertEquals(-72.5904, requireNotNull(incident.ubicacion).longitud, 0.0)
+        assertEquals("Temuco", requireNotNull(incident.ubicacion).comuna)
+        assertEquals("La Araucanía", requireNotNull(incident.ubicacion).region)
 
         val evidence = requireNotNull(incident.evidencias).single()
         assertEquals("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", evidence.id)

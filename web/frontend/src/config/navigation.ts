@@ -117,12 +117,6 @@ export const NAVIGATION_RULES: readonly NavigationRule[] = [
     allowedRoles: [ROLES.CIUDADANO, ROLES.ADMIN],
     section: 'main',
   },
-  {
-    path: '/admin',
-    label: 'Usuarios y reglas',
-    allowedRoles: [ROLES.ADMIN],
-    section: 'admin',
-  },
 ] as const
 
 export function getVisibleNavigation(

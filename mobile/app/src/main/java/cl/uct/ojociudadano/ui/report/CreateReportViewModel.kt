@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.report
 
+import cl.uct.ojociudadano.data.repository.EvidenceConfirmationException
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -362,11 +363,7 @@ class CreateReportViewModel(
             is CreateReportSubmissionState.Success -> return
 
             is CreateReportSubmissionState.EvidenceUploadFailed -> {
-                // Un resultado incierto no se reenvía automáticamente: el
-                // usuario debe confirmar el riesgo de duplicar la evidencia.
-                if (!current.hasUncertainEvidence) {
-                    retryEvidenceUploads(current)
-                }
+                if (!current.isReconciling) retryEvidenceUploads(current)
                 return
             }
 
@@ -570,20 +567,20 @@ class CreateReportViewModel(
     }
 
     /**
-     * Reintenta las evidencias pendientes después de que el usuario confirmó
-     * que acepta el riesgo de duplicarlas.
+     * Consulta las evidencias remotas antes de recuperar las pendientes.
+     * Las subidas inciertas sin ID confirmado nunca se reenvían.
      *
      * Solo tiene efecto cuando el estado actual contiene al menos una evidencia
      * cuyo resultado es incierto. El reintento conserva el incidente original y
      * nunca vuelve a llamar a [IncidentRepository.createIncident].
      */
-    fun confirmRetryAfterPossibleDuplicate() {
+    fun checkPendingEvidence() {
         val current = submissionState as? CreateReportSubmissionState.EvidenceUploadFailed
             ?: return
 
         if (!current.hasUncertainEvidence) return
 
-        retryEvidenceUploads(current)
+        if (!current.isReconciling) retryEvidenceUploads(current)
     }
 
     /**
@@ -597,7 +594,8 @@ class CreateReportViewModel(
     private suspend fun uploadEvidencePhotos(
         incidentId: String,
         photos: List<IncidentPhotoEvidence>,
-        alreadyUploaded: Int
+        alreadyUploaded: Int,
+        retainedPending: List<PendingEvidenceUpload> = emptyList()
     ) {
         submissionState = CreateReportSubmissionState.UploadingEvidence(
             incidentId = incidentId,
@@ -606,7 +604,7 @@ class CreateReportViewModel(
         )
 
         var uploadedNow = 0
-        val pendingEvidence = mutableListOf<PendingEvidenceUpload>()
+        val pendingEvidence = retainedPending.toMutableList()
 
         photos.forEachIndexed { index, photo ->
             updatePhotoUploadStatus(photo, EvidenceUploadStatus.UPLOADING)
@@ -621,11 +619,14 @@ class CreateReportViewModel(
                 }
 
                 is EvidenceUploadResult.Failed -> {
-                    updatePhotoUploadStatus(photo, EvidenceUploadStatus.ERROR)
+                    updatePhotoUploadStatus(photo, if (result.failureKind == EvidenceUploadFailureKind.POSSIBLY_UPLOADED) {
+                        EvidenceUploadStatus.UNCERTAIN
+                    } else EvidenceUploadStatus.ERROR)
                     pendingEvidence += PendingEvidenceUpload(
                         photo = photo,
                         failureKind = result.failureKind,
-                        reason = result.reason
+                        reason = result.reason,
+                        evidenceId = result.evidenceId
                     )
                 }
             }
@@ -673,7 +674,8 @@ class CreateReportViewModel(
 
         data class Failed(
             val failureKind: EvidenceUploadFailureKind,
-            val reason: String? = null
+            val reason: String? = null,
+            val evidenceId: String? = null
         ) : EvidenceUploadResult
     }
 
@@ -712,14 +714,18 @@ class CreateReportViewModel(
                 Log.w(
                     "CreateReportViewModel",
                     "Error al subir evidencia: incidentId=$incidentId, " +
-                        "fileName=${photo.fileName}, type=${exception::class.java.name}, " +
-                        "message=${exception.message}",
-                    exception
+                        "type=${exception::class.java.simpleName}, " +
+                        "http=${(exception as? ApiException.Http)?.statusCode}"
                 )
             }
             EvidenceUploadResult.Failed(
                 failureKind = classifyEvidenceUploadFailure(exception),
-                reason = exception.message
+                reason = when (exception) {
+                    is ApiException.Http -> "HTTP ${exception.statusCode}"
+                    is IllegalArgumentException -> "No se pudo preparar la fotografía en el dispositivo."
+                    else -> null
+                },
+                evidenceId = (exception as? EvidenceConfirmationException)?.evidenceId
             )
         }
     }
@@ -735,7 +741,7 @@ class CreateReportViewModel(
     private fun classifyEvidenceUploadFailure(
         exception: Exception
     ): EvidenceUploadFailureKind = when {
-        exception is ApiException.Http && exception.statusCode in 400..499 ->
+        exception is ApiException.Http && exception.statusCode in 400..499 && exception.statusCode != 408 ->
             EvidenceUploadFailureKind.CONFIRMED
 
         exception is IllegalArgumentException ->
@@ -753,21 +759,35 @@ class CreateReportViewModel(
      * visible vacía.
      */
     private fun retryEvidenceUploads(state: CreateReportSubmissionState.EvidenceUploadFailed) {
-        val pending = state.pendingEvidence.map { it.photo }
-
-        if (pending.isEmpty()) return
-
-        submissionState = CreateReportSubmissionState.UploadingEvidence(
-            incidentId = state.incidentId,
-            processed = 0,
-            total = pending.size
-        )
-
+        if (state.pendingEvidence.isEmpty() || state.isReconciling) return
+        submissionState = state.copy(isReconciling = true)
         viewModelScope.launch {
+            val remote = try {
+                incidentRepository.getEvidencesByIncident(state.incidentId)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                submissionState = state.copy(message =
+                    "El reporte ya existe. No se pudieron consultar sus evidencias. " +
+                        "Las fotos pendientes se conservan; vuelve a consultar antes de reenviarlas.")
+                return@launch
+            }
+            // Solo un ID recibido en la respuesta de ESTA subida permite asociar
+            // una evidencia remota. Ni el nombre ni el tamaño ni la cantidad bastan.
+            val confirmed = state.pendingEvidence.filter { pending ->
+                pending.evidenceId != null && remote.any {
+                    it.id == pending.evidenceId && it.incidentId == state.incidentId
+                }
+            }
+            confirmed.forEach { updatePhotoUploadStatus(it.photo, EvidenceUploadStatus.COMPLETED) }
+            val remaining = state.pendingEvidence - confirmed.toSet()
+            val uncertain = remaining.filter { it.failureKind == EvidenceUploadFailureKind.POSSIBLY_UPLOADED }
+            val safeToRetry = remaining.filter { it.failureKind == EvidenceUploadFailureKind.CONFIRMED }
             uploadEvidencePhotos(
                 incidentId = state.incidentId,
-                photos = pending,
-                alreadyUploaded = state.uploadedEvidenceCount
+                photos = safeToRetry.map { it.photo },
+                alreadyUploaded = state.uploadedEvidenceCount + confirmed.size,
+                retainedPending = uncertain
             )
         }
     }
@@ -783,6 +803,7 @@ class CreateReportViewModel(
         val current = submissionState as? CreateReportSubmissionState.EvidenceUploadFailed
             ?: return
 
+        if (current.isReconciling) return
         clearEvidencePhotoState(
             extraPhotos = current.pendingEvidence.map { it.photo }
         )

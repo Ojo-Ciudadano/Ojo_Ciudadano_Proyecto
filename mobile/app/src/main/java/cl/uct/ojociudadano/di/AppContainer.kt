@@ -1,9 +1,12 @@
 package cl.uct.ojociudadano.di
 
+import cl.uct.ojociudadano.data.model.EvidenceUploadConstraints
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import cl.uct.ojociudadano.BuildConfig
 import cl.uct.ojociudadano.data.evidence.EvidenceImageFetcher
+import cl.uct.ojociudadano.data.media.AvatarImageFetcher
+import cl.uct.ojociudadano.data.media.AvatarMultipartFactory
 import cl.uct.ojociudadano.data.evidence.EvidenceImageKeyer
 import cl.uct.ojociudadano.data.evidence.SessionImageCacheInvalidator
 import cl.uct.ojociudadano.data.location.AndroidGeocoderReverseGeocodingClient
@@ -80,6 +83,21 @@ class AppContainer(
 
     val evidencePhotoStore: EvidencePhotoFileStore by lazy {
         CacheEvidencePhotoFileStore(context.applicationContext)
+    }
+
+    val avatarPhotoStore: EvidencePhotoFileStore by lazy {
+        CacheEvidencePhotoFileStore(
+            context.applicationContext,
+            directoryName = "profile-avatar",
+            maxImportBytes = EvidenceUploadConstraints.MAX_SOURCE_FILE_SIZE_BYTES
+        )
+    }
+
+    val avatarImageCompressor: EvidenceImageCompressor by lazy {
+        AndroidEvidenceImageCompressor(
+            outputDirectory = File(context.applicationContext.cacheDir, "profile-avatar"),
+            maxUploadBytes = AvatarMultipartFactory.MAX_FILE_SIZE_BYTES
+        )
     }
 
     /**
@@ -202,6 +220,11 @@ class AppContainer(
         ImageLoader.Builder(appContext)
             .components {
                 add(EvidenceImageFetcher.Factory(incidentRepository))
+                add(cl.uct.ojociudadano.data.media.ProfileAvatarFetcher.Factory(profileRepository))
+                add(cl.uct.ojociudadano.data.media.ProfileAvatarKeyer {
+                    SessionImageCacheInvalidator.scopeOf(sessionManager.state.value).orEmpty()
+                })
+                add(AvatarImageFetcher.Factory(baseUrl, sessionManager))
                 add(
                     EvidenceImageKeyer {
                         SessionImageCacheInvalidator.scopeOf(sessionManager.state.value).orEmpty()

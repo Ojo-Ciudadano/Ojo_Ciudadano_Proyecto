@@ -196,11 +196,16 @@ class AdminIncidentDetailScreenTest {
             compose.runOnIdle {
                 state.value = state.value.copy(incident = incident.copy(status = incident.status.copy(name = source)))
             }
-            for (destination in listOf("Nuevo", "En revisión", "En atención", "Resuelto", "Cerrado")) {
-                val node = compose.onNodeWithText("Cambiar a $destination")
-                if (destination in allowed) node.performScrollTo().assertIsDisplayed() else node.assertDoesNotExist()
+            if (allowed.isEmpty()) {
+                compose.onNodeWithText("Cambiar estado").assertDoesNotExist()
+            } else {
+                compose.onNodeWithText("Cambiar estado").performScrollTo().performClick()
+                for (destination in listOf("Nuevo", "En revisión", "En atención", "Resuelto", "Cerrado")) {
+                    val node = compose.onNodeWithText(destination)
+                    if (destination in allowed) node.assertIsDisplayed() else node.assertDoesNotExist()
+                }
+                compose.onNodeWithText("Cancelar").performClick()
             }
-            if (allowed.isEmpty()) compose.onNodeWithText("Cambiar estado").assertDoesNotExist()
         }
     }
 
@@ -219,19 +224,21 @@ class AdminIncidentDetailScreenTest {
                     })
             }
         }
-        compose.onNodeWithText("Cambiar a En atención").performScrollTo().performClick()
+        compose.onNodeWithText("Cambiar estado").performScrollTo().performClick()
+        compose.onNodeWithText("En atención").performClick()
         compose.onNodeWithText("Estado actual: En revisión").assertIsDisplayed()
-        compose.onNodeWithText("Nuevo estado: En atención").assertIsDisplayed()
-        compose.onNodeWithText("Confirmar").assertIsNotEnabled()
+        compose.onNodeWithText("En revisión → En atención").assertIsDisplayed()
+        compose.onNodeWithText("Confirmar cambio").assertIsNotEnabled()
         compose.onNodeWithText("Cancelar").performClick()
-        compose.onNodeWithText("Confirmar cambio de estado").assertDoesNotExist()
-        compose.onNodeWithText("Cambiar a En atención").performClick()
+        compose.onNodeWithText("Confirmar cambio").assertDoesNotExist()
+        compose.onNodeWithText("Cambiar estado").performClick()
+        compose.onNodeWithText("En atención").performClick()
         compose.onNodeWithText("Observación obligatoria").performTextInput("  ")
-        compose.onNodeWithText("Confirmar").assertIsNotEnabled()
+        compose.onNodeWithText("Confirmar cambio").assertIsNotEnabled()
         compose.onNodeWithText("Observación obligatoria").performTextInput("Inspección realizada")
-        compose.onNodeWithText("Confirmar").assertIsEnabled().performClick()
-        compose.onNodeWithText("Enviando cambio…").assertIsDisplayed()
-        compose.onNodeWithText("Confirmar").assertIsNotEnabled()
+        compose.onNodeWithText("Confirmar cambio").assertIsEnabled().performClick()
+        compose.onNodeWithText("Guardando cambio…").assertIsDisplayed()
+        compose.onNodeWithText("Guardando…").assertIsNotEnabled()
         compose.onNodeWithText("Cancelar").assertIsNotEnabled()
         compose.runOnIdle { assertEquals(1, confirmations) }
         compose.runOnIdle {
@@ -239,7 +246,8 @@ class AdminIncidentDetailScreenTest {
                 incident = incident.copy(status = incident.status.copy(name = "En atención")))
         }
         compose.onNodeWithText("Cambiar a En atención").assertDoesNotExist()
-        compose.onNodeWithText("Cambiar a Resuelto").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Estado: En atención").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cambiar estado").assertIsDisplayed()
     }
 
     @Test fun confirmedChangeWithSyncFailureOffersReloadWithoutAnotherStatusAction() {
@@ -273,13 +281,13 @@ class AdminIncidentDetailScreenTest {
             compose.onNodeWithTag("admin_assignment_open").performScrollTo().assertIsNotEnabled()
             compose.onNodeWithTag("admin_priority_open").performScrollTo().assertIsNotEnabled()
             if (blocked.availableTransitions.isNotEmpty()) {
-                compose.onNodeWithText("Cambiar a En atención").performScrollTo().assertIsNotEnabled()
+                compose.onNodeWithText("Cambiar estado").performScrollTo().assertIsNotEnabled()
             }
         }
         compose.runOnIdle { state.value = initial }
         compose.onNodeWithTag("admin_assignment_open").performScrollTo().assertIsEnabled()
         compose.onNodeWithTag("admin_priority_open").performScrollTo().assertIsEnabled()
-        compose.onNodeWithText("Cambiar a En atención").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Cambiar estado").performScrollTo().assertIsEnabled()
     }
 
     @Test fun assignmentSectionShowsConfirmedResponsibleOrAnAbsentAssignment() {
@@ -504,6 +512,52 @@ class AdminIncidentDetailScreenTest {
             )
         }
         compose.onNodeWithText("Ver en el mapa").assertDoesNotExist()
+    }
+
+    @Test fun administratorDetailUsesTheExistingPhotoGallery() {
+        val tags = cl.uct.ojociudadano.ui.reports.evidence.IncidentEvidenceTestTags
+        val state = mutableStateOf(AdminIncidentDetailState(incident.id, IncidentsUiState.Success, incident))
+        compose.setContent { OjoCiudadanoTheme { AdminIncidentDetailContent(state.value, {}, {}) } }
+        compose.onNodeWithTag(tags.EMPTY).performScrollTo().assertIsDisplayed()
+        val photo = cl.uct.ojociudadano.domain.model.Evidence("photo", incident.id, "image/jpeg", 128,
+            "2026-11-02T12:00:00Z", "")
+        compose.runOnIdle { state.value = state.value.copy(incident = incident.copy(evidences = listOf(photo))) }
+        compose.onNodeWithTag(tags.EMPTY).assertDoesNotExist()
+        compose.onNodeWithTag(tags.GALLERY).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(tags.PAGE_COUNTER).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun assignmentIsNotReportedAbsentDuringLoadingOrReloadFailure() {
+        val state = mutableStateOf(AdminIncidentDetailState(incident.id))
+        compose.setContent {
+            OjoCiudadanoTheme { AdminIncidentAssignmentSection(null, state.value, AdminIncidentAssignmentActions()) }
+        }
+        compose.onNodeWithText("Consultando responsable…").assertIsDisplayed()
+        compose.onNodeWithText("Sin responsable asignado.").assertDoesNotExist()
+        compose.runOnIdle {
+            state.value = state.value.copy(status = IncidentsUiState.Success, incident = incident, syncError = "offline")
+        }
+        compose.onNodeWithText("No se pudo actualizar la información del responsable.").assertIsDisplayed()
+        compose.onNodeWithText("Sin responsable asignado.").assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(syncError = null) }
+        compose.onNodeWithText("Sin responsable asignado.").assertIsDisplayed()
+    }
+
+    @Test fun pickerLoadsAnotherPageAndLetsTheAdministratorSelectItsResponsible() {
+        val state = mutableStateOf(AdminIncidentDetailState(incident.id, IncidentsUiState.Success, incident,
+            pickerVisible = true, candidates = AssignmentCandidates.Ready(listOf(admin), 2, nextPage = 2)))
+        compose.setContent {
+            OjoCiudadanoTheme {
+                AdminIncidentDetailContent(state.value, {}, {}, assignmentActions = AdminIncidentAssignmentActions(
+                    onLoadMore = { state.value = state.value.copy(candidates = AssignmentCandidates.Ready(listOf(admin, otherAdmin), 2)) },
+                    onSelect = { state.value = state.value.copy(selectedCandidateId = it) }))
+            }
+        }
+        compose.onNodeWithText("Cargar más administradores").performClick()
+        compose.onNodeWithText(otherAdmin.name).performClick()
+        compose.onNodeWithTag("admin_assignment_confirm").assertIsEnabled()
+        compose.onNodeWithText("2 de 2 administradores").assertIsDisplayed()
+        assertEquals(otherAdmin.id, state.value.selectedCandidateId)
     }
 
     private val incident = Incident(

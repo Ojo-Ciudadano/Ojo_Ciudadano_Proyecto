@@ -93,13 +93,14 @@ describe('IncidentesController - cambio de estado (integracion)', () => {
         },
         {
           provide: AUTH_USUARIOS_PORT,
-          useValue: { obtenerUsuarioConRoles: jest.fn() },
+          useValue: { obtenerUsuarioConRoles: jest.fn(), listarIdsDestinatariosNotificacion: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: INCIDENTES_NOTIFICACIONES_PORT,
           useValue: {
             notificarCambioEstado: jest.fn(),
             notificarAsignacion: jest.fn(),
+            notificarNuevoIncidente: jest.fn().mockResolvedValue(true),
           },
         },
         JwtAuthGuard,

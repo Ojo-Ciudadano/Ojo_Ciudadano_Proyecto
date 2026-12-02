@@ -470,6 +470,25 @@ class IncidentEvidenceGalleryTest {
         compose.onNodeWithText("Detalle del incidente").assertIsDisplayed()
     }
 
+    @Test fun compactRetryRemainsAccessibleWithDoubleSizeText() {
+        val factory = installImageLoader { _, attempt ->
+            if (attempt == 1) FakeOutcome.Failure(IOException("local fixture")) else FakeOutcome.Success
+        }
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)
+            ) {
+                OjoCiudadanoTheme { IncidentEvidenceGallery(listOf(evidence("large-retry")), compact = true) }
+            }
+        }
+        waitForTag(IncidentEvidenceTestTags.error("large-retry"))
+        compose.onNodeWithTag(IncidentEvidenceTestTags.retry("large-retry"), useUnmergedTree = true)
+            .assertIsDisplayed().performClick()
+        waitForLoaded("large-retry")
+        assertEquals(2, factory.attemptsFor("large-retry"))
+    }
+
     private fun installImageLoader(
         outcome: (Evidence, Int) -> FakeOutcome
     ): FakeEvidenceFetcherFactory {

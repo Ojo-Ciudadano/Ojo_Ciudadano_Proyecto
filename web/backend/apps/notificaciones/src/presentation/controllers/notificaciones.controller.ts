@@ -26,6 +26,10 @@ import {
   CreateNotificacionDto,
   NotificacionResponseDto,
 } from '../../application/dto/create-notificacion.dto';
+import {
+  CreateNotificacionesMasivasDto,
+  CreateNotificacionesMasivasResponseDto,
+} from '../../application/dto/create-notificaciones-masivas.dto';
 import { MarcarTodasLeidasResponseDto } from '../../application/dto/marcar-todas-leidas-response.dto';
 import {
   JwtAuthGuard,
@@ -96,6 +100,15 @@ export class NotificacionesController {
   })
   create(@Body() dto: CreateNotificacionDto) {
     return this.notificacionesService.create(dto);
+  }
+
+  @Post('notificaciones/masivas')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiExcludeEndpoint()
+  async crearMasivas(
+    @Body() dto: CreateNotificacionesMasivasDto,
+  ): Promise<CreateNotificacionesMasivasResponseDto> {
+    return this.notificacionesService.crearMasivas(dto);
   }
 
   @Patch('notificaciones/leidas')
