@@ -431,14 +431,20 @@ class CreateReportViewModel(
 
             formState = formState.updateLocation(result)
 
-            if (result is LocationResult.Success) {
-                autocompleteAddressDetails(result)
+            // Una lectura rechazada (por ejemplo, fuera de La Araucanía) no
+            // debe autocompletar la dirección ni reintentar el envío. Si el
+            // GPS falló, el formulario conserva la selección manual previa.
+            val acceptedLocation = (result as? LocationResult.Success)
+                ?.takeIf { formState.location == it }
+
+            if (acceptedLocation != null) {
+                autocompleteAddressDetails(acceptedLocation)
             }
 
             if (submitAfterLocation) {
                 submitAfterLocation = false
 
-                if (result is LocationResult.Success) {
+                if (acceptedLocation != null) {
                     createReport()
                 }
             }

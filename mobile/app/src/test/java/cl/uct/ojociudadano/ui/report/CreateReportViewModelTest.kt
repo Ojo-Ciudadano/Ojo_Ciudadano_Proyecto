@@ -253,7 +253,7 @@ class CreateReportViewModelTest {
     fun `reuses the location obtained when the form was opened`() = runTest {
         val incidentRepository = FakeIncidentRepository()
         val locationClient = FakeLocationClient(
-            LocationResult.Success(latitude = -33.4489, longitude = -70.6693)
+            LocationResult.Success(latitude = -38.7359, longitude = -72.5904)
         )
         val viewModel = createViewModel(
             categoryRepository = FakeCategoryRepository(),
@@ -265,9 +265,34 @@ class CreateReportViewModelTest {
         viewModel.createReport()
 
         val input = incidentRepository.createInputs.single()
-        assertEquals(-33.4489, input.location.latitude, 0.0)
-        assertEquals(-70.6693, input.location.longitude, 0.0)
+        assertEquals(-38.7359, input.location.latitude, 0.0)
+        assertEquals(-72.5904, input.location.longitude, 0.0)
         assertEquals(1, locationClient.requests)
+    }
+
+    @Test
+    fun `does not submit or autocomplete when gps is outside araucania`() = runTest {
+        val incidentRepository = FakeIncidentRepository()
+        val reverseGeocodingClient = FakeReverseGeocodingClient()
+        val viewModel = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            incidentRepository = incidentRepository,
+            locationClient = FakeLocationClient(
+                LocationResult.Success(latitude = -33.4489, longitude = -70.6693)
+            ),
+            reverseGeocodingClient = reverseGeocodingClient
+        )
+
+        viewModel.fillValidForm()
+        viewModel.createReport()
+
+        assertTrue(incidentRepository.createInputs.isEmpty())
+        assertTrue(reverseGeocodingClient.requests.isEmpty())
+        assertFalse(viewModel.formState.hasValidLocation)
+        assertEquals(
+            CreateReportLocationErrors.OUTSIDE_ARAUCANIA,
+            viewModel.formState.locationError
+        )
     }
 
     @Test
@@ -481,15 +506,15 @@ class CreateReportViewModelTest {
 
         viewModel.fillValidForm()
         locationClient.resultToReturn = LocationResult.Success(
-            latitude = -36.8269,
-            longitude = -73.0503
+            latitude = -38.7359,
+            longitude = -72.5904
         )
 
         viewModel.createReport()
 
         val input = incidentRepository.createInputs.single()
-        assertEquals(-36.8269, input.location.latitude, 0.0)
-        assertEquals(-73.0503, input.location.longitude, 0.0)
+        assertEquals(-38.7359, input.location.latitude, 0.0)
+        assertEquals(-72.5904, input.location.longitude, 0.0)
         assertTrue(viewModel.formState.hasValidLocation)
         assertNull(viewModel.formState.locationError)
     }
@@ -708,14 +733,14 @@ class CreateReportViewModelTest {
             GeoCoordinate(latitude = -38.7396, longitude = -72.5984)
         )
         locationClient.resultToReturn = LocationResult.Success(
-            latitude = -33.4489,
-            longitude = -70.6693
+            latitude = -38.7359,
+            longitude = -72.5904
         )
 
         viewModel.refreshLocation()
 
         assertEquals(
-            LocationResult.Success(latitude = -33.4489, longitude = -70.6693),
+            LocationResult.Success(latitude = -38.7359, longitude = -72.5904),
             viewModel.formState.location
         )
         assertEquals(

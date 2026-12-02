@@ -220,7 +220,11 @@ data class CreateReportFormState(
                 else -> LocationSelectionSource.NONE
             },
             isLoadingLocation = false,
-            locationError = CreateReportLocationErrors.messageFor(normalizedLocation),
+            // Si se conserva una selección manual, el mensaje debe describir el
+            // fallo del GPS y no la coordenada válida que se mantiene.
+            locationError = CreateReportLocationErrors.messageFor(
+                if (keepsManualSelection) location else normalizedLocation
+            ),
             isAutocompletingAddress = false
         )
     }
