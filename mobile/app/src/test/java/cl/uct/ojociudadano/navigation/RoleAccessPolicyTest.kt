@@ -12,14 +12,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoleAccessPolicyTest {
+    private val sharedRoutes = listOf(AppRoutes.PROFILE, AppRoutes.MAP, AppRoutes.MAP_INCIDENT,
+        "map?incidentId=test-id", "map?incidentId=id%2Fencoded")
     private val citizenRoutes = listOf(AppRoutes.HOME, AppRoutes.REPORTS,
         AppRoutes.INCIDENT_DETAIL, "incident/test-id", "incident/id%2Fencoded",
-        AppRoutes.CREATE_REPORT, AppRoutes.NOTIFICATIONS, AppRoutes.MAP,
-        AppRoutes.MAP_INCIDENT, "map?incidentId=test-id", "map?incidentId=id%2Fencoded",
-        AppRoutes.PROFILE)
+        AppRoutes.CREATE_REPORT, AppRoutes.NOTIFICATIONS) + sharedRoutes
     private val adminRoutes = listOf(AppRoutes.ADMIN, AppRoutes.ADMIN_STATISTICS, AppRoutes.ADMIN_USERS, AppRoutes.ADMIN_INCIDENTS,
         AppRoutes.ADMIN_INCIDENT_DETAIL, "admin/incidents/test-id", "admin/incidents/id%2Fencoded",
-        AppRoutes.ADMIN_COMING_SOON, AppRoutes.PROFILE) + AdminFutureSection.entries.map { it.route }
+        AppRoutes.ADMIN_COMING_SOON) + AdminFutureSection.entries.map { it.route } + sharedRoutes
     private val routes = (citizenRoutes + adminRoutes).distinct() + listOf(AppRoutes.ROLE_UNAVAILABLE,
         AppRoutes.LOGIN, AppRoutes.REGISTER)
 
@@ -28,6 +28,15 @@ class RoleAccessPolicyTest {
             assertEquals(route, route in citizenRoutes, RoleAccessPolicy.allows(state("CIUDADANO"), route))
             assertEquals(route, route in adminRoutes, RoleAccessPolicy.allows(state("ADMIN"), route))
         }
+    }
+
+    @Test fun `administrators can reuse the citizen map route centered on an incident`() {
+        // La construcción con Uri.encode se cubre en la prueba instrumentada;
+        // aquí se valida la autorización de la ruta concreta que genera.
+        val incidentRoute = "map?incidentId=incident-42"
+
+        assertTrue(RoleAccessPolicy.allows(state("ADMIN"), incidentRoute))
+        assertTrue(RoleAccessPolicy.allows(state("ADMIN"), AppRoutes.MAP))
     }
 
     @Test fun `restoration grants nothing and anonymous users only access authentication`() {
