@@ -19,5 +19,6 @@ interface ProfileRepository {
     suspend fun downloadAvatar(expectedUserId: String): okhttp3.ResponseBody =
         throw UnsupportedOperationException("Avatar download unavailable")
 
-    suspend fun uploadAvatar(file: File, mimeType: String): UserProfile
+    /** Devuelve la ruta del avatar confirmado por el servidor. */
+    suspend fun uploadAvatar(file: File, mimeType: String): String
 }

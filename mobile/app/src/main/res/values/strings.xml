@@ -42,4 +42,14 @@
     <string name="change_password_new_unchanged">Debe ser distinta de la contraseña actual.</string>
     <string name="change_password_confirmation_required">Confirma la nueva contraseña.</string>
     <string name="change_password_confirmation_mismatch">Las contraseñas no coinciden.</string>
+    <string name="profile_avatar_change">Cambiar foto</string>
+    <string name="profile_avatar_description">Foto de perfil</string>
+    <string name="profile_avatar_gallery">Galería</string>
+    <string name="profile_avatar_camera">Cámara</string>
+    <string name="profile_avatar_preview">Vista previa de la foto</string>
+    <string name="profile_avatar_preview_error">No se pudo mostrar la foto. Elige otra imagen o vuelve a tomarla.</string>
+    <string name="profile_avatar_save">Guardar foto</string>
+    <string name="profile_avatar_retry">Reintentar</string>
+    <string name="profile_avatar_progress">Procesando la foto de perfil</string>
+    <string name="profile_avatar_saved">Foto de perfil actualizada.</string>
 </resources>

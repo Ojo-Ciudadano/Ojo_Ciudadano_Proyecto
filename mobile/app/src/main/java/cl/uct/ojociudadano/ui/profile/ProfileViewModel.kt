@@ -3,16 +3,27 @@ package cl.uct.ojociudadano.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import cl.uct.ojociudadano.data.media.AvatarMultipartFactory
+import cl.uct.ojociudadano.data.media.EvidencePhotoFileStore
+import cl.uct.ojociudadano.data.media.ImageContentInspector
+import cl.uct.ojociudadano.data.media.PhotoImportException
+import cl.uct.ojociudadano.data.media.PhotoImportFailure
+import cl.uct.ojociudadano.data.model.IncidentPhotoEvidence
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.ProfileRepository
 import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.requireIdentity
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -22,7 +33,8 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 class ProfileViewModel(
     private val repository: ProfileRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    internal val avatarPhotoStore: EvidencePhotoFileStore? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -34,6 +46,11 @@ class ProfileViewModel(
 
     private val _edit = MutableStateFlow<ProfileEditState?>(null)
     internal val edit = _edit.asStateFlow()
+
+    private val _avatarChange = MutableStateFlow<ProfileAvatarChange>(ProfileAvatarChange.Idle())
+    internal val avatarChange = _avatarChange.asStateFlow()
+    private var avatarPreparationJob: Job? = null
+    private var avatarUploadJob: Job? = null
 
     private var loadJob: Job? = null
     private var saveJob: Job? = null
@@ -51,6 +68,7 @@ class ProfileViewModel(
                 loadJob?.cancel()
                 loadJob = null
                 saveJob?.cancel()
+                resetAvatarChange()
                 _edit.value = null
                 loadedIdentity = null
                 _state.value = ProfileUiState.Loading
@@ -62,7 +80,9 @@ class ProfileViewModel(
     fun load() {
         // Una consulta en curso no se duplica: la pantalla puede pedir recarga
         // sin provocar dos peticiones simultáneas.
-        if (loadJob?.isActive == true || _edit.value != null) return
+        if (loadJob?.isActive == true || _edit.value != null ||
+            _avatarChange.value !is ProfileAvatarChange.Idle
+        ) return
         val identity = currentIdentity() ?: return
         loadJob = viewModelScope.launch {
             _state.value = ProfileUiState.Loading
@@ -84,6 +104,134 @@ class ProfileViewModel(
     }
 
     fun retry() = load()
+
+    internal fun startAvatarSelection(): String {
+        val token = UUID.randomUUID().toString()
+        val state = _state.value as? ProfileUiState.Success
+        val identity = loadedIdentity
+        if (state != null && identity != null && currentIdentity() == identity &&
+            _edit.value == null && _avatarChange.value is ProfileAvatarChange.Idle
+        ) {
+            _state.value = state.copy(avatarSaved = false)
+            _avatarChange.value = ProfileAvatarChange.Selecting(token)
+        }
+        return token
+    }
+
+    internal fun finishAvatarSelection(token: String, error: String? = null) {
+        if (_avatarChange.value == ProfileAvatarChange.Selecting(token)) {
+            _avatarChange.value = ProfileAvatarChange.Idle(error)
+        }
+    }
+
+    internal fun selectAvatar(token: String, uri: String) = prepareAvatar(token) { store ->
+        store.import(uri)
+    }
+
+    internal fun captureAvatar(token: String, photo: IncidentPhotoEvidence) =
+        prepareAvatar(token, photo) { photo }
+
+    private fun prepareAvatar(
+        token: String,
+        captured: IncidentPhotoEvidence? = null,
+        acquire: suspend (EvidencePhotoFileStore) -> IncidentPhotoEvidence
+    ) {
+        val store = avatarPhotoStore ?: return
+        val identity = loadedIdentity
+        if (identity == null || currentIdentity() != identity ||
+            _avatarChange.value != ProfileAvatarChange.Selecting(token)
+        ) {
+            captured?.let { store.delete(it.fileName) }
+            return
+        }
+        val preparing = ProfileAvatarChange.Preparing(token)
+        _avatarChange.value = preparing
+        avatarPreparationJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var photo = captured
+            var retained = false
+            try {
+                val preview = withContext(Dispatchers.IO) {
+                    val candidate = acquire(store).also { photo = it }
+                    val file = store.file(candidate.fileName)
+                        ?: throw IOException("Archivo temporal inaccesible")
+                    val detectedMime = if (captured != null) {
+                        AvatarMultipartFactory.validateSize(file)
+                        ImageContentInspector.inspect(file).mimeType
+                    } else {
+                        candidate.mimeType
+                    }
+                    val mimeType = AvatarMultipartFactory.validate(file, detectedMime)
+                    ProfileAvatarChange.Preview(file, mimeType)
+                }
+                if (currentIdentity() == identity && _avatarChange.value == preparing) {
+                    _avatarChange.value = preview
+                    retained = true
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                if (currentIdentity() == identity && _avatarChange.value == preparing) {
+                    _avatarChange.value = ProfileAvatarChange.Idle(exception.avatarSelectionError())
+                }
+            } finally {
+                if (!retained) photo?.let { store.delete(it.fileName) }
+            }
+        }
+    }
+
+    internal fun dismissAvatarPreview() {
+        val preview = _avatarChange.value as? ProfileAvatarChange.Preview ?: return
+        avatarPhotoStore?.delete(preview.file.name)
+        _avatarChange.value = ProfileAvatarChange.Idle()
+    }
+
+    internal fun confirmAvatar() {
+        val preview = _avatarChange.value as? ProfileAvatarChange.Preview ?: return
+        val confirmed = _state.value as? ProfileUiState.Success ?: return
+        val identity = loadedIdentity ?: return
+        if (currentIdentity() != identity) return
+        _avatarChange.value = ProfileAvatarChange.Uploading(preview)
+        avatarUploadJob = viewModelScope.launch {
+            try {
+                if (currentIdentity() != identity) return@launch
+                val avatarUrl = repository.uploadAvatar(preview.file, preview.mimeType)
+                if (currentIdentity() != identity) return@launch
+                _state.value = confirmed.copy(
+                    profile = confirmed.profile.copy(avatarUrl = avatarUrl),
+                    avatarRevision = confirmed.avatarRevision + 1,
+                    avatarSaved = true
+                )
+                avatarPhotoStore?.delete(preview.file.name)
+                _avatarChange.value = ProfileAvatarChange.Idle()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                if (currentIdentity() != identity) return@launch
+                val message = if (exception is IllegalArgumentException) {
+                    exception.avatarSelectionError()
+                } else {
+                    "No se pudo actualizar la foto de perfil. Intenta nuevamente."
+                }
+                _avatarChange.value = preview.copy(error = message)
+            }
+        }
+    }
+
+    private fun resetAvatarChange() {
+        avatarPreparationJob?.cancel()
+        avatarUploadJob?.cancel()
+        val preview = when (val change = _avatarChange.value) {
+            is ProfileAvatarChange.Preview -> change
+            is ProfileAvatarChange.Uploading -> change.preview
+            else -> null
+        }
+        preview?.let { avatarPhotoStore?.delete(it.file.name) }
+        _avatarChange.value = ProfileAvatarChange.Idle()
+    }
+
+    override fun onCleared() {
+        resetAvatarChange()
+    }
 
     fun changePassword(currentPassword: String, newPassword: String, confirmation: String) {
         if (_passwordChange.value == PasswordChangeStatus.Submitting ||
@@ -114,7 +262,9 @@ class ProfileViewModel(
     fun openEditor() {
         val confirmed = _state.value as? ProfileUiState.Success ?: return
         val identity = loadedIdentity ?: return
-        if (_edit.value != null || currentIdentity() != identity) return
+        if (_edit.value != null || currentIdentity() != identity ||
+            _avatarChange.value !is ProfileAvatarChange.Idle
+        ) return
         _state.value = confirmed.copy(changesSaved = false)
         _edit.value = ProfileEditState(confirmed.profile)
     }
@@ -150,7 +300,8 @@ class ProfileViewModel(
             try {
                 val profile = repository.updateProfile(identity, draft.changedName, draft.changedPhone)
                 if (currentIdentity() != identity) return@launch
-                _state.value = ProfileUiState.Success(profile, changesSaved = true)
+                val confirmed = _state.value as? ProfileUiState.Success ?: return@launch
+                _state.value = confirmed.copy(profile = profile, changesSaved = true)
                 _edit.value = null
             } catch (exception: CancellationException) {
                 throw exception
@@ -174,14 +325,25 @@ class ProfileViewModel(
 
     class Factory(
         private val repository: ProfileRepository,
-        private val sessionManager: SessionManager
+        private val sessionManager: SessionManager,
+        private val avatarPhotoStore: EvidencePhotoFileStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
                 "Unsupported ViewModel: ${modelClass.name}"
             }
-            return ProfileViewModel(repository, sessionManager) as T
+            return ProfileViewModel(repository, sessionManager, avatarPhotoStore) as T
         }
     }
+}
+
+private fun Exception.avatarSelectionError(): String = when (this) {
+    is PhotoImportException -> if (failure == PhotoImportFailure.FILE_TOO_LARGE) {
+        "La foto debe pesar como máximo 5 MB."
+    } else {
+        "No se pudo leer la foto. Elige una imagen JPEG, PNG o WebP."
+    }
+    is IllegalArgumentException -> "Elige una foto JPEG, PNG o WebP de hasta 5 MB."
+    else -> "No se pudo abrir la foto. Elige otra imagen o vuelve a tomarla."
 }

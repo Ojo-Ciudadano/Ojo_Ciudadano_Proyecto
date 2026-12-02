@@ -86,11 +86,13 @@ object RetrofitClient {
     fun create(
         baseUrl: String = DEFAULT_BASE_URL,
         tokenProvider: TokenProvider? = null,
-        onUnauthorized: ((rejectedToken: TokenSnapshot) -> Unit)? = SessionExpirationEvents::notifyExpired
+        onUnauthorized: ((rejectedToken: TokenSnapshot) -> Unit)? = SessionExpirationEvents::notifyExpired,
+        followRedirects: Boolean = true
     ): Retrofit {
         val normalizedBaseUrl = normalizeBaseUrl(baseUrl)
 
         val httpClient = OkHttpClient.Builder()
+            .followRedirects(followRedirects)
             .configureEnvironmentTls(normalizedBaseUrl)
             .addInterceptor(EvidenceUploadTimeoutInterceptor())
             .addInterceptor(RegistrationRequestInterceptor())

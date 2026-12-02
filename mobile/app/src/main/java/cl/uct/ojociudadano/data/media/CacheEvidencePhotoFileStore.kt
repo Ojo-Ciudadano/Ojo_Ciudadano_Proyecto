@@ -43,7 +43,12 @@ class CacheEvidencePhotoFileStore(
             throw IOException("No fue posible preparar el archivo de la fotografía")
         }
 
-        val contentUri = FileProvider.getUriForFile(appContext, authority, file)
+        val contentUri = try {
+            FileProvider.getUriForFile(appContext, authority, file)
+        } catch (exception: Exception) {
+            file.delete()
+            throw exception
+        }
 
         return PendingPhotoCapture(
             localUri = contentUri.toString(),

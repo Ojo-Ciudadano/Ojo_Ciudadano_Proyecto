@@ -49,6 +49,7 @@ describe('IncidentesController - asignacion de responsable (integracion)', () =>
 
   const authUsuariosClient = {
     obtenerUsuarioConRoles: jest.fn(),
+      listarIdsDestinatariosNotificacion: jest.fn().mockResolvedValue([]),
   };
 
   const patchAsignacion = (id: string, body: object, token?: string) => {
@@ -115,6 +116,7 @@ describe('IncidentesController - asignacion de responsable (integracion)', () =>
           useValue: {
             notificarCambioEstado: jest.fn(),
             notificarAsignacion: jest.fn(),
+            notificarNuevoIncidente: jest.fn().mockResolvedValue(true),
           },
         },
         { provide: AuthUsuariosClient, useValue: authUsuariosClient },

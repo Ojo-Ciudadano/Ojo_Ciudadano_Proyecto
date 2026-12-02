@@ -68,22 +68,38 @@ jobs:
             API_UPSTREAM=api-gateway-kuberoapp:80
 
   redeploy-kubero:
-      needs: [build-backend, build-frontend]
-      runs-on: ubuntu-latest
-      steps:
-        - name: Reiniciar las 5 apps en Kubero
-          env:
-            KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
-          run: |
-            if [ -z "$KUBERO_TOKEN" ]; then
-              echo "KUBERO_TOKEN no configurado; omitiendo reinicio automático."
-              exit 0
-            fi
-            for app in auth-usuarios incidentes notificaciones api-gateway web-frontend; do
-              echo "Redesplegando $app..."
-              code=$(curl -s -o /dev/null -w "%{http_code}" -X GET \
-                "https://kubero.inf.uct.cl/api/apps/ojo-ciudadano/production/${app}/restart" \
-                -H "Authorization: Bearer ${KUBERO_TOKEN}")
-              echo "$app -> HTTP $code"
-              test "$code" -eq 200
-            done
+    needs: [build-backend, build-frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reiniciar las 5 apps en Kubero
+        env:
+          KUBERO_TOKEN: ${{ secrets.KUBERO_TOKEN }}
+        run: |
+          if [ -z "$KUBERO_TOKEN" ]; then
+            echo "::warning title=KUBERO_TOKEN no configurado::Las 5 imágenes :main se publicaron en GHCR, pero NO se reiniciaron las apps en Kubero. Configura el secret KUBERO_TOKEN (Kubero -> Perfil -> API Tokens) o reinicia manualmente las 5 apps en https://kubero.inf.uct.cl/."
+            {
+              echo "### ⚠️ Reinicio automático en Kubero omitido"
+              echo ""
+              echo "Las 5 imágenes \`:main\` se publicaron correctamente en GHCR, pero el secret \`KUBERO_TOKEN\` no está configurado en el repositorio."
+              echo ""
+              echo "**Acción requerida para aplicar el despliegue en https://ojociudadano.inf.uct.cl/:**"
+              echo "1. Reiniciar manualmente en Kubero (\`auth-usuarios\`, \`incidentes\`, \`notificaciones\`, \`api-gateway\`, \`web-frontend\`), o"
+              echo "2. Generar un API Token en Kubero (\`Perfil -> Tokens de API\`), guardarlo como secret \`KUBERO_TOKEN\` en GitHub y re-ejecutar este workflow manualmente (\`workflow_dispatch\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          for app in auth-usuarios incidentes notificaciones api-gateway web-frontend; do
+            echo "Redesplegando $app..."
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -X GET \
+              "https://kubero.inf.uct.cl/api/apps/ojo-ciudadano/production/${app}/restart" \
+              -H "Authorization: Bearer ${KUBERO_TOKEN}")
+            echo "$app -> HTTP $code"
+            test "$code" -eq 200
+          done
+
+          {
+            echo "### ✅ Reinicio disparado en las 5 apps de Kubero"
+            echo ""
+            echo "Se envió \`GET /restart\` (HTTP 200) para \`auth-usuarios\`, \`incidentes\`, \`notificaciones\`, \`api-gateway\` y \`web-frontend\`."
+          } >> "$GITHUB_STEP_SUMMARY"

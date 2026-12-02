@@ -21,6 +21,7 @@ import cl.uct.ojociudadano.data.session.DefaultSessionManager
 import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionStorage
 import cl.uct.ojociudadano.ui.theme.OjoCiudadanoTheme
+import java.io.File
 import java.util.Base64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -126,6 +127,9 @@ class ProfileEditingTest {
         override suspend fun uploadAvatar(file: java.io.File, mimeType: String): UserProfile = error("Unused in profile editing tests")
 
         override suspend fun getProfile() = original
+
+        override suspend fun uploadAvatar(file: File, mimeType: String): String =
+            throw UnsupportedOperationException()
 
         override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
 

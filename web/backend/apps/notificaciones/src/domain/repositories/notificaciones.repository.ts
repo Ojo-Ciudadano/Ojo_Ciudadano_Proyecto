@@ -14,4 +14,9 @@ export interface NotificacionesRepository {
       'usuarioId' | 'incidenteId' | 'mensaje'
     >,
   ): Promise<NotificacionEntity>;
+  crearMasivas(
+    notificaciones: Array<
+      Pick<NotificacionEntity, 'usuarioId' | 'incidenteId' | 'mensaje'>
+    >,
+  ): Promise<number>;
 }
