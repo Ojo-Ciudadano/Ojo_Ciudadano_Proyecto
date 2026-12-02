@@ -28,6 +28,10 @@ class ProfileViewModel(
     private val _state = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
     val state = _state.asStateFlow()
 
+    private val _passwordChange = MutableStateFlow(PasswordChangeStatus.Idle)
+    val passwordChange = _passwordChange.asStateFlow()
+    private var passwordChangeJob: Job? = null
+
     private val _edit = MutableStateFlow<ProfileEditState?>(null)
     internal val edit = _edit.asStateFlow()
 
@@ -42,6 +46,8 @@ class ProfileViewModel(
                 val identity = currentIdentity()
                 if (identity == observedIdentity) return@collect
                 observedIdentity = identity
+                passwordChangeJob?.cancel()
+                _passwordChange.value = PasswordChangeStatus.Idle
                 loadJob?.cancel()
                 loadJob = null
                 saveJob?.cancel()
@@ -78,6 +84,32 @@ class ProfileViewModel(
     }
 
     fun retry() = load()
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmation: String) {
+        if (_passwordChange.value == PasswordChangeStatus.Submitting ||
+            _passwordChange.value == PasswordChangeStatus.Success
+        ) return
+        if (!validatePasswordChange(currentPassword, newPassword, confirmation).isValid) return
+
+        _passwordChange.value = PasswordChangeStatus.Submitting
+        passwordChangeJob = viewModelScope.launch {
+            _passwordChange.value = try {
+                repository.changePassword(currentPassword, newPassword)
+                PasswordChangeStatus.Success
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                exception.toPasswordChangeStatus()
+            }
+        }
+    }
+
+    fun clearPasswordChangeResult() {
+        if (_passwordChange.value != PasswordChangeStatus.Submitting) {
+            _passwordChange.value = PasswordChangeStatus.Idle
+        }
+    }
+
 
     fun openEditor() {
         val confirmed = _state.value as? ProfileUiState.Success ?: return

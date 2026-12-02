@@ -11,6 +11,7 @@ import cl.uct.ojociudadano.data.session.SessionIdentity
 interface ProfileRepository {
     suspend fun getProfile(): UserProfile
 
-    /** Null omite el campo. Un teléfono vacío elimina el valor registrado. */
     suspend fun updateProfile(expectedIdentity: SessionIdentity, name: String?, phone: String?): UserProfile
+
+    suspend fun changePassword(currentPassword: String, newPassword: String)
 }

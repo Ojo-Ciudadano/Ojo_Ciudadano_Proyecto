@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -107,13 +108,13 @@ class ProfileEditingTest {
         val model = ProfileViewModel(repository, manager)
         compose.setContent {
             OjoCiudadanoTheme {
-                ProfileContent(model = model, onLogout = {}, themeMode = ThemeMode.SYSTEM, onThemeModeChange = {})
+                ProfileContent(model = model, onLogout = {}, themeMode = ThemeMode.SYSTEM, onThemeModeChange = {}, passwordChange = PasswordChangeStatus.Idle, onChangePassword = { _, _, _ -> }, onPasswordChangeResultHandled = {})
             }
         }
     }
 
     private fun openEditor() {
-        compose.onNodeWithText("Editar datos personales").performScrollTo().performClick()
+        compose.onAllNodesWithText("Editar datos personales").get(0).performScrollTo().performClick()
     }
 
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
@@ -123,6 +124,8 @@ class ProfileEditingTest {
         val response = CompletableDeferred<UserProfile>()
 
         override suspend fun getProfile() = original
+
+        override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
 
         override suspend fun updateProfile(expectedIdentity: SessionIdentity, name: String?, phone: String?): UserProfile {
             saveCount++

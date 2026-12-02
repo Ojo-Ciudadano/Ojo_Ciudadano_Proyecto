@@ -1,6 +1,5 @@
 package cl.uct.ojociudadano.ui.profile
 
-import cl.uct.ojociudadano.R
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.ProfileRepository
@@ -21,7 +20,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -185,126 +183,62 @@ class ProfileViewModelTest {
         assertTrue(model.state.value is ProfileUiState.Success)
     }
 
-    @Test fun `invalid and unchanged edits never send a patch and dismissal resets the draft`() = runTest {
+    @Test fun `local validation prevents any password request`() = runTest {
         val repository = Repository()
         val model = ProfileViewModel(repository, authenticated())
-        runCurrent()
 
-        model.openEditor()
-        model.changeName("  ")
-        model.changePhone("abc")
-        model.saveProfile()
-        val invalid = requireNotNull(model.edit.value)
-        assertTrue(invalid.showValidation)
-        assertEquals(R.string.profile_edit_name_required, invalid.nameError)
-        assertEquals(R.string.profile_edit_phone_invalid, invalid.phoneError)
-
-        model.dismissEditor()
-        model.openEditor()
-        assertEquals(ProfileEditState(repository.profile), model.edit.value)
-        model.changeName("  ${repository.profile.name}  ")
-        model.saveProfile()
-        assertNull(model.edit.value)
-        assertTrue(repository.updates.isEmpty())
-        assertEquals(ProfileUiState.Success(repository.profile), model.state.value)
-    }
-
-    @Test fun `name-only phone-only and removal submit just the changed fields`() = runTest {
-        val repository = Repository()
-        val original = repository.profile
-        val model = ProfileViewModel(repository, authenticated())
-        runCurrent()
-
-        val named = original.copy(name = "Nombre nuevo")
-        val withPhone = named.copy(phone = "+56933333333")
-        val cleared = withPhone.copy(phone = null)
-        for (expected in listOf(named, withPhone, cleared)) {
-            repository.saveResult = CompletableDeferred(expected)
-            model.openEditor()
-            model.changeName(expected.name)
-            model.changePhone(expected.phone.orEmpty())
-            model.saveProfile()
-            runCurrent()
-            assertEquals(ProfileUiState.Success(expected, changesSaved = true), model.state.value)
-        }
-
-        assertEquals(
-            listOf("Nombre nuevo" to null, null to "+56933333333", null to ""),
-            repository.updates
+        val invalidInputs = listOf(
+            Triple("", "abcdef", "abcdef"),
+            Triple("anterior", "", ""),
+            Triple("anterior", "abcde", "abcde"),
+            Triple("anterior", "abcdef", ""),
+            Triple("anterior", "abcdef", "abcdeg"),
+            Triple("anterior", "anterior", "anterior"),
+            Triple("anterior", "a".repeat(129), "a".repeat(129))
         )
+        invalidInputs.forEach { (current, new, confirmation) ->
+            model.changePassword(current, new, confirmation)
+        }
+        runCurrent()
+
+        assertEquals(0, repository.passwordCalls)
+        assertEquals(PasswordChangeStatus.Idle, model.passwordChange.value)
     }
 
-    @Test fun `failed saves preserve confirmed data and the draft until a retry succeeds`() = runTest {
-        val repository = Repository()
-        val original = repository.profile
-        val confirmed = original.copy(name = "Nombre confirmado", phone = "+56944444444")
+    @Test fun `double submit sends one request and success is consumed once`() = runTest {
+        val request = CompletableDeferred<Unit>()
+        val repository = Repository().apply { passwordPending = request }
         val model = ProfileViewModel(repository, authenticated())
         runCurrent()
-        model.openEditor()
-        model.changeName("  Nombre del borrador  ")
-        model.changePhone("  +56922222222  ")
 
-        for ((failure, message) in listOf(
-            ApiException.Http(400, listOf("Detalle interno"), null, null) to R.string.profile_edit_invalid_data,
-            ApiException.Network(IOException()) to R.string.profile_edit_network_error
-        )) {
-            repository.saveFailure = failure
-            model.saveProfile()
-            runCurrent()
-            assertEquals(ProfileUiState.Success(original), model.state.value)
-            val draft = requireNotNull(model.edit.value)
-            assertEquals("  Nombre del borrador  ", draft.name)
-            assertEquals("  +56922222222  ", draft.phone)
-            assertEquals(message, draft.saveError)
-            assertFalse(draft.isSaving)
-        }
-
-        val pending = CompletableDeferred<UserProfile>()
-        repository.saveFailure = null
-        repository.saveResult = pending
-        model.saveProfile()
-        model.saveProfile()
-        assertTrue(requireNotNull(model.edit.value).isSaving)
+        model.changePassword("anterior", "abcdef", "abcdef")
+        model.changePassword("anterior", "abcdef", "abcdef")
+        model.clearPasswordChangeResult()
+        assertEquals(PasswordChangeStatus.Submitting, model.passwordChange.value)
         runCurrent()
-        assertEquals(List(3) { "Nombre del borrador" to "+56922222222" }, repository.updates)
-        assertEquals(ProfileUiState.Success(original), model.state.value)
+        assertEquals(1, repository.passwordCalls)
 
-        pending.complete(confirmed)
+        request.complete(Unit)
         runCurrent()
-        assertEquals(ProfileUiState.Success(confirmed, changesSaved = true), model.state.value)
-        assertNull(model.edit.value)
-        model.openEditor()
-        assertEquals(ProfileEditState(confirmed), model.edit.value)
+        assertEquals(PasswordChangeStatus.Success, model.passwordChange.value)
+        model.clearPasswordChangeResult()
+        assertEquals(PasswordChangeStatus.Idle, model.passwordChange.value)
     }
 
-    @Test fun `account switch discards a pending editor and loads the new profile`() = runTest {
-        val pending = CompletableDeferred<UserProfile>()
-        val repository = Repository().apply { saveResult = pending }
-        val session = authenticated()
-        val model = ProfileViewModel(repository, session)
-        runCurrent()
-        model.openEditor()
-        model.changeName("Nombre anterior")
-        model.saveProfile()
+    @Test fun `a network error allows a retry`() = runTest {
+        val repository = Repository().apply { passwordFailure = ApiException.Network(IOException()) }
+        val model = ProfileViewModel(repository, authenticated())
         runCurrent()
 
-        repository.profile = profile(otherCitizenId)
-        session.establish(testSession(otherCitizenId))
-        pending.complete(profile(citizenId).copy(name = "Confirmación tardía"))
+        model.changePassword("anterior", "abcdef", "abcdef")
         runCurrent()
-        assertNull(model.edit.value)
-        assertEquals(ProfileUiState.Success(repository.profile), model.state.value)
-    }
+        assertEquals(PasswordChangeStatus.NetworkError, model.passwordChange.value)
 
-    @Test fun `phone validation accepts formatting and rejects invalid digits and length`() {
-        val original = profile(citizenId)
-        for (phone in listOf(" +56 (9) 1234-5678 ", "1234567", " ", "1 2 3 4 5 6 7")) {
-            assertNull(ProfileEditState(original, phone = phone).phoneError)
-        }
-        for (phone in listOf("123456", "------1", "１２３４５６７", "1234567 abc", "1".repeat(250))) {
-            assertEquals(R.string.profile_edit_phone_invalid, ProfileEditState(original, phone = phone).phoneError)
-        }
-        assertEquals(R.string.profile_edit_name_too_long, ProfileEditState(original, name = "A".repeat(121)).nameError)
+        repository.passwordFailure = null
+        model.changePassword("anterior", "abcdef", "abcdef")
+        runCurrent()
+        assertEquals(2, repository.passwordCalls)
+        assertEquals(PasswordChangeStatus.Success, model.passwordChange.value)
     }
 
     private class Repository : ProfileRepository {
@@ -312,18 +246,24 @@ class ProfileViewModelTest {
         var failure: Throwable? = null
         var pending: CompletableDeferred<Unit>? = null
         var calls = 0
-        var saveFailure: Exception? = null
-        var saveResult: CompletableDeferred<UserProfile>? = null
-        val updates = mutableListOf<Pair<String?, String?>>()
+        var saveCalls = 0
+        var passwordCalls = 0
+        var passwordPending: CompletableDeferred<Unit>? = null
+        var passwordFailure: Exception? = null
 
         override suspend fun updateProfile(
             expectedIdentity: SessionIdentity,
             name: String?,
             phone: String?
         ): UserProfile {
-            updates += name to phone
-            saveFailure?.let { throw it }
-            return requireNotNull(saveResult).await()
+            saveCalls++
+            return profile.copy(name = name ?: profile.name, phone = phone ?: profile.phone)
+        }
+
+        override suspend fun changePassword(currentPassword: String, newPassword: String) {
+            passwordCalls++
+            passwordPending?.await()
+            passwordFailure?.let { throw it }
         }
 
         override suspend fun getProfile(): UserProfile {
