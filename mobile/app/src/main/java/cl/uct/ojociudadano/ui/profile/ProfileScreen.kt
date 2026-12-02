@@ -30,13 +30,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,13 +79,11 @@ fun ProfileScreen(
             ProfileViewModel.Factory(application.container.profileRepository, sessionManager)
         }
     )
-    val state by model.state.collectAsState()
-    val passwordChange by model.passwordChange.collectAsState()
     val themePreferences = application.container.themePreferences
     val themeMode by themePreferences.mode.collectAsState()
+    val passwordChange by model.passwordChange.collectAsState()
     ProfileContent(
-        state = state,
-        onRetry = model::retry,
+        model = model,
         onLogout = onLogout,
         themeMode = themeMode,
         onThemeModeChange = themePreferences::setMode,
@@ -97,6 +96,45 @@ fun ProfileScreen(
 }
 
 @Composable
+internal fun ProfileContent(
+    model: ProfileViewModel,
+    onLogout: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    passwordChange: PasswordChangeStatus,
+    onChangePassword: (String, String, String) -> Unit,
+    onPasswordChangeResultHandled: () -> Unit
+) {
+    val state by model.state.collectAsState()
+    val edit by model.edit.collectAsState()
+    ProfileContent(
+        state = state,
+        onRetry = model::retry,
+        onLogout = onLogout,
+        themeMode = themeMode,
+        onThemeModeChange = onThemeModeChange,
+        modifier = modifier,
+        onBack = onBack,
+        onEditProfile = model::openEditor,
+        passwordChange = passwordChange,
+        onChangePassword = onChangePassword,
+        onPasswordChangeResultHandled = onPasswordChangeResultHandled
+    )
+    edit?.let { draft ->
+        EditProfileDialog(
+            draft = draft,
+            role = roleLabel(draft.original.roles),
+            onNameChange = model::changeName,
+            onPhoneChange = model::changePhone,
+            onSave = model::saveProfile,
+            onDismiss = model::dismissEditor
+        )
+    }
+}
+
+@Composable
 fun ProfileContent(
     state: ProfileUiState,
     onRetry: () -> Unit,
@@ -105,61 +143,64 @@ fun ProfileContent(
     onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onEditProfile: (() -> Unit)? = null,
     passwordChange: PasswordChangeStatus = PasswordChangeStatus.Idle,
     onChangePassword: (String, String, String) -> Unit = { _, _, _ -> },
     onPasswordChangeResultHandled: () -> Unit = {}
 ) {
     var showChangePassword by remember { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
-    val snackbarScope = rememberCoroutineScope()
-    val passwordConfirmation = stringResource(R.string.change_password_success)
-
+    val scope = rememberCoroutineScope()
+    val successMessage = stringResource(R.string.change_password_success)
     LaunchedEffect(passwordChange) {
         if (passwordChange == PasswordChangeStatus.Success) {
             showChangePassword = false
             onPasswordChangeResultHandled()
-            snackbarScope.launch { snackbarHost.showSnackbar(passwordConfirmation) }
+            scope.launch { snackbarHost.showSnackbar(successMessage) }
         }
     }
-
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.page),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
-        ) {
-            CitizenHeader("Mi perfil", onBack = onBack)
-            when (state) {
-                ProfileUiState.Loading -> ProfileLoading()
-                is ProfileUiState.Error -> ProfileError(state, onRetry)
-                is ProfileUiState.Success -> {
-                    ProfileIdentity(state.profile)
-                    ProfileDetails(state.profile)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.page),
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+    ) {
+        CitizenHeader("Mi perfil", onBack = onBack)
+        when (state) {
+            ProfileUiState.Loading -> ProfileLoading()
+            is ProfileUiState.Error -> ProfileError(state, onRetry)
+            is ProfileUiState.Success -> {
+                ProfileIdentity(state.profile)
+                ProfileDetails(state.profile)
+                if (state.changesSaved) {
+                    CitizenMessage(stringResource(R.string.profile_edit_success))
+                }
+                if (onEditProfile != null) {
+                    OutlinedButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.profile_edit_title))
+                    }
                 }
             }
-            ThemeSettingsCard(themeMode, onThemeModeChange)
-            OutlinedButton(
-                onClick = {
-                    onPasswordChangeResultHandled()
-                    snackbarHost.currentSnackbarData?.dismiss()
-                    showChangePassword = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.change_password_title))
-            }
-            // La acción de sesión no depende de los datos del perfil: se mantiene
-            // disponible incluso mientras la consulta carga o falla.
-            Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-                Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
-            }
         }
-        SnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
+        ThemeSettingsCard(themeMode, onThemeModeChange)
+        OutlinedButton(onClick = onEditProfile ?: {}, enabled = onEditProfile != null, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.profile_edit_title))
+        }
+        OutlinedButton(
+            onClick = { onPasswordChangeResultHandled(); showChangePassword = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.change_password_title)) }
+        // La acción de sesión no depende de los datos del perfil: se mantiene
+        // disponible incluso mientras la consulta carga o falla.
+        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+            Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
+        }
     }
-
+    SnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
+    }
     if (showChangePassword) {
         ChangePasswordDialog(
             status = passwordChange,
@@ -271,7 +312,7 @@ private fun ProfileDetails(profile: UserProfile) {
 }
 
 @Composable
-private fun ProfileDetail(label: String, value: String) {
+internal fun ProfileDetail(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             label,

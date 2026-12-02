@@ -9,6 +9,7 @@ import cl.uct.ojociudadano.data.model.IncidentFilters
 import cl.uct.ojociudadano.data.model.Notification
 import cl.uct.ojociudadano.data.remote.ApiService
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateProfileRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordResponseDto
 import cl.uct.ojociudadano.data.remote.dto.CategoryDto
 import cl.uct.ojociudadano.data.remote.dto.CreateIncidentRequestDto
@@ -577,6 +578,11 @@ class RemoteRepositoryTest {
 
         var lastProfileSession: TokenSnapshot? = null
             private set
+
+        override suspend fun updateMyProfile(
+            request: UpdateProfileRequestDto,
+            expectedSession: TokenSnapshot
+        ): UsuarioDto = sampleUsuarioDto()
 
         override suspend fun updateMyPassword(
             request: UpdatePasswordRequestDto,

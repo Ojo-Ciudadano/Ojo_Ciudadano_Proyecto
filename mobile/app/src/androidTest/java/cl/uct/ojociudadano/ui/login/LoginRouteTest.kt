@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import cl.uct.ojociudadano.data.repository.AuthRepository
 import cl.uct.ojociudadano.data.session.AuthenticatedSession
+import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.data.session.SessionState
 import cl.uct.ojociudadano.data.session.TokenSnapshot
@@ -82,6 +83,10 @@ class LoginRouteTest {
 
         override suspend fun establish(session: AuthenticatedSession): SessionState.Authenticated {
             return SessionState.Authenticated(session).also { _state.value = it }
+        }
+
+        override suspend fun updatePersonalData(expectedIdentity: SessionIdentity, name: String, phone: String?) {
+            error("Profile editing is not exercised by this test")
         }
 
         override suspend fun logout() {

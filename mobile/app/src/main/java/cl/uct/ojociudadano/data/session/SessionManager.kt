@@ -18,6 +18,9 @@ interface SessionManager : TokenProvider {
     /** Persists a successful login before exposing it as authenticated. */
     suspend fun establish(session: AuthenticatedSession): SessionState.Authenticated
 
+    /** Applies server-confirmed profile data to the same authenticated session. */
+    suspend fun updatePersonalData(expectedIdentity: SessionIdentity, name: String, phone: String?)
+
     /** Clears persistent data and immediately exposes an unauthenticated state. */
     suspend fun logout()
 
@@ -98,6 +101,23 @@ class DefaultSessionManager(
                 sessionStorage.save(session)
                 sessionGeneration += 1
                 SessionState.Authenticated(session).also { _state.value = it }
+            }
+        }
+    }
+
+    override suspend fun updatePersonalData(
+        expectedIdentity: SessionIdentity,
+        name: String,
+        phone: String?
+    ) {
+        withContext(ioDispatcher) {
+            synchronized(stateLock) {
+                if (requireIdentity() != expectedIdentity) throw SessionRequiredException()
+
+                val current = (_state.value as SessionState.Authenticated).session
+                val updated = current.copy(name = name, phone = phone)
+                sessionStorage.save(updated)
+                _state.value = SessionState.Authenticated(updated)
             }
         }
     }

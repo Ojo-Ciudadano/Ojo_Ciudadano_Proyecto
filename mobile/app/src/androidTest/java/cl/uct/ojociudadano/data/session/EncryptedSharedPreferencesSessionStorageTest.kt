@@ -3,6 +3,7 @@ package cl.uct.ojociudadano.data.session
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import cl.uct.ojociudadano.data.remote.RetrofitClient
 import java.util.Base64
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -89,6 +90,24 @@ class EncryptedSharedPreferencesSessionStorageTest {
     }
 
     @Test
+    fun updatedNameAndPhoneSurviveEncryptedRestoreWithoutChangingIdentity() = runBlocking {
+        val manager = DefaultSessionManager(storage)
+        val original = validSession.copy(userId = "b0000000-0000-4000-8000-000000000002")
+        manager.establish(original)
+        val identity = manager.requireIdentity()
+
+        manager.updatePersonalData(identity, "Nombre confirmado", "+56998765432")
+        assertTrue(manager.requireIdentity() == identity)
+
+        val restored = DefaultSessionManager(EncryptedSharedPreferencesSessionStorage(context)).restore()
+            as SessionState.Authenticated
+        assertTrue(restored.session == original.copy(name = "Nombre confirmado", phone = "+56998765432"))
+
+        manager.updatePersonalData(identity, "Nombre confirmado", null)
+        assertNull(EncryptedSharedPreferencesSessionStorage(context).currentSession()?.phone)
+    }
+
+    @Test
     fun changingAccountAndLogoutRemovePreviousEncryptedRoles() = runBlocking {
         val manager = DefaultSessionManager(storage)
         manager.establish(validSession.copy(roles = listOf("ADMIN")))
@@ -108,6 +127,7 @@ class EncryptedSharedPreferencesSessionStorageTest {
         val restored = EncryptedSharedPreferencesSessionStorage(context).currentSession()
         assertEquals(validSession.userId, restored?.userId)
         assertEquals(SessionRoles.Known(setOf(UserRole.ADMIN)), restored?.roleState)
+        assertNull(restored?.phone)
     }
 
     @Test
@@ -130,7 +150,7 @@ class EncryptedSharedPreferencesSessionStorageTest {
         storage.save(validSession) // Ensure the existing key has been generated.
         val json = JSONObject()
             .put("schemaVersion", 1)
-            .put("environmentBaseUrl", "https://ojociudadano.dev.censei.cl/")
+            .put("environmentBaseUrl", RetrofitClient.normalizeBaseUrl(RetrofitClient.DEFAULT_BASE_URL))
             .put("accessToken", validSession.accessToken)
             .put("tokenType", "Bearer")
             .put("userId", validSession.userId)

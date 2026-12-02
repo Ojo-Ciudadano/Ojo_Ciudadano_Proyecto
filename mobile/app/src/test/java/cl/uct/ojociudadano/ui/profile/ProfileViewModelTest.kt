@@ -4,6 +4,7 @@ import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.ProfileRepository
 import cl.uct.ojociudadano.data.session.DefaultSessionManager
+import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.TestSessionStorage
 import cl.uct.ojociudadano.data.session.testSession
@@ -208,6 +209,7 @@ class ProfileViewModelTest {
         val request = CompletableDeferred<Unit>()
         val repository = Repository().apply { passwordPending = request }
         val model = ProfileViewModel(repository, authenticated())
+        runCurrent()
 
         model.changePassword("anterior", "abcdef", "abcdef")
         model.changePassword("anterior", "abcdef", "abcdef")
@@ -226,6 +228,7 @@ class ProfileViewModelTest {
     @Test fun `a network error allows a retry`() = runTest {
         val repository = Repository().apply { passwordFailure = ApiException.Network(IOException()) }
         val model = ProfileViewModel(repository, authenticated())
+        runCurrent()
 
         model.changePassword("anterior", "abcdef", "abcdef")
         runCurrent()
@@ -243,9 +246,19 @@ class ProfileViewModelTest {
         var failure: Throwable? = null
         var pending: CompletableDeferred<Unit>? = null
         var calls = 0
+        var saveCalls = 0
         var passwordCalls = 0
         var passwordPending: CompletableDeferred<Unit>? = null
         var passwordFailure: Exception? = null
+
+        override suspend fun updateProfile(
+            expectedIdentity: SessionIdentity,
+            name: String?,
+            phone: String?
+        ): UserProfile {
+            saveCalls++
+            return profile.copy(name = name ?: profile.name, phone = phone ?: profile.phone)
+        }
 
         override suspend fun changePassword(currentPassword: String, newPassword: String) {
             passwordCalls++

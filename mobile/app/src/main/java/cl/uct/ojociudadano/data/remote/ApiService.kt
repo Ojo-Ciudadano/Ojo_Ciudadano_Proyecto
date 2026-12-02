@@ -31,6 +31,7 @@ import cl.uct.ojociudadano.data.remote.dto.HistorialEstadoDto
 import cl.uct.ojociudadano.data.remote.dto.AsignacionDto
 import cl.uct.ojociudadano.data.remote.dto.AssignResponsibleRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePriorityRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateProfileRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordResponseDto
 import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleRequestDto
@@ -152,6 +153,12 @@ interface ApiService {
     @GET("api/v1/usuarios/me")
     suspend fun getMyProfile(
         @Tag expectedSession: TokenSnapshot? = null
+    ): UsuarioDto
+
+    @PATCH("api/v1/usuarios/me")
+    suspend fun updateMyProfile(
+        @Body request: UpdateProfileRequestDto,
+        @Tag expectedSession: TokenSnapshot
     ): UsuarioDto
 
     @PATCH("api/v1/usuarios/me/password")
