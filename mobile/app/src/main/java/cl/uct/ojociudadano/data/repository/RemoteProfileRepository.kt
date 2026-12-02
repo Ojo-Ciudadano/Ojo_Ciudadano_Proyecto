@@ -1,15 +1,17 @@
 package cl.uct.ojociudadano.data.repository
 
 import cl.uct.ojociudadano.data.mapper.toProfile
+import cl.uct.ojociudadano.data.media.AvatarMultipartFactory
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.ApiService
-import cl.uct.ojociudadano.data.remote.dto.UpdateProfileRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordRequestDto
+import cl.uct.ojociudadano.data.remote.dto.UpdateProfileRequestDto
 import cl.uct.ojociudadano.data.remote.error.executeApiCall
 import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.requireIdentity
+import java.io.File
 
 /**
  * Consulta `/api/v1/usuarios/me` con el token de la sesión vigente.
@@ -49,6 +51,19 @@ class RemoteProfileRepository(
             )
         }
     }
+
+    override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+        withCurrentIdentity { identity ->
+            val part = AvatarMultipartFactory.create(file, mimeType)
+            val uploadResponse = apiService.uploadMyAvatar(
+                avatar = part,
+                expectedSession = identity.token
+            )
+            val refreshedProfile = apiService.getMyProfile(expectedSession = identity.token).toProfile()
+            refreshedProfile.copy(
+                avatarUrl = refreshedProfile.avatarUrl ?: uploadResponse.avatar.takeIf { it.isNotBlank() }
+            )
+        }
 
     private suspend fun <T> withCurrentIdentity(block: suspend (SessionIdentity) -> T): T {
         val identity = sessionManager.requireIdentity()

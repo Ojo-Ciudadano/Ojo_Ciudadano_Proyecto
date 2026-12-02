@@ -26,14 +26,19 @@ const perfilBase = {
 
 let contenedor: HTMLDivElement
 let raiz: Root
+let syncUserProfileMock: ReturnType<typeof vi.fn>
+let showNotificationMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  syncUserProfileMock = vi.fn()
+  showNotificationMock = vi.fn()
+
   vi.mocked(useAuth).mockReturnValue({
-    refreshProfile: vi.fn().mockResolvedValue(undefined),
+    syncUserProfile: syncUserProfileMock,
   } as never)
 
   vi.mocked(useNotification).mockReturnValue({
-    showNotification: vi.fn(),
+    showNotification: showNotificationMock,
   } as never)
 
   contenedor = document.createElement('div')
@@ -108,6 +113,16 @@ describe('PerfilPage - Issue #335', () => {
       nombre: 'Ana Nueva',
       telefono: '+56 9 1111 2222',
     })
+    expect(syncUserProfileMock).toHaveBeenCalledWith({
+      ...perfilBase,
+      nombre: 'Ana Nueva',
+      telefono: '+56 9 1111 2222',
+    })
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      'Tu perfil se actualizó correctamente.',
+      'success',
+    )
+    expect(contenedor.querySelector('[role="alert"]')).toBeNull()
     expect(campo('perfil-nombre').value).toBe('Ana Nueva')
     expect(campo('perfil-telefono').value).toBe('+56 9 1111 2222')
     expect(campo('perfil-rol').value).toBe('Ciudadano')

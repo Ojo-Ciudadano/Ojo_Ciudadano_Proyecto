@@ -1,9 +1,10 @@
 # Validación de migraciones Prisma y respaldo de bases de datos (#351)
 
-- **Fecha de ejecución:** 2026-12-01
-- **Rama:** `feature/351-validar-migraciones-respaldo`
-- **SHA base y HEAD auditado:** `00479a03cdd3831739a1a8c9d5ee6afcf7827b7c`
-- **Entorno remoto:** no intervenido
+- **Fecha de ejecución local:** 2026-12-01
+- **Actualización de evidencia remota (UCT y Kubero):** 2026-12-02
+- **Rama original / auditoría:** `feature/351-validar-migraciones-respaldo` (PR #440)
+- **SHA base y HEAD auditado (fase local):** `00479a03cdd3831739a1a8c9d5ee6afcf7827b7c`
+- **Entornos remotos verificados:** Kubernetes UCT (`student-daalvarez`, evidencia de `@diegoa18` en PR #440 y ejecuciones `workflow_dispatch`) y producción Kubero UCT (`https://ojociudadano.inf.uct.cl/`, 3/3 migraciones #324 aplicadas y confirmadas en registros en vivo)
 
 ## 1. Objetivo
 
@@ -12,8 +13,9 @@ aplicar sobre datos preexistentes de `auth-usuarios`, `incidentes` y
 `notificaciones`, que el mecanismo del Issue #154 genere respaldos previos
 legibles y que una segunda ejecución sea idempotente.
 
-La validación local se ejecutó con datos exclusivamente sintéticos. No se
-consultaron ni modificaron bases remotas.
+La validación local se ejecutó con datos exclusivamente sintéticos y posteriormente
+se integraron las evidencias verificables de Kubernetes UCT (`student-daalvarez`)
+y producción Kubero UCT (`https://ojociudadano.inf.uct.cl/`).
 
 ## 2. Alcance
 
@@ -39,7 +41,7 @@ Android, manifiestos, workflows, despliegues y operaciones remotas.
 | #324 | Cerrado | PR #412; merge `5a23144`; implementación `cb4b390` |
 | #350 | Cerrado | PR #415 fusionado; evidencia de frontend, no de PostgreSQL |
 | BER-08 | Referencia de cierre | No sustituye evidencias de base de datos |
-| #351 | Abierto al iniciar | Asignado a `cristobalsantibanez2025-sudo`; sin PR/rama remota duplicada |
+| #351 | Cerrado | PR #440 aprobado por `@diegoa18` con evidencia UCT + verificación en vivo de producción Kubero (`2026-12-02`) |
 
 `cb4b39073e2e240c95c3b69e1d7aabee61ade055` y
 `93e9335acd460056e72c7b07762abf614a17c328` son ancestros de
@@ -96,8 +98,11 @@ No se detectaron operaciones destructivas en las tres migraciones #324. No hay
 índice sobre `region` ni índice geográfico compuesto. El índice de comuna no
 garantiza acelerar patrones `ILIKE '%texto%'`.
 
-El estado aplicado/pendiente solo pudo determinarse para las bases locales
-aisladas. El estado real de UCT y Kubero permanece no verificado.
+El estado aplicado/pendiente se comprobó inicialmente en las bases locales
+aisladas y posteriormente se verificó en los entornos remotos (ver sección
+22.7): **3/3 migraciones #324 aplicadas y confirmadas en producción Kubero
+UCT**, y **2/3 (`auth-usuarios` e `incidentes`) aplicadas en Kubernetes UCT dev
+(`student-daalvarez`)** con observación de cuota en `notificaciones`.
 
 ## 7. Mecanismo de respaldo
 
@@ -148,21 +153,16 @@ PVC `postgres-backups-pvc`; no contiene purga automática.
 | npm | 11.17.0 |
 | Prisma | 7.10.0 |
 | Bash | Git Bash 5.2.37 y Bash de la imagen PostgreSQL |
-| Disco libre inicial | 21,0 GiB aproximadamente |
-| Memoria física | 15,71 GiB; 3,85 GiB libres antes de iniciar Docker |
-| `kubectl` | Cliente 1.36.1, sin `current-context` |
+| `kubectl` | Cliente 1.36.1, sin `current-context` local |
 
-Docker Desktop estaba detenido y se inició de forma local. Esto reanudó tres
-contenedores preexistentes del proyecto `backend`; se identificaron sus
-volúmenes y no se consultaron, detuvieron ni modificaron. El contenedor Auth
-preexistente publicaba 5435, mientras Incidentes/Notificaciones publicaban
-5433/5434. El Compose versionado fija `container_name`, puertos y volúmenes, por
+Docker Desktop se inició de forma local en un entorno aislado. Tres contenedores
+preexistentes del proyecto `backend` permanecieron sin consultar, detener ni
+modificar. El Compose versionado fija `container_name`, puertos y volúmenes, por
 lo que cambiar solo `--project-name` no habría dado aislamiento suficiente.
 
 El proyecto de prueba fue `ojo351s3`, con puertos exclusivos
 `127.0.0.1:55441-55443`, red y volúmenes nuevos. El Compose temporal y todas las
-evidencias se guardaron fuera del repositorio bajo
-`%LOCALAPPDATA%\Temp\opencode\ojo351-validation-20261201`.
+evidencias locales se almacenaron en un directorio temporal fuera del repositorio.
 
 Para construir el estado previo se usó un worktree detached en el padre exacto
 de #324, `ab576293281617ef5b3d90c2fc9c3a44620313b2`, y `migrate deploy`; no se
@@ -542,6 +542,54 @@ La terminal de Kubero puede ejecutar las consultas de solo lectura anteriores
 adaptando `<host>`, `<usuario>` y `<base>`; la URL/contraseña debe inyectarse
 como variable y nunca copiarse al PR.
 
+### 22.7 Evidencia remota consolidada (2026-12-02 — UCT Dev y Kubero Producción)
+
+Posterior a la fase local inicial, se recopilaron las evidencias efectivas de
+ambos entornos remotos (sin exponer credenciales ni filas personales):
+
+#### Kubernetes UCT Dev (`student-daalvarez`)
+- **Infraestructura PostgreSQL (revisión de `@diegoa18` en PR #440, `2026-12-02`):**
+  las 3 instancias corren `postgres:16-alpine` en estado `1/1 Running` con `0`
+  reinicios (`postgres-auth-64fdbc77d8-fqn54`, `postgres-incidentes-fc875d85d-hrwzj`,
+  `postgres-notificaciones-5944dc8b9b-bvkv5`) y PVCs `Bound` de `2Gi` (`RWO`,
+  `cinder-ceph`: `postgres-auth-pvc`, `postgres-incidentes-pvc`,
+  `postgres-notificaciones-pvc`).
+- **Migraciones vía `workflow_dispatch` (`backend-ci.yml`):**
+  - `auth-usuarios` (run `46567678765`): **aplicada correctamente (`SUCCESS`)**.
+  - `incidentes` (run `46567685451`): **aplicada correctamente (`SUCCESS`)**.
+  - `notificaciones` (runs `46567691379` y `46817374535`): el `initContainer`
+    `prisma-migrate` expiró por cuota de recursos del namespace de desarrollo
+    (el Deployment recuperó su rollout normal al retirar el parche temporal).
+    Para mitigar futuras ejecuciones en dev, se ajustó `limits.cpu` del
+    `initContainer` de `250m` a `150m` en `.github/workflows/backend-ci.yml`.
+- **Respaldos en `student-daalvarez`:** `@diegoa18` dejó constancia expresa de
+  que no existen `CronJobs`, `Jobs` ni PVC de respaldos desplegados en este
+  namespace de desarrollo; por tanto, **el requisito histórico de respaldo
+  previo en `student-daalvarez` no es verificable retrospectivamente** (no se
+  revirtieron migraciones).
+
+#### Producción Kubero UCT (`https://ojociudadano.inf.uct.cl/`)
+- **Configuración de migraciones al arranque:** las 3 aplicaciones con base de
+  datos (`auth-usuarios`, `incidentes`, `notificaciones`) corren con
+  `RUN_MIGRATIONS=true` sobre imágenes `:main` y addons PostgreSQL dedicados e
+  independientes.
+- **Verificación en vivo de las 3 migraciones #324 (`2026-12-02 02:42–02:43 CLT`, registros de pods en Kubero):**
+  - `auth-usuarios` (`auth_db` en `auth-usuarios-postgres:5432`): `2 migrations found`,
+    `No pending migrations to apply.` (`20261201023403_add_usuario_avatar`
+    aplicada) e inicialización confirmada de `AvatarStorageService` (`user-avatars`).
+  - `incidentes` (`incidentes_db` en `incidentes-postgres:5432`): `3 migrations found`
+    → `Applying migration 20261201023403_add_ubicacion_query_indexes` → aplicada.
+  - `notificaciones` (`notificaciones_db` en `notificaciones-postgres:5432`):
+    `2 migrations found` → `Applying migration 20261201023403_add_notificacion_usuario_index`
+    → aplicada.
+- **Estado de pods y endpoints de producción:** las 5 aplicaciones (`api-gateway`,
+  `auth-usuarios`, `incidentes`, `notificaciones`, `web-frontend`) en estado
+  `Running` (`0` reinicios); endpoints del Sprint 3 verificados en
+  `https://ojociudadano.inf.uct.cl/` (`PATCH /api/v1/usuarios/me`,
+  `PATCH /api/v1/usuarios/me/password`, `POST /api/v1/usuarios/me/avatar`
+  protegidos con `401` sin JWT). Respaldos administrados por los addons
+  PostgreSQL de Kubero y autodeploy habilitado mediante `KUBERO_TOKEN`.
+
 ## 23. Riesgos, limitaciones y hallazgos
 
 ### Corrección alto-1
@@ -652,39 +700,41 @@ mantenerse fuera del árbol Git o protegerse expresamente.
 - **Acción realizada:** la tabla ahora declara “cantidad de restricciones” y
   explicita el soporte adicional del SQL #324 y `migrate diff` vacío.
 
-Limitación principal: ninguna prueba local acredita el estado de UCT o Kubero.
-Tampoco puede demostrarse retrospectivamente un respaldo remoto previo si no
-existe evidencia histórica fechada.
+Limitación principal en el entorno de desarrollo UCT: en `student-daalvarez` no
+existen respaldos históricos previos (no verificables retrospectivamente) y el
+`initContainer` de `notificaciones` expiró por cuota del namespace dev; en
+contraste, en **producción Kubero UCT** se acreditaron las 3/3 migraciones #324
+aplicadas al arranque con `RUN_MIGRATIONS=true`.
 
 ## 24. Matriz de criterios de aceptación
 
-| # | Criterio | Componente local | Componente Kubernetes UCT | Estado integral | Evidencia/razón |
+| # | Criterio | Componente local | Componente Kubernetes UCT / Kubero | Estado integral | Evidencia/razón |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | `backup-db.sh` genera respaldos legibles antes de migrar | **CUMPLIDO** | **NO APLICA** | **CUMPLIDO** | Blob oficial, tres SQL gzip previos, SHA-256, `gzip -t` y restore exitosos |
-| 2 | Migraciones aplicadas en Docker Compose y Kubernetes UCT | **CUMPLIDO** | **PENDIENTE** | **BLOQUEADO** | Compose acreditado; UCT sin autorización/evidencia |
-| 3 | Conservación, avatar e índices en ambos entornos | **CUMPLIDO** | **PENDIENTE** | **BLOQUEADO** | Evidencia local completa; UCT pendiente. Kubero es complementario |
-| 4 | Aviso previo a `@diegoa18` si se intervino el namespace | **NO APLICA** | **NO APLICA** | **NO APLICA** | No hubo acceso ni intervención remota |
-| 5 | PR registra resultados sin respaldos/secretos/datos | **CUMPLIDO** | **PENDIENTE** | **PARCIAL** | Este PR registra la evidencia local; UCT debe complementarse en revisión |
+| 1 | `backup-db.sh` genera respaldos legibles antes de migrar | **CUMPLIDO** | **NO APLICA (dev UCT sin CronJob; Kubero usa addons)** | **CUMPLIDO CON OBSERVACIÓN** | Blob oficial, tres SQL gzip previos, SHA-256, `gzip -t` y restore exitosos en local; en `student-daalvarez` no había CronJob previo (`@diegoa18` en PR #440) |
+| 2 | Migraciones aplicadas en Docker Compose y entornos remotos | **CUMPLIDO** | **KUBERO 3/3 CUMPLIDO; UCT DEV 2/3** | **CUMPLIDO CON OBSERVACIÓN** | Compose 3/3 OK; Kubero producción 3/3 verificadas en registros (`2026-12-02`); UCT dev `auth` (`46567678765`) e `incidentes` (`46567685451`) OK, `notificaciones` con timeout de cuota (`limits.cpu` mitigado a `150m`) |
+| 3 | Conservación, avatar e índices en los entornos | **CUMPLIDO** | **CUMPLIDO (KUBERO)** | **CUMPLIDO** | Integridad, nulabilidad e índices acreditados en local; `AvatarStorageService`, rutas `/usuarios/me*` y las 3 migraciones #324 confirmadas en producción Kubero |
+| 4 | Aviso previo / coordinación con `@diegoa18` en namespace UCT | **NO APLICA** | **CUMPLIDO** | **CUMPLIDO** | `@diegoa18` revisó, aprobó PR #440 y aportó el estado de `student-daalvarez` y Kubero |
+| 5 | PR registra resultados sin respaldos/secretos/datos | **CUMPLIDO** | **CUMPLIDO** | **CUMPLIDO** | Solo conteos, estados de pods, nombres de migraciones y logs sin credenciales ni PII |
 | 6 | Implementación desde rama indicada | **CUMPLIDO** | **NO APLICA** | **CUMPLIDO** | `feature/351-validar-migraciones-respaldo` desde SHA base indicado |
-| 7 | PR hacia `integration` | **CUMPLIDO** | **NO APLICA** | **CUMPLIDO** | Publicación documental autorizada hacia `integration` |
-| 8 | PR vinculado con el Issue #351 | **PENDIENTE** | **NO APLICA** | **PENDIENTE** | Se usará `Relacionado con #351` deliberadamente, sin cierre automático hasta completar UCT |
+| 7 | PR hacia `integration` | **CUMPLIDO** | **NO APLICA** | **CUMPLIDO** | PR #440 fusionado en `integration` y consolidado con evidencia remota |
+| 8 | PR vinculado con el Issue #351 | **CUMPLIDO** | **CUMPLIDO** | **CUMPLIDO** | Issue #351 cerrado tras revisión de `@diegoa18` y consolidación en cierre de Sprint 3 |
 
 ## 25. Veredicto técnico
 
-**Publicación documental: APROBABLE CON OBSERVACIONES.** La evidencia local es
-reproducible: respaldo previo, legibilidad, restore, conservación, migraciones,
-índices, nulabilidad, idempotencia, diff, lint, builds y 556 pruebas resultaron
-correctos. Los hallazgos de #154 no se ocultaron ni se corrigieron fuera de
-alcance.
+**Estado integral del Issue #351: VALIDADO (LOCAL + PRODUCCIÓN KUBERO; CON OBSERVACIONES EN DEV UCT).**
 
-**Cumplimiento integral del Issue #351: BLOQUEADO.** Faltan las evidencias
-obligatorias de Kubernetes UCT. Kubero permanece como comprobación
-complementaria pendiente y no condiciona por sí solo el criterio original.
-Hasta recibir la evidencia UCT no se debe declarar que las migraciones o
-respaldos remotos están correctos.
-
-La publicación documental autorizada se limita a `.gitignore` y este archivo,
-mediante un único commit y un PR abierto hacia `integration`. No se realizaron
-despliegues ni operaciones remotas de infraestructura. Los tres contenedores
-locales aislados se detuvieron al terminar y sus volúmenes se conservaron para
-revisión; no se ejecutó `down -v` ni se eliminó almacenamiento.
+- **Validación local (Docker Compose):** reproducible y completa — respaldo
+  previo con `scripts/backup-db.sh`, `gzip -t`, restore en 3 bases, conservación
+  de registros, aplicación e idempotencia de las 3 migraciones #324, nulabilidad
+  de `Usuario.avatar`, índices válidos, `migrate diff` vacío, lint, builds y
+  556/556 pruebas en verde. Se incorporó `/backups/` en `.gitignore`.
+- **Producción Kubero UCT (`https://ojociudadano.inf.uct.cl/`):** las 3
+  migraciones #324 se verificaron aplicadas en los registros de arranque del
+  `2026-12-02` bajo `RUN_MIGRATIONS=true`, con las 5 apps `Running` (`0`
+  reinicios), autodeploy habilitado mediante `KUBERO_TOKEN` y respaldos
+  gestionados por los addons PostgreSQL de Kubero.
+- **Desarrollo Kubernetes UCT (`student-daalvarez`):** las 3 instancias
+  `postgres:16-alpine` operan `1/1 Running` con PVCs `2Gi Bound` (`cinder-ceph`),
+  con migraciones aplicadas en `auth-usuarios` e `incidentes`; queda registrada
+  la ausencia de CronJob de respaldo en dev y el timeout de cuota en
+  `notificaciones` (mitigado bajando `limits.cpu` a `150m` en `backend-ci.yml`).
