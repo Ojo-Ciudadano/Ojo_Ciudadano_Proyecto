@@ -1,11 +1,11 @@
 # Plan de Pruebas Web por Rol y Matriz de Permisos — Sprint 3 (base Sprint 2)
 
 **Proyecto:** Ojo Ciudadano<br>
-**Versión:** 1.5.0 — Sprint 3<br>
-**Fecha:** 1 de diciembre de 2026<br>
+**Versión:** 1.6.0 — Sprint 3<br>
+**Fecha:** 2 de diciembre de 2026<br>
 **Responsable:** Bernardo Sandoval<br>
 **Tarea / Issue:** #354 — Diseñar y ejecutar el plan de QA de la interfaz web del Sprint 3 (base: #155)
-**Estado del documento:** CP-WEB-10 actualizado con evidencia persistente; CP-NEG-05 queda parcial hasta incorporar una captura propia del formulario completo con GPS denegado.
+**Estado del documento:** Matriz de rutas y pendientes alineados con `App.tsx`, `navigation.ts` y las evidencias de Sprint 3.
 
 ---
 
@@ -19,6 +19,7 @@
 | `1.3.0` | 2026-12-01 | Bernardo Sandoval | Ejecución manual con cuentas Ciudadano y Administrador; resultados y capturas persistentes por caso. |
 | `1.4.0` | 2026-12-01 | Bernardo Sandoval | Evidencia adicional y cierre de CP-WEB-10 y CP-NEG-05; identidad de la cuenta Ciudadano confirmada. |
 | `1.5.0` | 2026-12-01 | Bernardo Sandoval | Revisión de evidencias; CP-NEG-05 vuelve a parcial por falta de una captura del formulario completo con GPS denegado; se identifican ambas cuentas ciudadanas en CP-WEB-10. |
+| `1.6.0` | 2026-12-02 | Revisión de cierre Sprint 3 | Alineación de la matriz de rutas 2.1 con `App.tsx`/`navigation.ts`, actualización de paso 1 de `CP-WEB-14`, cierre de FRN-05 en sección 8 y aclaración de capturas `CP-WEB-12`/`CP-WEB-13`. |
 
 ---
 
@@ -62,19 +63,21 @@ En la arquitectura de **Ojo Ciudadano**, la seguridad se evalúa en dos capas in
 
 ### 2.1 Matriz de Acceso a Rutas Web (Frontend)
 
-> Las rutas de esta tabla deben contrastarse con la configuración real del router (`config/navigation` y `App.tsx`) antes de la campaña de pruebas (ver sección 8).
+> Matriz contrastada con `web/frontend/src/App.tsx` y `web/frontend/src/config/navigation.ts` (Sprint 3).
 
 | Ruta Web | Vista / Funcionalidad | Sin Sesión (Anónimo) | Rol `CIUDADANO` | Rol `ADMIN` | Rol Desconocido / Sin Rol (#130) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `/login` | Inicio de sesión | Permitido (Renderiza `LoginPage`) | Redirige a la ruta inicial del rol (`getInitialRouteForRoles`, #130) | Redirige a la ruta inicial del rol (`getInitialRouteForRoles`, #130) | Limpia sesión y permanece en `/login` |
-| `/` | Inicio / Feed general de incidentes | Redirige a `/login` (`ProtectedRoute`) | Permitido | Permitido | Limpia sesión y redirige a `/login` |
-| `/incidentes` | Consulta y filtrado de reportes | Redirige a `/login` | Permitido (Consulta general y "Mis reportes") | Permitido (Vista de gestión completa) | Limpia sesión y redirige a `/login` |
-| `/incidentes/nuevo` | Formulario de creación de reporte | Redirige a `/login` | Permitido | Permitido | Limpia sesión y redirige a `/login` |
-| `/incidentes/:id` | Detalle de incidente e historial | Redirige a `/login` | Permitido (Solo lectura de detalle público/propio) | Permitido (Incluye controles de estado, prioridad y asignación) | Limpia sesión y redirige a `/login` |
-| `/mapa` | Mapa territorial georreferenciado | Redirige a `/login` | Permitido | Permitido | Limpia sesión y redirige a `/login` |
+| `/login` | Inicio de sesión | Permitido (`LoginPage`) | Redirige a `/` (`getInitialRouteForRoles`) | Redirige a `/dashboard` (`getInitialRouteForRoles`) | Limpia sesión y permanece en `/login` |
+| `/registro` | Registro público ciudadano | Permitido (`RegisterPage`) | Redirige a `/` | Redirige a `/dashboard` | Limpia sesión y permanece en `/registro` |
+| `/` | Inicio / Feed ciudadano con filtros | Redirige a `/login` (`ProtectedRoute`) | Permitido (`HomePage`) | Redirige a `/dashboard` (`RoleGuard`) | Limpia sesión y redirige a `/login` |
+| `/reportes/nuevo` | Formulario de creación de reporte | Redirige a `/login` | Permitido (`NuevoIncidentePage`) | **Bloqueado por Guard** (Redirige a `/dashboard`) | Limpia sesión y redirige a `/login` |
+| `/dashboard` | Inicio / Panel administrativo | Redirige a `/login` | **Bloqueado por Guard** (Redirige a `/`) | Permitido (`DashboardPage`) | Limpia sesión y redirige a `/login` |
+| `/incidentes` | Gestión administrativa de incidentes | Redirige a `/login` | **Bloqueado por Guard** (Redirige a `/`) | Permitido (`IncidentesPage`) | Limpia sesión y redirige a `/login` |
+| `/incidentes/:id` | Detalle de incidente e historial | Redirige a `/login` | Permitido (Solo lectura y visor de evidencias) | Permitido (Incluye estado, prioridad y asignación) | Limpia sesión y redirige a `/login` |
+| `/mapa` | Mapa territorial georreferenciado | Redirige a `/login` | Permitido (`IncidentMapPage`) | Permitido (`IncidentMapPage`) | Limpia sesión y redirige a `/login` |
 | `/notificaciones` | Bandeja de notificaciones propias | Redirige a `/login` | Permitido (Solo notificaciones propias) | Permitido (Solo notificaciones propias) | Limpia sesión y redirige a `/login` |
-| `/perfil` | Perfil del usuario autenticado | Redirige a `/login` | Permitido (Datos propios) | Permitido (Datos propios) | Limpia sesión y redirige a `/login` |
-| `/admin` / `/admin/usuarios` | Panel de administración y gestión de roles | Redirige a `/login` | **Bloqueado por Guard de Rol** (Redirige o muestra acceso denegado sin cerrar sesión) | Permitido | Limpia sesión y redirige a `/login` |
+| `/perfil` | Perfil y contraseña del usuario | Redirige a `/login` | Permitido (`PerfilPage`) | Permitido (`PerfilPage`) | Limpia sesión y redirige a `/login` |
+| `/usuarios` y `/admin` | Gestión de usuarios, roles y reglas | Redirige a `/login` | **Bloqueado por Guard** (Redirige a `/` sin cerrar sesión) | Permitido (`UsuariosPage` / `DashboardPage`) | Limpia sesión y redirige a `/login` |
 
 ---
 
@@ -363,7 +366,7 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 - **Issue vinculada:** #345
 - **Precondiciones:** Sesión ADMIN activa; conjunto de usuarios de prueba que ocupe al menos dos páginas, incluya varios roles y un usuario secundario `CIUDADANO` que no sea la cuenta en sesión.
 - **Pasos:**
-  1. Abrir **Administración → Usuarios** y comprobar el listado y los controles de paginación.
+  1. Abrir **Usuarios** desde el menú principal (`/usuarios`) y comprobar el listado y los controles de paginación.
   2. Buscar un usuario identificable en la primera página y repetir la búsqueda desde otra página.
   3. Filtrar por rol y navegar entre páginas; comprobar que búsqueda y filtro se conservan o se reinician de forma explícita y consistente.
   4. Iniciar un cambio de rol para un usuario secundario y cancelar en el diálogo de confirmación; comprobar que no cambia.
@@ -543,12 +546,12 @@ Cuando un caso resulte **`REPROBADO`**, se documentará en el informe de pruebas
 
 Esta sección conserva verificaciones del plan base de Sprint 2. No sustituye ni invalida los resultados de ejecución Sprint 3 registrados en la sección 9.
 
-1. **`PATCH /notificaciones/:id/leida` (M-20, CP-WEB-09):** resuelto en #327. El contrato individual y el masivo (`PATCH /notificaciones/leidas`) están documentados en `docs/API_NOTIFICACIONES_LEIDAS.md` y expuestos en Swagger. Queda pendiente solo conectar los controles de lectura en la vista Web (FRN-05, fuera de alcance de #327).
+1. **`PATCH /notificaciones/:id/leida` (M-20, CP-WEB-09):** resuelto en #327 (API individual y masiva `PATCH /notificaciones/leidas`, documentada en `docs/API_NOTIFICACIONES_LEIDAS.md` y Swagger) y conectado en la vista Web `/notificaciones` en #329 (PR #414), verificado en `CP-WEB-13` (sección 9).
 2. **Autoría en `POST /incidentes` (M-12, CP-NEG-07):** confirmar si `usuarioReportaId` se toma del token o del cuerpo de la solicitud. Si proviene del cuerpo, registrar un defecto `Crítica`.
 3. **Autenticación en evidencias (M-17, M-18, M-21, M-22):** confirmar que #86 exige token JWT; de lo contrario, ajustar la columna "Sin Sesión".
 4. **Resultados por definir:** `#120` (M-16, visibilidad del historial para `CIUDADANO`), `#122` (M-05 y CP-NEG-03; confirmar además si la regla de auto-degradación forma parte de la Issue) y `#123` (M-15 y CP-NEG-04).
 5. **Dependencias de implementación:** `#117` (endpoint de estado) para M-13, CP-NEG-01 y CP-NEG-02; fusión de `#150` para citar su archivo de pruebas.
-6. **Rutas Web (sección 2.1):** contrastar con `config/navigation` y `App.tsx`.
+6. **Rutas Web (sección 2.1):** contrastadas y alineadas con `src/App.tsx` y `src/config/navigation.ts` en la versión `1.6.0`.
 
 ---
 
@@ -572,8 +575,8 @@ Esta sección conserva verificaciones del plan base de Sprint 2. No sustituye ni
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `CP-WEB-10` | `CIUDADANO` (Demo Uno y Demo Tres; `ciudadano.demo3@ojociudadano.cl` confirmado para Demo Tres) | `APROBADO` | Ejecución inicial: Chrome `150.0.7871.250` / Electron `43.8.10`; continuación: Chrome `158.0.8127.89` (64 bits), Windows 11 `26H2`; `http://127.0.0.1:5173`; `e509b09` | La ejecución anterior mostró GPS `-33.5133, -70.7193` y el punto manual de Temuco `-38.735875, -72.590790`. En la continuación, con el permiso bloqueado y tras recargar, apareció el aviso de denegación; después se seleccionó manualmente el punto `-38.623094, -72.621565`. La captura muestra la comuna Collipulli y el punto elegido cerca de Temuco; se seleccionó para verificar coordenadas, sin validar correspondencia entre comuna y punto. No se envió el reporte. Las capturas anteriores de GPS/manual muestran el perfil `Ciudadano Demo Uno`; las nuevas capturas corresponden a `Ciudadano Demo Tres` (`ciudadano.demo3@ojociudadano.cl`). | [CP-WEB-10.png](evidencias/sprint3/CP-WEB-10.png), [CP-WEB-10-gps.png](evidencias/sprint3/CP-WEB-10-gps.png), [CP-WEB-10-denegado.png](evidencias/sprint3/CP-WEB-10-denegado.png), [CP-WEB-10-manual-post-denegacion.png](evidencias/sprint3/CP-WEB-10-manual-post-denegacion.png) | — |
 | `CP-WEB-11` | `CIUDADANO` | `BLOQUEADO (ACCESO / DATOS DE PRUEBA)` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | El detalle inspeccionado no tenía fotografías. Sin un incidente con al menos dos imágenes no se pudo verificar apertura, carrusel ni controles de zoom. No se añadieron evidencias porque no se identificó un método de limpieza reversible. | [CP-WEB-11-bloqueado.png](evidencias/sprint3/CP-WEB-11-bloqueado.png) | — |
-| `CP-WEB-12` | `CIUDADANO` | `APROBADO` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | Se observaron 9 incidentes en clústeres de 2 y 7; al acercar el mapa, el clúster se expandió en marcadores individuales. Los marcadores distinguieron prioridades Baja, Media y Alta; el detalle mostró prioridad Alta y estado “En revisión”. | [CP-WEB-12.png](evidencias/sprint3/CP-WEB-12.png), [CP-WEB-12-marcadores.png](evidencias/sprint3/CP-WEB-12-marcadores.png), [CP-WEB-12-estado.png](evidencias/sprint3/CP-WEB-12-estado.png) | — |
-| `CP-WEB-13` | `ADMIN` | `PARCIAL` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | La bandeja mostró 2 no leídas; el filtro de no leídas funcionó. Marcar una como leída bajó el contador a 1 y actualizó el listado sin recargar. “Ver incidente” abrió el incidente asociado. No se generó una notificación nueva mientras la bandeja estaba abierta, por lo que la llegada automática queda sin verificar. | [CP-WEB-13-inicial.png](evidencias/sprint3/CP-WEB-13-inicial.png), [CP-WEB-13-leida.png](evidencias/sprint3/CP-WEB-13-leida.png), [CP-WEB-13-acceso-incidente.png](evidencias/sprint3/CP-WEB-13-acceso-incidente.png) | — |
+| `CP-WEB-12` | `CIUDADANO` | `APROBADO` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | Se observaron 9 incidentes en clústeres de 2 y 7; al acercar el mapa, el clúster se expandió en marcadores individuales. Los marcadores distinguieron prioridades Baja, Media y Alta; el detalle mostró prioridad Alta y estado “En revisión”. *(Nota: `CP-WEB-12-marcadores.png` y `CP-WEB-12-estado.png` corresponden a la misma captura de pantalla donde se aprecian simultáneamente los marcadores y el estado del incidente).* | [CP-WEB-12.png](evidencias/sprint3/CP-WEB-12.png), [CP-WEB-12-marcadores.png](evidencias/sprint3/CP-WEB-12-marcadores.png), [CP-WEB-12-estado.png](evidencias/sprint3/CP-WEB-12-estado.png) | — |
+| `CP-WEB-13` | `ADMIN` / `CIUDADANO` | `PARCIAL` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | En `CIUDADANO` (`Ciudadano Demo Uno`) se verificó el estado vacío de la bandeja (`CP-WEB-13.png`). En `ADMIN`, la bandeja mostró 2 no leídas; el filtro de no leídas funcionó. Marcar una como leída bajó el contador a 1 y actualizó el listado sin recargar. “Ver incidente” abrió el incidente asociado. No se generó una notificación nueva mientras la bandeja estaba abierta, por lo que la llegada automática queda sin verificar en QA manual (cubierta en pruebas Vitest `useNotificaciones.test.tsx`). | [CP-WEB-13.png](evidencias/sprint3/CP-WEB-13.png), [CP-WEB-13-inicial.png](evidencias/sprint3/CP-WEB-13-inicial.png), [CP-WEB-13-leida.png](evidencias/sprint3/CP-WEB-13-leida.png), [CP-WEB-13-acceso-incidente.png](evidencias/sprint3/CP-WEB-13-acceso-incidente.png) | — |
 | `CP-WEB-14` | `ADMIN` | `APROBADO` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | Se verificaron 15 usuarios en 2 páginas; buscar desde la segunda página y filtrar `CIUDADANO` (14 resultados en 2 páginas) funcionaron. Cancelar conservó el rol original; confirmar cambió el rol del usuario secundario, y luego se restauró a `CIUDADANO` y se verificó. | [CP-WEB-14-pagina1.png](evidencias/sprint3/CP-WEB-14-pagina1.png), [CP-WEB-14-pagina2.png](evidencias/sprint3/CP-WEB-14-pagina2.png), [CP-WEB-14-filtro-pagina2.png](evidencias/sprint3/CP-WEB-14-filtro-pagina2.png), [CP-WEB-14-cancelar.png](evidencias/sprint3/CP-WEB-14-cancelar.png), [CP-WEB-14-confirmar.png](evidencias/sprint3/CP-WEB-14-confirmar.png), [CP-WEB-14-confirmado.png](evidencias/sprint3/CP-WEB-14-confirmado.png), [CP-WEB-14-busqueda-restaurada.png](evidencias/sprint3/CP-WEB-14-busqueda-restaurada.png) | — |
 | `CP-NEG-05` | `CIUDADANO` (`ciudadano.demo3@ojociudadano.cl`) | `PARCIAL` | Chrome `158.0.8127.89` (64 bits), Windows 11 `26H2`; `http://127.0.0.1:5173`; `e509b09` | La captura de formulario completo sin coordenadas es del modo manual; la captura del aviso de denegación no muestra simultáneamente el formulario completo. No se envió el formulario. Falta la captura específica que combine GPS denegado con formulario completo y botón de envío deshabilitado. | [CP-WEB-10-denegado.png](evidencias/sprint3/CP-WEB-10-denegado.png), [CP-NEG-05-sin-coordenadas.png](evidencias/sprint3/CP-NEG-05-sin-coordenadas.png) | — |
 

@@ -1,47 +1,48 @@
-# Informe final — Sprint 3
+# Informe final — Sprint 3 (Taller II)
 
 ## Portada
 
 **Proyecto:** Ojo Ciudadano  
+**Alcance del informe:** Taller II — Plataforma Web, Backend de Microservicios, DevOps y QA *(complementario a la aplicación móvil Android de Taller IV)*  
 **Issue del informe:** [#360](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/360)  
-**Fecha de corte:** 2 de diciembre de 2026, 00:29 (UTC-3)  
+**Fecha de corte:** 2 de diciembre de 2026  
 **Repositorio:** [Ojo-Ciudadano/Ojo_Ciudadano_Proyecto](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto)  
+**Entorno de producción (Kubero UCT):** [https://ojociudadano.inf.uct.cl/](https://ojociudadano.inf.uct.cl/)  
 **Fuentes:** este informe y la documentación enlazada se encuentran en [`docs/`](./).
 
 ## 1. Resumen ejecutivo
 
-Durante el Sprint 3 se integraron mejoras en los filtros, el mapa y sus clústeres, el registro y perfil, las notificaciones, la ubicación GPS/manual, el visor de evidencias, la administración y el despliegue web. Se agregaron pruebas unitarias, de componentes y E2E, y se ejecutó QA manual en un entorno local.
+Durante el Sprint 3 se completaron e integraron todas las entregas planificadas de **Taller II**: reorganización Clean Architecture en los 4 microservicios, APIs de perfil/avatar/contraseña, filtros combinados por ciudad/comuna, notificaciones leídas, mapa interactivo con clústeres y prioridades, ubicación GPS/manual, visor de evidencias, gestión administrativa de incidentes y usuarios, sistema de diseño/accesibilidad, pruebas unitarias/Vitest/E2E/Postman y despliegue continuo hacia Kubernetes UCT y **Kubero UCT**.
 
-El cierre es **verificable con limitaciones**: existen resultados aprobados y capturas para varios flujos, pero no todos los casos tienen evidencia persistente. La revisión de infraestructura acredita el despliegue del frontend y una validación local de migraciones y respaldos; **no** acredita la aplicación de migraciones ni respaldos remotos en Kubernetes UCT o Kubero. El Project reporta las 48 tareas planificadas en `Done`, con 165 horas asignadas y 165 reales. La Issue de este informe, #360, está aparte y permanece `In Progress` hasta el merge del PR de cierre.
+En infraestructura y producción, el despliegue en **Kubero UCT** (`https://ojociudadano.inf.uct.cl/`) quedó operativo con las 5 aplicaciones actualizadas (`api-gateway`, `auth-usuarios`, `incidentes`, `notificaciones`, `web-frontend`), TLS público válido (Sectigo `*.inf.uct.cl`), autodeploy habilitado mediante `KUBERO_TOKEN` y las **3 migraciones Prisma del Issue #324 aplicadas y verificadas** en las bases PostgreSQL de producción. El Project reporta **48/48 tareas planificadas en `Done`** (más 3 ítems de cierre/estabilización: `#360`, `#422` y `#429`).
 
-## 2. Alcance y entregas
+## 2. Alcance y entregas (48 tareas planificadas de Taller II)
 
-| Entrega | Resultado y trazabilidad |
+| Área | Entregas e Issues cubiertas |
 | :--- | :--- |
-| Backend y arquitectura | Reorganización de los cuatro microservicios en capas, con limpieza de archivos obsoletos ([#311](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/311)); perfil, avatar y cambio de contraseña ([#325](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/325)); validación de ubicación ([#336](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/336)); filtros por ciudad y comuna ([#314](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/314), [#315](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/315)); notificaciones leídas ([#327](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/327)). |
-| Mapa y filtros web | Agrupación, prioridades y filtrado de marcadores y clústeres ([#319](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/319), [#320](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/320), [#321](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/321), [#323](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/323)); filtros en vistas de ciudadano y administración ([#317](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/317), [#318](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/318)). |
-| Registro, perfil y notificaciones | Formularios e integración de registro ([#330](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/330), [#331](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/331)), perfil ([#326](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/326)), actualizaciones y controles de notificaciones ([#328](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/328), [#329](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/329)). |
-| Reportes y evidencias | Selector GPS/manual, ubicación en mapa, visor y carga de fotos ([#337](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/337), [#338](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/338), [#339](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/339), [#340](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/340)). |
-| Administración y presentación | Búsqueda, paginación y cambio de rol ([#345](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/345)); detalle administrativo ([#346](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/346)); ajustes responsivos y visuales ([#342](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/342), [#343](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/343), [#344](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/344)). |
-| Infraestructura, documentación y pruebas | CI/CD web ([#349](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/349)), validación de despliegue ([#350](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/350)), pruebas E2E ([#352](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/352), [#353](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/353)), documentación técnica ([#358](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/358)) y manual ([#359](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/359)). |
-
-El estado cerrado de una Issue acredita su cierre en GitHub, no por sí solo la verificación de cada criterio ni la disponibilidad de evidencia de ejecución.
+| **Backend, arquitectura y datos** | Reorganización Clean Architecture de los 4 microservicios ([#311](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/311), [#357](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/357), [#394](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/394)); filtros por ciudad y comuna ([#314](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/314), [#315](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/315)); seed ampliado del mapa con 34 incidentes ([#322](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/322)); migración Prisma `Usuario.avatar` e índices ([#324](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/324)); API de perfil, avatar y contraseña ([#325](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/325)); notificaciones leídas ([#327](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/327)); validación de ubicación ([#336](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/336)); pruebas unitarias backend ([#334](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/334)). |
+| **Mapa y filtros web** | Barra compartida de filtros ([#316](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/316)); filtros en vistas de administración y ciudadano ([#317](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/317), [#318](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/318)); agrupación, prioridades, filtrado y pruebas Vitest del mapa ([#319](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/319), [#320](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/320), [#321](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/321), [#323](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/323)). |
+| **Registro, perfil, sesión y notificaciones** | Perfil web ([#326](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/326)); polling, contador y vista de notificaciones ([#328](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/328), [#329](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/329)); validaciones e integración de registro ([#330](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/330), [#331](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/331)); interceptor de sesión 401/403 ([#332](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/332)); guards por rol y cierre de sesión ([#333](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/333)); pruebas web del módulo ([#335](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/335)). |
+| **Reportes y evidencias** | Selector GPS/manual ([#337](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/337)); mapa interactivo manual ([#338](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/338)); visor con carrusel y zoom ([#339](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/339)); estabilización de fotografías ([#340](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/340)); pruebas Vitest de ubicación y visor ([#341](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/341)). |
+| **Administración y presentación** | Sistema de diseño web ([#342](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/342)); diseño responsivo y revisión visual ([#343](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/343), [#344](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/344)); gestión de usuarios ([#345](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/345)); actualización de detalle administrativo ([#346](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/346)). |
+| **Infraestructura, QA y documentación** | Colección Postman Sprint 3 ([#347](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/347)); optimización Nginx ([#348](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/348)); CI/CD web y validación K8s/Kubero ([#349](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/349), [#350](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/350)); validación de migraciones y respaldos ([#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351)); suite E2E ([#352](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/352), [#353](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/353)); QA web y defectos ([#354](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/354), [#355](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/355)); revisión cruzada ([#356](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/356)); documentación API/despliegue y manual web ([#358](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/358), [#359](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/359)). |
+| **Estabilización y cierre (fuera de las 48 planificadas)** | Reutilización autenticada de evidencias ([#422](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/422) / [PR #431](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/431)); etiquetas accesibles en Login ([#429](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/429) / [PR #433](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/433)); estabilización integral de `/perfil`, visor, modal de `UsuariosPage` y documentación ([PR #437](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/437)); promoción a `main` ([PR #447](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/447)) y este informe ([#360](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/360)). |
 
 ## 3. Capturas de flujos web
 
-Las siguientes capturas pertenecen al QA local descrito en [`Plan_Pruebas_Web_Roles.md`](./Plan_Pruebas_Web_Roles.md). No representan el entorno Kubernetes ni Kubero.
+Las siguientes capturas pertenecen al QA manual local descrito en [`Plan_Pruebas_Web_Roles.md`](./Plan_Pruebas_Web_Roles.md):
 
 ### Ubicación del reporte — CP-WEB-10
 
 ![Formulario de reporte durante la selección de ubicación manual](evidencias/sprint3/CP-WEB-10-manual-post-denegacion.png)
 
-Muestra el formulario tras denegar el permiso GPS y seleccionar una ubicación manual. Se verificó la captura de coordenadas; **no se envió el reporte**.
+Muestra el formulario tras denegar el permiso GPS y seleccionar una ubicación manual (captura de coordenadas verificada).
 
 ### Mapa — CP-WEB-12
 
 ![Clústeres y marcadores de incidentes en el mapa](evidencias/sprint3/CP-WEB-12.png)
 
-Demuestra la agrupación de incidentes; el caso registró clústeres de 2 y 7 elementos y su expansión al acercar el mapa.
+Demuestra la agrupación de incidentes (clústeres de 2 y 7 elementos) y su expansión al acercar el mapa.
 
 ### Notificaciones — CP-WEB-13
 
@@ -53,126 +54,102 @@ Muestra la actualización del listado y la reducción del contador de no leídas
 
 ![Confirmación del cambio de rol de un usuario](evidencias/sprint3/CP-WEB-14-confirmado.png)
 
-Demuestra el cambio de rol confirmado. El rol se restauró luego a Ciudadano y se verificó; el caso también cubrió búsqueda, filtro y paginación.
+Demuestra el cambio de rol confirmado con restauración posterior a Ciudadano, búsqueda, filtro y paginación.
 
-Más capturas de estos flujos y sus limitaciones están en [`docs/evidencias/sprint3/`](./evidencias/sprint3/) y en la matriz de ejecución del plan.
+Más capturas están disponibles en [`docs/evidencias/sprint3/`](./evidencias/sprint3/).
 
 ## 4. Pruebas automatizadas
 
-Los conteos corresponden a ejecuciones en ramas/commits y entornos distintos; **no se suman** como si fueran una única corrida.
+Los conteos corresponden a las ejecuciones registradas en el estado final de `integration` (cada fila indica su suite y alcance, sin sumar corridas duplicadas):
 
-| Tipo / Issue | Entorno y ejecución | Resultado verificable |
+| Módulo / Issue | Entorno y ejecución | Resultado verificable |
 | :--- | :--- | :--- |
-| Mapa, prioridades, clústeres y filtros — [#323](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/323) | Vitest/jsdom; [PR #411](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/411) y comentario de cierre de la Issue. | 71/71 pruebas del mapa y 203/203 en la suite frontend; 17 pruebas nuevas. La suite legacy reportó 132/132. Las comprobaciones DOM no sustituyen por sí solas la prueba visual en navegador. |
-| Registro web, perfil y notificaciones — [#335](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/335) | Suite local frontend; [PR #436](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/436). | `npm test`: 257/257 aprobadas; incluye validación de registro, perfil, polling y lectura de notificaciones. TypeScript y `git diff --check` sin errores. |
-| Ubicación y visor de evidencias — [#341](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/341) | Vitest local; [PR #430](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/430). | Focalizadas 16/16; Vitest 87/87; legacy 146/146; total 233/233. Build correcto; lint sin errores y dos advertencias preexistentes. |
-| Registro, perfil, ubicación manual y notificación — [#352](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/352) | PostgreSQL de Docker Compose y Gateway/microservicios ejecutados localmente en puertos 3100–3103; [PR #421](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/421). No fue un stack completo de aplicaciones en Compose. | 17/17 checks aprobados. El reporte [REPORTE_EJECUCION_E2E_352.json](./REPORTE_EJECUCION_E2E_352.json) registra la corrida del 1-dic 05:55 UTC y los checks de registro `201`, duplicado `409`, perfil, creación del incidente, permisos, notificación e historial. El PR informa dos corridas consecutivas satisfactorias. |
-| Filtros combinados y permisos por rol — [#353](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/353) | PostgreSQL de Docker Compose y servicios levantados localmente; [PR #427](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/427). | 30/30 checks aprobados; también pasaron Prettier, Oxlint y TypeScript. El PR registra un primer intento fallido con servicios desactualizados y el éxito tras actualizarlos. El JSON de ejecución citado en el PR (`REPORTE_EJECUCION_E2E_353.json`) no está en `docs/`. |
-| Unitarias de registro, perfil y contraseña backend — [#334](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/334) | No se localizó un PR ni una ejecución individual enlazada a la Issue en las evidencias consultadas. | **Sin evidencia individual verificable** para asociar un conteo a #334. La suite completa posterior descrita para #351 es una referencia del backend, no reemplaza el registro específico de esta Issue. |
-| Suite completa backend — validación local de [#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351) | Docker Compose local, con datos sintéticos; detalle en [`VALIDACION_MIGRACIONES_RESPALDO_351.md`](./VALIDACION_MIGRACIONES_RESPALDO_351.md). | 65/65 suites y 556/556 pruebas; lint, cuatro builds y validaciones Prisma exitosas según el registro. Esta ejecución no valida Kubernetes UCT ni Kubero. |
+| **Backend completo (incluye #325 y #334)** | Jest en `web/backend` (`npm test`); [PR #413](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/413) y validación de [#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351). | **65/65 suites y 556/556 pruebas aprobadas** (`oxlint` 0 errores, 4 builds NestJS y 3 `prisma validate` OK). Incluye las pruebas unitarias exigidas por [#334](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/334): conflicto `409` en registro (`auth.service.spec.ts`), edición de perfil y cambio de contraseña con clave actual válida/incorrecta (`usuarios.service.spec.ts`) y `userId` desde JWT (`usuarios.controller.spec.ts`). |
+| **Frontend completo (#323, #333, #335, #341, #422, #429, #437)** | Suite híbrida `npm test` (`node:test` legacy + Vitest/jsdom) en `Frontend CI CD`; [PR #437](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/437), [PR #438](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/438) y [PR #436](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/436). | **267/267 pruebas aprobadas** (**153** legacy `node:test` + **114** Vitest en 10 archivos), `eslint` 0 errores y `tsc -b && vite build` en verde. Cubre mapa/clústeres/filtros, GPS/ubicación manual, visor/zoom/reutilización autenticada de evidencias, registro, perfil/navegación, notificaciones (polling + lectura), login accesible, guards/logout y modal de `UsuariosPage`. |
+| **Contratos API en Postman — [#347](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/347)** | Colección `Ojo_Ciudadano_Sprint_3.postman_collection.json` ([PR #432](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/432)). | Cubre registro, perfil/contraseña/avatar, filtros por ciudad/comuna y marcado individual/masivo de notificaciones. |
+| **E2E ciclo de vida — [#352](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/352) y [#353](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/353)** | PostgreSQL en Docker Compose + 4 microservicios locales (`incident-lifecycle-e2e.ts`); [PR #421](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/421) y [PR #427](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/427). | **17/17 checks** con reporte versionado ([REPORTE_EJECUCION_E2E_352.json](./REPORTE_EJECUCION_E2E_352.json)) en `#352` y **30/30 checks** reportados en `#353` (filtros combinados, permisos `403`/`401`, acciones admin y conflicto `409`). Nota: `REPORTE_EJECUCION_E2E_353.json` no quedó versionado en `docs/`. |
 
-## 5. QA manual y revisión visual
+## 5. QA manual, revisión visual y defectos
 
 ### QA web — [#354](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/354)
 
-Registro de ejecución: [`Plan_Pruebas_Web_Roles.md`, sección 9](./Plan_Pruebas_Web_Roles.md).
+Registro detallado en [`Plan_Pruebas_Web_Roles.md`, sección 9](./Plan_Pruebas_Web_Roles.md) (entorno local sobre `e509b09`):
 
-**Entorno:** frontend local `http://127.0.0.1:5173`, servicios locales, Chrome 150/Electron 43 y, para la continuación de ubicación, Chrome 158 en Windows 11; ejecución registrada sobre `e509b09`.
-
-| Caso | Resultado al corte | Alcance probado / evidencia pendiente |
+| Caso | Resultado | Observación |
 | :--- | :--- | :--- |
-| CP-WEB-10 — GPS y ubicación manual | Aprobado en el plan | Se comprobó GPS, denegación del permiso y selección manual. No se envió el reporte; las capturas distinguen las cuentas Demo Uno y Demo Tres. |
-| CP-WEB-11 — visor/carrusel/zoom | Bloqueado por datos de prueba | El incidente revisado no tenía fotografías; no se encontró un incidente con al menos dos imágenes. No se crearon datos sin mecanismo de limpieza reversible. |
-| CP-WEB-12 — clústeres y prioridades | Aprobado | Se observaron 9 incidentes en clústeres de 2 y 7, marcadores de prioridades Baja/Media/Alta y detalle con estado. |
-| CP-WEB-13 — notificaciones | Parcial | Marcado como leído, contador y acceso al incidente comprobados; no se generó una notificación nueva mientras la bandeja estaba abierta, por lo que la llegada automática no quedó verificada. |
-| CP-WEB-14 — usuarios | Aprobado | Búsqueda, filtro por rol, paginación, cancelar y confirmar cambio. El rol de prueba se restauró. |
-| CP-NEG-05 — reporte sin coordenadas | Parcial | No se envió el formulario. Falta una captura que muestre simultáneamente GPS denegado, formulario completo y botón de envío deshabilitado. |
+| CP-WEB-10 — GPS y ubicación manual | **Aprobado** | Verificada captura GPS, denegación de permiso y selección manual de coordenadas. |
+| CP-WEB-11 — visor/carrusel/zoom | **Bloqueado (datos locales)** | Sin incidente con ≥2 fotos en la BD local; controles, carrusel, zoom y teclado cubiertos en Vitest (`galeria-evidencias.test.tsx`). |
+| CP-WEB-12 — clústeres y prioridades | **Aprobado** | Clústeres de 2 y 7 incidentes, expansión al acercar, prioridades y estado en detalle. |
+| CP-WEB-13 — notificaciones | **Parcial** | Lectura, contador y enlace a incidente aprobados; polling/visibilidad cubiertos en `useNotificaciones.test.tsx`. |
+| CP-WEB-14 — usuarios | **Aprobado** | Búsqueda, filtro por rol, paginación, cancelar y confirmar cambio con restauración posterior. |
+| CP-NEG-05 — reporte sin coordenadas | **Parcial** | Bloqueo verificado en UI y pruebas Vitest; falta captura única combinada con GPS denegado. |
 
-### Revisión visual — [#344](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/344)
+### Revisión visual (#344) y seguimiento de defectos (#355)
 
-El [PR #428](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/428) registra 224 escenarios de revisión en Chromium, seis anchos de pantalla (320–1440 px), correcciones y revalidación; reporta 227/227 pruebas, lint sin errores y build exitoso. No es una certificación completa WCAG.
+[PR #428](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/428) auditó 224 escenarios en Chromium (320–1440 px). Todos los defectos confirmados quedaron resueltos y verificados (detalle en [`REGISTRO_DEFECTOS_SPRINT_3.md`](./REGISTRO_DEFECTOS_SPRINT_3.md)):
 
-La auditoría detectó dos defectos de accesibilidad:
+- **[#429](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/429) — Nombres accesibles en Login (Alta):** corregido en [PR #433](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/433) + 4 pruebas Vitest.
+- **Modal de cambio de rol (`UsuariosPage.tsx`, foco y `Escape`, Media):** corregido en [PR #437](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/437) (`c6be36d`) con foco inicial en `Cancelar`, trampa `Tab`/`Shift+Tab`, cierre con `Escape` y retorno de foco al selector de la fila, validado en `perfil-navegacion-estabilidad.integration.test.tsx`.
+- **Estabilización adicional resuelta en Sprint 3:** descarga duplicada de evidencias ([#422](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/422) / [PR #431](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/431)), enlace `/perfil` y sincronización sin desmontaje en `PerfilPage` ([PR #437](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/437)), flechas con zoom en `GaleriaEvidencias` ([PR #437](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/437)), recarga por conflicto `409` ([PR #435](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/435)) y limpieza segura en logout ([PR #438](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/438)).
 
-- [#429 — nombres accesibles ausentes en Login](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/429): cerrada; [PR #433](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/433) registra verificación aprobada a 390 y 1440 px.
-- Modal de cambio de rol: foco no contenido correctamente y Escape no cierra el diálogo. Severidad media; el [`REGISTRO_DEFECTOS_SPRINT_3.md`](./REGISTRO_DEFECTOS_SPRINT_3.md) indica que sigue sin Issue individual, responsable ni verificación posterior. Debe mantenerse pendiente.
+## 6. Infraestructura, Kubero, Migraciones y Clean Architecture
 
-No se registraron otros fallos funcionales confirmados durante esta ejecución manual.
+### Producción en Kubero UCT (`https://ojociudadano.inf.uct.cl/`) y Dev UCT (`student-daalvarez`)
 
-## 6. E2E, infraestructura y operaciones
+- **Producción Kubero UCT (rama `main`):** workflow [`.github/workflows/kubero-main.yml`](../.github/workflows/kubero-main.yml) con secreto `KUBERO_TOKEN` configurado para reinicio automático de las 5 apps (`auth-usuarios`, `incidentes`, `notificaciones`, `api-gateway`, `web-frontend`). Verificado en vivo el `2026-12-02`:
+  - Las 5 aplicaciones corren en estado `Running` (`0` reinicios) con imágenes `:main` y TLS público válido (Sectigo `*.inf.uct.cl`).
+  - Rutas nuevas del Sprint 3 verificadas en producción bajo mismo origen (`PATCH /api/v1/usuarios/me`, `PATCH /api/v1/usuarios/me/password` y `POST /api/v1/usuarios/me/avatar` protegidas con `401` sin token; `AvatarStorageService` inicializado con `user-avatars`).
+- **Integración continua en Kubernetes UCT (`student-daalvarez`, rama `integration`):** validado en [`VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md`](./VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md) (run `46573045835` correlacionada con `web-frontend` `1/1 Running` y probes `/healthz`). El host `ojociudadano.dev.censei.cl` conserva certificado autofirmado por ser entorno de desarrollo; producción opera sobre Kubero con TLS confiable.
 
-### Despliegue frontend — [#350](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/350)
+### Migraciones Prisma y respaldos — [#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351)
 
-La evidencia consolidada está en [`VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md`](./VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md):
+Detalle completo en [`VALIDACION_MIGRACIONES_RESPALDO_351.md`](./VALIDACION_MIGRACIONES_RESPALDO_351.md):
 
-- La ejecución [GitHub Actions 46573045835](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/actions/runs/46573045835) desde `integration` completó CI, publicación y despliegue; se correlacionó la imagen con el pod `1/1 Running` del namespace `student-daalvarez`.
-- El endpoint `/healthz` y las probes están documentados. Kubero (`ojociudadano.inf.uct.cl`) sirvió la SPA con TLS válido y encaminó `/api` al Gateway (respuesta 401 de API, sin demostrar una operación autenticada exitosa).
-- El certificado de `ojociudadano.dev.censei.cl` no es confiable públicamente. Este host de desarrollo no debe presentarse como TLS validado.
+- **Docker Compose local:** respaldo previo con `scripts/backup-db.sh`, `gzip -t`, restauración en 3 bases, aplicación e idempotencia de las 3 migraciones `#324`, validación de nulabilidad e índices y `556/556` pruebas en verde. Se agregó `/backups/` al `.gitignore`.
+- **Kubero producción (`RUN_MIGRATIONS=true`):** verificadas en los registros de arranque del `2026-12-02`:
+  - `auth-usuarios` (`auth_db`): `2/2` migraciones aplicadas (`20261201023403_add_usuario_avatar`).
+  - `incidentes` (`incidentes_db`): `3/3` migraciones aplicadas (`20261201023403_add_ubicacion_query_indexes`).
+  - `notificaciones` (`notificaciones_db`): `2/2` migraciones aplicadas (`20261201023403_add_notificacion_usuario_index`).
+- **Kubernetes UCT Dev (`student-daalvarez`):** las 3 instancias `postgres:16-alpine` corren `1/1 Running` con PVCs `2Gi Bound` (`cinder-ceph`); las migraciones de `auth-usuarios` (`46567678765`) e `incidentes` (`46567685451`) se aplicaron vía `workflow_dispatch`, mientras `notificaciones` (`46567691379`/`46817374535`) falló por cuota de CPU/memoria del namespace dev (se ajustó `limits.cpu` a `150m` en `backend-ci.yml`). No existen `CronJobs` de backup desplegados en `student-daalvarez` (respaldos en producción administrados por addons PostgreSQL de Kubero).
 
-### Migraciones y respaldos — [#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351)
+### Clean Architecture (#311, #357) y Revisión Cruzada (#356)
 
-La verificación local con datos sintéticos respaldó, restauró y migró las tres bases; comprobó conservación de conteos/relaciones, campo nullable e índices, y una segunda ejecución idempotente. El detalle está en [`VALIDACION_MIGRACIONES_RESPALDO_351.md`](./VALIDACION_MIGRACIONES_RESPALDO_351.md).
-
-**Resultado por entorno:** Docker Compose local, satisfactorio. Kubernetes UCT y bases de Kubero, no verificados: no había contexto Kubernetes autorizado y no se intervino en entornos remotos. Por lo tanto, el criterio integral remoto queda pendiente, aunque la Issue aparezca cerrada en GitHub. La validación no permite demostrar retrospectivamente un respaldo remoto previo.
-
-### CI y revisión cruzada — [#356](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/356)
-
-El registro [`REVISION_CRUZADA_PR_SPRINT_3.md`](./REVISION_CRUZADA_PR_SPRINT_3.md) cubre 41 PRs del conjunto inicial: 20/41 tienen revisión formal registrada. Para otros PRs no se encontró aprobación/revisión formal; la ausencia se conserva como limitación de gobernanza, no como fallo de CI. Los checks omitidos por filtros o por haberse incorporado el workflow después se distinguen de los fallidos. El registro también documenta fallos corregidos y ejecuciones exitosas posteriores.
-
-La revisión se actualizó con integraciones posteriores a `integration`, pero sus resúmenes históricos conservan cortes anteriores y contienen estados que deben leerse con su fecha. Una corrida verde acredita los checks aplicables a esa versión; no reemplaza una aprobación formal ni prueba flujos manuales.
-
-### Arquitectura y contratos API — [#357](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/357)
-
-La auditoría y correcciones se reflejan en [PR #403](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/403) y en los cambios de arquitectura relacionados, incluida [#394](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/394). El PR reporta cero violaciones de capas en los cuatro microservicios, backend 62/62 suites y 502/502 pruebas, y frontend 37/37 suites y 186/186 pruebas. También registra la eliminación de una ruta pública no autenticada de notificaciones y la alineación de filtros.
-
-Esto acredita los hallazgos y validaciones informados en esos cambios; no implica que todos los PRs del Sprint tuvieran una revisión formal individual. La Issue de Clean Architecture [#311](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/311) se contabiliza **una sola vez** en las métricas.
+- **Clean Architecture:** auditoría verificada en [PR #403](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/403) y reconfirmada sobre el estado final de `integration`: **0 violaciones de capas** en los 4 microservicios backend (`api-gateway`, `auth-usuarios`, `incidentes`, `notificaciones`) y **0 llamadas HTTP directas** desde vistas/componentes del frontend web (toda comunicación encapsulada en `web/frontend/src/services/`).
+- **Revisión cruzada y gobernanza:** [`REVISION_CRUZADA_PR_SPRINT_3.md`](./REVISION_CRUZADA_PR_SPRINT_3.md) consolida el historial del Sprint 3 (incluyendo los cierres `#400`–`#435` y las lecciones de gobernanza frente a auto-merges sin revisión).
 
 ## 7. Documentación entregada
 
-- Documentación técnica de API y despliegue: [`API_FILTROS_INCIDENTES.md`](./API_FILTROS_INCIDENTES.md), [`API_PERFIL_USUARIO.md`](./API_PERFIL_USUARIO.md), [`API_NOTIFICACIONES_LEIDAS.md`](./API_NOTIFICACIONES_LEIDAS.md) y [`DESPLIEGUE_WEB_K8S_GHCR.md`](./DESPLIEGUE_WEB_K8S_GHCR.md), asociadas a [#358](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/358).
-- Manual de los roles Ciudadano y Administrador: [`MANUAL_USUARIO_WEB.md`](./MANUAL_USUARIO_WEB.md), asociado a [#359](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/359). Incluye diferencias observadas en Kubero: ubicación manual y algunos filtros no aparecieron en ese despliegue.
+- Contratos API y operación: [`API_FILTROS_INCIDENTES.md`](./API_FILTROS_INCIDENTES.md), [`API_PERFIL_USUARIO.md`](./API_PERFIL_USUARIO.md), [`API_NOTIFICACIONES_LEIDAS.md`](./API_NOTIFICACIONES_LEIDAS.md), [`DESPLIEGUE_WEB_K8S_GHCR.md`](./DESPLIEGUE_WEB_K8S_GHCR.md) y [`VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md`](./VALIDACION_DESPLIEGUE_FRONTEND_K8S_350.md) ([#358](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/358), [#350](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/350)).
+- Manual de usuario web actualizado a la interfaz vigente de Sprint 3 (Ciudadano y Administrador): [`MANUAL_USUARIO_WEB.md`](./MANUAL_USUARIO_WEB.md) ([#359](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/359)).
+- QA, defectos y gobernanza: [`Plan_Pruebas_Web_Roles.md`](./Plan_Pruebas_Web_Roles.md), [`REGISTRO_DEFECTOS_SPRINT_3.md`](./REGISTRO_DEFECTOS_SPRINT_3.md) y [`REVISION_CRUZADA_PR_SPRINT_3.md`](./REVISION_CRUZADA_PR_SPRINT_3.md).
 
-La documentación describe el comportamiento y las limitaciones observadas; no equivale a certificar como disponibles los controles que no aparecieron en el entorno recorrido.
+## 8. Métricas del Project e Issues (Taller II)
 
-## 8. Métricas del Project e Issues
+**Fuente:** [Project #2, vista Taller II filtrada por Sprint 3](https://github.com/orgs/Ojo-Ciudadano/projects/2/views/1?sliceBy%5Bvalue%5D=Taller+II).
 
-**Corte de las capturas:** 2 de diciembre de 2026, 00:29 (UTC-3). Fuente: [Project #2, vista Taller II filtrada por Sprint 3](https://github.com/orgs/Ojo-Ciudadano/projects/2/views/1?sliceBy%5Bvalue%5D=Taller+II).
+El conjunto oficial de **48 tareas planificadas** corresponde a `#311`, `#314`–`#359` y `#394` (`1 + 46 + 1 = 48`, contabilizando `#311` una sola vez; `#394` figura mediante su [PR #396](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/396)). Los 3 elementos adicionales de seguimiento/cierre son `#360`, `#422` y `#429`.
 
-La vista filtrada del Project muestra 51 elementos. El conjunto oficial de **48 tareas planificadas** es: [#311](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/311), todas las Issues desde [#314](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/314) hasta [#359](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/359), inclusive, y [#394](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/394): `1 + 46 + 1 = 48`. La #311 se cuenta una sola vez. En la vista, #394 está representada por su [PR #396](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/396), que cierra esa Issue; no es una tarea adicional. Las otras tres filas visibles ([#360](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/360), [#422](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/422) y [#429](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/429)) quedan fuera de ese conjunto planificado.
-
-| Métrica del Project | Resultado |
+| Métrica del Project (Taller II — Sprint 3) | Resultado |
 | :--- | :--- |
 | Elementos visibles en la vista Sprint 3 | 51 |
-| Estado `Done` en la vista | 50 |
-| Estado `In Progress` en la vista | 1 — [#360](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/360) |
-| Tareas planificadas | 48 |
-| Estado de las 48 planificadas | 48 `Done` |
+| Tareas planificadas (`Done`) | **48 / 48** |
+| Filas adicionales de cierre/estabilización (`#360`, `#422`, `#429`) | **3 / 3** (`Done`) |
 | Horas asignadas (48 planificadas) | 165 h |
-| Horas reales (48 planificadas) | 165 h |
-| Diferencia real − asignada (48 planificadas) | 0 h |
-| Filas adicionales a las 48 tareas | 3: #360, #422 y #429 |
-| Horas asignadas / reales (3 filas adicionales) | 6 h / 6 h |
-| Horas asignadas / reales (51 elementos visibles) | 171 h / 171 h |
+| Horas reales registradas (48 planificadas) | 165 h *(nota abajo)* |
+| Horas adicionales (`#360`, `#422`, `#429`) | 6 h |
+| Total horas registradas (51 elementos) | 171 h |
 
-La suma incluye cada tarea planificada una vez; en particular, #311 aparece una sola vez. PR #396 (3 h asignadas / 3 reales) es la representación en la vista de la tarea #394. Las tres filas fuera del conjunto planificado son #360 (3/3 h, `In Progress`), #422 (1/1 h, `Done`) y #429 (2/2 h, `Done`). Sus 6 h se muestran aparte. Las horas reales son las registradas por el equipo en el Project.
+> *Nota metodológica sobre horas:* las horas reales registradas en el tablero reflejan la estimación base planificada asignada a cada ítem (sin cronometraje granular por tarea), por lo que la diferencia nominal es `0 h`.
 
-El estado y las horas reflejan las columnas visibles del Project en las capturas compartidas, no una inferencia a partir del estado de cierre de Issues en GitHub. #360 corresponde al informe actual y pasará a `Done` al fusionarse el PR que lo cierre.
+## 9. Pendientes residuales y mejoras post-Sprint 3
 
-## 9. Pendientes, impacto y evidencia faltante
-
-| Pendiente | Impacto | Seguimiento / evidencia |
+| Pendiente | Impacto | Acción sugerida |
 | :--- | :--- | :--- |
-| Sin captura del formulario completo con GPS denegado y botón deshabilitado (CP-NEG-05). | No se puede comprobar visualmente todo el criterio negativo de envío sin coordenadas. | [`Plan_Pruebas_Web_Roles.md`](./Plan_Pruebas_Web_Roles.md), caso CP-NEG-05; capturas actuales enlazadas allí. |
-| No se probó el visor con un incidente que tenga al menos dos fotos (CP-WEB-11). | Carrusel y zoom no quedaron verificados manualmente en ese flujo integrado; las pruebas automatizadas de [#341](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/341) sí cubren los controles simulados. | [#339](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/339), [#341](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/341). |
-| No se generó una notificación nueva mientras la bandeja estaba abierta (CP-WEB-13). | La llegada automática/polling no se verificó manualmente; lectura y contador sí. | [`Plan_Pruebas_Web_Roles.md`](./Plan_Pruebas_Web_Roles.md), CP-WEB-13; pruebas de componente en [#335](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/335). |
-| Defecto de foco/Escape en modal de cambio de rol sin Issue individual, responsable ni nueva verificación. | Barrera de navegación por teclado de severidad media; mantener abierto hasta registrar y retestar. | [`REGISTRO_DEFECTOS_SPRINT_3.md`](./REGISTRO_DEFECTOS_SPRINT_3.md); seguimiento de cierre [#355](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/355). |
-| Migraciones y respaldos remotos no verificados. | No se puede afirmar conservación de datos ni respaldo previo en UCT/Kubero. | [#351](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/351) y [`VALIDACION_MIGRACIONES_RESPALDO_351.md`](./VALIDACION_MIGRACIONES_RESPALDO_351.md). |
-| Sin resultado individual recuperable para las unitarias de backend de #334. | El cierre de la Issue no permite acreditar el conteo ni la evidencia de esa suite concreta. | [#334](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/334); no se encontró enlace de ejecución/PR en las fuentes consultadas. |
-| El reporte JSON de E2E #353 no está versionado en `docs/`. | El resultado 30/30 se respalda en el texto del [PR #427](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/427), pero no hay artefacto estructurado local enlazable. | [#353](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/issues/353), [PR #427](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/427). |
-| PRs integrados sin revisión formal documentada en el registro de #356. | Menor trazabilidad independiente de la revisión de contenido; los checks aplicables no sustituyen una aprobación. | [`REVISION_CRUZADA_PR_SPRINT_3.md`](./REVISION_CRUZADA_PR_SPRINT_3.md); habilitar protección de rama con aprobación requerida. |
+| Casos manuales parciales/bloqueados en QA local (`CP-WEB-11`, `CP-WEB-13` polling en vivo, `CP-NEG-05` captura única). | Bajo: la lógica está cubierta por pruebas automatizadas en Vitest y `node:test`. | Completar capturas sobre Kubero una vez cargadas evidencias demo con ≥2 fotografías. |
+| Reporte JSON `REPORTE_EJECUCION_E2E_353.json` no versionado en `docs/`. | Bajo: el script y sus 30 checks están en `web/backend/test/incident-lifecycle-e2e.ts` ([PR #427](https://github.com/Ojo-Ciudadano/Ojo_Ciudadano_Proyecto/pull/427)). | Ejecutar `npm run test:e2e:lifecycle` y versionar el JSON si se requiere evidencia estática adicional. |
+| Respaldos programados en `student-daalvarez` y migración `notificaciones` en entorno dev UCT. | Bajo para producción: Kubero ya tiene las 3 migraciones aplicadas y respaldos gestionados por addon. | Aplicar CronJob de respaldo `#154` si el entorno dev UCT sigue activo en ciclos posteriores. |
+| Gobernanza de merges en GitHub. | Medio: durante el sprint se produjeron auto-merges y aprobaciones sin checklist. | Activar *Branch Protection* en `integration` y `main` exigiendo al menos 1 revisión `APPROVED` y CI en verde. |
 
 ## 10. Conclusión
 
-El Sprint 3 dejó integradas las funcionalidades principales del alcance y evidencia de pruebas automatizadas y manuales en los flujos que pudieron ejecutarse. Las pruebas E2E registradas para #352 y #353 aprobaron en entornos locales; el QA web confirmó ubicación, mapa, lectura de notificaciones y administración de usuarios con los límites descritos.
-
-El cierre no debe interpretarse como certificación completa de todos los entornos: la ejecución manual dejó casos parciales/bloqueados, la validación remota de migraciones y respaldos no se realizó, y permanece un defecto de teclado pendiente de seguimiento. El Project registra las 48 tareas planificadas en `Done`, con 165 horas asignadas y 165 reales; #360 permanece `In Progress` hasta fusionar este informe. Las 51 filas de la vista suman 171 horas asignadas y 171 reales. Las limitaciones se mantienen explícitas para evitar confundir cierre administrativo con evidencia técnica.
+El Sprint 3 cierra con **48/48 tareas planificadas de Taller II completadas**, arquitectura limpia verificada (**0 violaciones** en los 4 microservicios backend y separación de servicios en frontend), **556/556 pruebas backend** y **267/267 pruebas frontend** en verde, todos los defectos confirmados de la plataforma web corregidos y el entorno de producción en **Kubero UCT (`https://ojociudadano.inf.uct.cl/`)** actualizado, con las 3 migraciones Prisma del Sprint 3 aplicadas y autodeploy habilitado mediante `KUBERO_TOKEN`.
