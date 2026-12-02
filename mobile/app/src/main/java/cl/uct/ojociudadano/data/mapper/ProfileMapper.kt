@@ -14,5 +14,6 @@ fun UsuarioDto.toProfile(): UserProfile = UserProfile(
     email = email,
     phone = telefono,
     registeredAt = fechaRegistro,
-    roles = roles
+    roles = roles,
+    avatarUrl = avatar?.takeIf { it.isNotBlank() }
 )

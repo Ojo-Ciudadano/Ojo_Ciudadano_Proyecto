@@ -1,5 +1,6 @@
 package cl.uct.ojociudadano.ui.profile
 
+import java.io.File
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.ProfileRepository
@@ -250,6 +251,9 @@ class ProfileViewModelTest {
         var passwordCalls = 0
         var passwordPending: CompletableDeferred<Unit>? = null
         var passwordFailure: Exception? = null
+
+        override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+            throw UnsupportedOperationException()
 
         override suspend fun updateProfile(
             expectedIdentity: SessionIdentity,
