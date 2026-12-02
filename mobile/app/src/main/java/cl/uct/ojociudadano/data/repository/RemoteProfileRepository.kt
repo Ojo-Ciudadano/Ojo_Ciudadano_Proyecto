@@ -52,17 +52,13 @@ class RemoteProfileRepository(
         }
     }
 
-    override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+    override suspend fun uploadAvatar(file: File, mimeType: String): String =
         withCurrentIdentity { identity ->
             val part = AvatarMultipartFactory.create(file, mimeType)
-            val uploadResponse = apiService.uploadMyAvatar(
+            apiService.uploadMyAvatar(
                 avatar = part,
                 expectedSession = identity.token
-            )
-            val refreshedProfile = apiService.getMyProfile(expectedSession = identity.token).toProfile()
-            refreshedProfile.copy(
-                avatarUrl = refreshedProfile.avatarUrl ?: uploadResponse.avatar.takeIf { it.isNotBlank() }
-            )
+            ).avatar
         }
 
     private suspend fun <T> withCurrentIdentity(block: suspend (SessionIdentity) -> T): T {

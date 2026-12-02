@@ -16,5 +16,6 @@ interface ProfileRepository {
 
     suspend fun changePassword(currentPassword: String, newPassword: String)
 
-    suspend fun uploadAvatar(file: File, mimeType: String): UserProfile
+    /** Devuelve la ruta del avatar confirmado por el servidor. */
+    suspend fun uploadAvatar(file: File, mimeType: String): String
 }

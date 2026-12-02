@@ -194,11 +194,10 @@ class ProfileViewModel(
         avatarUploadJob = viewModelScope.launch {
             try {
                 if (currentIdentity() != identity) return@launch
-                val profile = repository.uploadAvatar(preview.file, preview.mimeType)
+                val avatarUrl = repository.uploadAvatar(preview.file, preview.mimeType)
                 if (currentIdentity() != identity) return@launch
-                check(profile.id == identity.userId) { "El perfil recibido pertenece a otra cuenta" }
                 _state.value = confirmed.copy(
-                    profile = profile,
+                    profile = confirmed.profile.copy(avatarUrl = avatarUrl),
                     avatarRevision = confirmed.avatarRevision + 1,
                     avatarSaved = true
                 )

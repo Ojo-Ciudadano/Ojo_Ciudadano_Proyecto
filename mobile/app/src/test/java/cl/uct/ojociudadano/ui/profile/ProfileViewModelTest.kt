@@ -252,7 +252,7 @@ class ProfileViewModelTest {
         var passwordPending: CompletableDeferred<Unit>? = null
         var passwordFailure: Exception? = null
 
-        override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+        override suspend fun uploadAvatar(file: File, mimeType: String): String =
             throw UnsupportedOperationException()
 
         override suspend fun updateProfile(

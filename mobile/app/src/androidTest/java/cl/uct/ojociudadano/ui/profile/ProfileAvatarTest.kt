@@ -142,9 +142,13 @@ class ProfileAvatarTest {
             assertEquals(1, repository.uploads)
             assertEquals("image/jpeg", repository.uploadMime)
         }
-        repository.result.complete(original)
+        val confirmedUrl = "/api/v1/usuarios/me/avatar"
+        repository.result.complete(confirmedUrl)
         awaitText("Foto de perfil actualizada.")
-        compose.runOnIdle { assertEquals(0, temporaryFiles()) }
+        compose.runOnIdle {
+            assertEquals(original.copy(avatarUrl = confirmedUrl), confirmed().profile)
+            assertEquals(0, temporaryFiles())
+        }
     }
 
     @Test fun failureKeepsPreviousProfileAndRetryPublishesTheNewAvatarAtTheSameUrl() {
@@ -170,13 +174,12 @@ class ProfileAvatarTest {
         }
         awaitButton("Reintentar")
         compose.onNodeWithText("Reintentar").performClick()
-        repository.result.complete(original.copy(name = "Camila actualizada"))
+        repository.result.complete(requireNotNull(original.avatarUrl))
         awaitText("Foto de perfil actualizada.")
 
         compose.runOnIdle {
             assertEquals(2, repository.uploads)
-            assertEquals(original.avatarUrl, confirmed().profile.avatarUrl)
-            assertEquals("Camila actualizada", confirmed().profile.name)
+            assertEquals(original, confirmed().profile)
             assertEquals(1L, confirmed().avatarRevision)
             assertEquals(0, temporaryFiles())
         }
@@ -193,7 +196,7 @@ class ProfileAvatarTest {
         repository.current = next
         establish(next)
         awaitText("Otra cuenta")
-        repository.result.complete(original)
+        repository.result.complete(requireNotNull(original.avatarUrl))
         compose.runOnIdle {
             assertEquals(next, confirmed().profile)
             assertFalse(confirmed().avatarSaved)
@@ -308,13 +311,13 @@ class ProfileAvatarTest {
 
     private inner class RecordingRepository : ProfileRepository {
         var current = original
-        var result = CompletableDeferred<UserProfile>()
+        var result = CompletableDeferred<String>()
         var uploads = 0
         var uploadMime: String? = null
 
         override suspend fun getProfile() = current
 
-        override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile {
+        override suspend fun uploadAvatar(file: File, mimeType: String): String {
             uploads++
             uploadMime = mimeType
             return withContext(NonCancellable) { result.await() }

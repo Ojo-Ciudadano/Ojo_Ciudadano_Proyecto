@@ -126,7 +126,7 @@ class ProfileEditingTest {
 
         override suspend fun getProfile() = original
 
-        override suspend fun uploadAvatar(file: File, mimeType: String): UserProfile =
+        override suspend fun uploadAvatar(file: File, mimeType: String): String =
             throw UnsupportedOperationException()
 
         override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
