@@ -134,9 +134,10 @@ class IncidentBrowsingTest {
             OjoCiudadanoTheme { AdminIncidentsScreen({}, {}, adminIncidentsViewModel = model) }
         }
         waitForText("Incidente 0")
-        selectOption("Estado", "Nuevo")
-        selectOption("Categoría", "Alumbrado")
-        selectOption("Comuna", "Temuco")
+        compose.onNodeWithText("Filtrar por estado, categoría o comuna").performScrollTo().performClick()
+        selectOption("Estado", "Nuevo", scroll = true)
+        selectOption("Categoría", "Alumbrado", scroll = true)
+        selectOption("Comuna", "Temuco", scroll = true)
 
         searchFor("coincidencia")
         waitForText("Coincidencia distante")
@@ -151,8 +152,10 @@ class IncidentBrowsingTest {
         compose.onNodeWithText("Coincidencia distante").assertIsDisplayed()
     }
 
-    private fun selectOption(label: String, option: String) {
-        compose.onNode(hasText(label) and hasClickAction()).performClick()
+    private fun selectOption(label: String, option: String, scroll: Boolean = false) {
+        val selector = compose.onNode(hasText(label) and hasClickAction())
+        if (scroll) selector.performScrollTo()
+        selector.performClick()
         compose.onNode(hasText(option) and hasAnyAncestor(isPopup())).performClick()
     }
 

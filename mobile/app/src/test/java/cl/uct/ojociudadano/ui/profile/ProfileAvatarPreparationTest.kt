@@ -55,8 +55,9 @@ class ProfileAvatarPreparationTest {
         runCurrent()
         val token = model.startAvatarSelection()
         model.selectAvatar(token, "content://test/original")
-        val preview = withTimeout(5_000) { model.avatarChange.first { it is ProfileAvatarChange.Preview } }
-            as ProfileAvatarChange.Preview
+        val preview = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            withTimeout(5_000) { model.avatarChange.first { it is ProfileAvatarChange.Preview } }
+        } as ProfileAvatarChange.Preview
         assertTrue(compressed)
         assertEquals(prepared, preview.file)
         assertFalse(source.exists())
@@ -78,15 +79,47 @@ class ProfileAvatarPreparationTest {
         manager.logout()
     }
 
+    @Test fun `invalid server confirmation preserves the previous avatar and preview`() = runTest {
+        val source = files.newFile("original.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val manager = testSessionManager()
+        val repository = AvatarRepository(manager.requireIdentity().userId).apply {
+            uploadFailure = cl.uct.ojociudadano.data.remote.error.ApiException.Unexpected(
+                IllegalStateException("incomplete response")
+            )
+        }
+        val model = ProfileViewModel(repository, manager, Store(source))
+        runCurrent()
+        val previous = model.state.value as ProfileUiState.Success
+        val token = model.startAvatarSelection()
+        model.selectAvatar(token, "content://test/original")
+        kotlinx.coroutines.withContext(Dispatchers.Default) {
+            withTimeout(5_000) { model.avatarChange.first { it is ProfileAvatarChange.Preview } }
+        }
+        model.confirmAvatar()
+        runCurrent()
+        val state = model.state.value as ProfileUiState.Success
+        assertEquals(previous.profile.avatarUrl, state.profile.avatarUrl)
+        assertEquals(previous.avatarRevision, state.avatarRevision)
+        assertFalse(state.avatarSaved)
+        val preview = model.avatarChange.value as ProfileAvatarChange.Preview
+        assertNotNull(preview.error)
+        assertTrue(source.exists())
+        assertEquals(1, repository.uploads)
+        model.dismissAvatarPreview()
+        manager.logout()
+    }
+
     private class AvatarRepository(id: String) : ProfileRepository {
         val confirmedReference = "/api/v1/usuarios/me/avatar"
-        private var profile = UserProfile(id, "Prueba", "prueba@example.invalid", null, null, listOf("CIUDADANO"), null)
+        private var profile = UserProfile(id, "Prueba", "prueba@example.invalid", null, null, listOf("CIUDADANO"), "/usuarios/me/avatar")
         var uploads = 0
+        var uploadFailure: Exception? = null
         override suspend fun getProfile() = profile
         override suspend fun updateProfile(expectedIdentity: SessionIdentity, name: String?, phone: String?) = profile
         override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
         override suspend fun uploadAvatar(file: File, mimeType: String): String {
             uploads++
+            uploadFailure?.let { throw it }
             assertTrue(file.length() <= 5L * 1024 * 1024)
             profile = profile.copy(avatarUrl = confirmedReference)
             return confirmedReference

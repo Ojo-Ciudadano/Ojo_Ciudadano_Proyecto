@@ -21,6 +21,7 @@ import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.requireIdentity
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -101,6 +102,8 @@ class ProfileViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                ensureActive()
+                if (currentIdentity() != identity) return@launch
                 _state.value = ProfileUiState.Error(
                     message = exception.profileMessage(),
                     canRetry = exception.isProfileRetryable()
@@ -261,9 +264,10 @@ class ProfileViewModel(
         ) return
         if (!validatePasswordChange(currentPassword, newPassword, confirmation).isValid) return
 
+        val identity = currentIdentity() ?: return
         _passwordChange.value = PasswordChangeStatus.Submitting
         passwordChangeJob = viewModelScope.launch {
-            _passwordChange.value = try {
+            val result = try {
                 repository.changePassword(currentPassword, newPassword)
                 PasswordChangeStatus.Success
             } catch (exception: CancellationException) {
@@ -271,6 +275,8 @@ class ProfileViewModel(
             } catch (exception: Exception) {
                 exception.toPasswordChangeStatus()
             }
+            ensureActive()
+            if (currentIdentity() == identity) _passwordChange.value = result
         }
     }
 

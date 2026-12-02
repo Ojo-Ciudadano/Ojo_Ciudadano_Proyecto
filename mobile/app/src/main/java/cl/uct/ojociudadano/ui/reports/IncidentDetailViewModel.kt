@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.data.repository.IncidentRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,21 +20,25 @@ class IncidentDetailViewModel(
     private val incidentId = id.trim()
     private val _state = MutableStateFlow(IncidentDetailState())
     val state = _state.asStateFlow()
+    private var loadJob: Job? = null
     init { load() }
     fun load() {
         if (incidentId.isEmpty()) {
             _state.value = IncidentDetailState(status = IncidentsUiState.Error(INVALID_INCIDENT_ID_MESSAGE))
             return
         }
-        viewModelScope.launch {
-            _state.value = IncidentDetailState()
+        loadJob?.cancel()
+        _state.value = IncidentDetailState()
+        loadJob = viewModelScope.launch {
             try {
-                _state.value = IncidentDetailState(
-                    repository.getIncidentById(incidentId),
-                    IncidentsUiState.Success
-                )
+                val incident = repository.getIncidentById(incidentId)
+                ensureActive()
+                _state.value = IncidentDetailState(incident, IncidentsUiState.Success)
             } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { _state.value = IncidentDetailState(status = IncidentsUiState.Error(e.incidentMessage())) }
+            } catch (e: Exception) {
+                ensureActive()
+                _state.value = IncidentDetailState(status = IncidentsUiState.Error(e.incidentMessage()))
+            }
         }
     }
 }

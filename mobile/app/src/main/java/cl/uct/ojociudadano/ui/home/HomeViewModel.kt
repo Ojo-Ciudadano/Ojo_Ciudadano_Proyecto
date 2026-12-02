@@ -10,6 +10,7 @@ import cl.uct.ojociudadano.data.repository.IncidentRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 
 import cl.uct.ojociudadano.ui.reports.IncidentsUiState
@@ -36,11 +37,13 @@ class HomeViewModel(
             _uiState.value = IncidentsUiState.Loading
             try {
                 val result = incidentRepository.getCurrentUserIncidents()
+                ensureActive()
                 _incidents.value = result
                 _uiState.value = if (result.isEmpty()) IncidentsUiState.Empty else IncidentsUiState.Success
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                ensureActive()
                 _incidents.value = emptyList()
                 _uiState.value = IncidentsUiState.Error(exception.incidentMessage())
                 runCatching {

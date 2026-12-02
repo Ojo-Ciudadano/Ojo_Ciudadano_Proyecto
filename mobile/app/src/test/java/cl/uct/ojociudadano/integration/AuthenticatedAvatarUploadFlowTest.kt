@@ -20,6 +20,32 @@ import org.junit.rules.TemporaryFolder
 class AuthenticatedAvatarUploadFlowTest {
     @get:Rule val files = TemporaryFolder()
 
+    @Test fun `incomplete avatar confirmation never reports a successful upload`() = runBlocking {
+        val jpeg = files.newFile("avatar.jpg")
+        check(ImageIO.write(BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB), "JPEG", jpeg))
+        val session = testSessionManager()
+        val invalidResponses = listOf(
+            "{}",
+            """{"avatar":null,"tipoMime":"image/jpeg","tamanoArchivo":100}""",
+            """{"avatar":"","tipoMime":"image/jpeg","tamanoArchivo":100}""",
+            """{"avatar":"/usuarios/me/avatar","tamanoArchivo":100}""",
+            """{"avatar":"/usuarios/me/avatar","tipoMime":"image/jpeg"}""",
+            """{"avatar":"/usuarios/me/avatar","tipoMime":"text/html","tamanoArchivo":100}""",
+            """{"avatar":"/usuarios/me/avatar","tipoMime":"image/jpeg","tamanoArchivo":5242881}"""
+        )
+        MockWebServer().use { server ->
+            val repository = RemoteProfileRepository(
+                RetrofitClient.createApiService(server.url("/").toString(), session), session
+            )
+            invalidResponses.forEachIndexed { index, json ->
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(json))
+                val failure = runCatching { repository.uploadAvatar(jpeg, "image/jpeg") }.exceptionOrNull()
+                assertTrue("Incomplete response must fail: $json", failure is ApiException.Unexpected)
+                assertEquals(index + 1, server.requestCount)
+            }
+        }
+    }
+
     @Test fun `the avatar stays saved when a separate profile reload fails`() = runBlocking {
         val jpeg = files.newFile("avatar.jpg")
         check(ImageIO.write(BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB), "JPEG", jpeg))
