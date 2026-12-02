@@ -1,11 +1,11 @@
-# Plan de Pruebas Web por Rol y Matriz de Permisos (Sprint 2)
+# Plan de Pruebas Web por Rol y Matriz de Permisos — Sprint 3 (base Sprint 2)
 
-**Proyecto:** Ojo Ciudadano  
-**Versión:** 1.0.0 — Sprint 2  
-**Fecha:** 31 de octubre de 2026  
-**Responsable:** Bernardo Sandoval  
-**Tarea / Issue:** #155 — Elaborar el plan de pruebas Web por rol y la matriz de permisos  
-**Estado del documento:** Planificado (Casos definidos; ejecución completa sujeta a campaña de pruebas e informe `BER-08`)
+**Proyecto:** Ojo Ciudadano<br>
+**Versión:** 1.5.0 — Sprint 3<br>
+**Fecha:** 1 de diciembre de 2026<br>
+**Responsable:** Bernardo Sandoval<br>
+**Tarea / Issue:** #354 — Diseñar y ejecutar el plan de QA de la interfaz web del Sprint 3 (base: #155)
+**Estado del documento:** CP-WEB-10 actualizado con evidencia persistente; CP-NEG-05 queda parcial hasta incorporar una captura propia del formulario completo con GPS denegado.
 
 ---
 
@@ -14,13 +14,18 @@
 | Versión | Fecha | Autor | Descripción del cambio |
 | :--- | :--- | :--- | :--- |
 | `1.0.0` | 2026-10-31 | Bernardo Sandoval | Versión inicial del plan de pruebas Web por rol y matriz de permisos para Sprint 2 (#155). |
+| `1.1.0` | 2026-12-01 | Bernardo Sandoval | Incorporación de casos Sprint 3 y registro del intento de ejecución local. |
+| `1.2.0` | 2026-12-01 | Bernardo Sandoval | Actualización del alcance a Sprint 3, trazabilidad por caso y preparación de evidencias de ejecución. |
+| `1.3.0` | 2026-12-01 | Bernardo Sandoval | Ejecución manual con cuentas Ciudadano y Administrador; resultados y capturas persistentes por caso. |
+| `1.4.0` | 2026-12-01 | Bernardo Sandoval | Evidencia adicional y cierre de CP-WEB-10 y CP-NEG-05; identidad de la cuenta Ciudadano confirmada. |
+| `1.5.0` | 2026-12-01 | Bernardo Sandoval | Revisión de evidencias; CP-NEG-05 vuelve a parcial por falta de una captura del formulario completo con GPS denegado; se identifican ambas cuentas ciudadanas en CP-WEB-10. |
 
 ---
 
 ## 1. Objetivo y Alcance
 
 ### 1.1 Objetivo
-Establecer un plan de pruebas versionado y auditable para los flujos de la plataforma Web de **Ojo Ciudadano** durante el Sprint 2, junto con una matriz de permisos por endpoint y operación que permita verificar de forma consistente:
+Mantener la matriz de permisos y los casos base del Sprint 2, y documentar y ejecutar los flujos de interfaz Web del Sprint 3 de **Ojo Ciudadano** con resultados y evidencias trazables:
 1. El control de acceso para los roles vigentes (**Ciudadano** y **Administrador**).
 2. La distinción entre solicitudes sin autenticación válida (`401 Unauthorized`) y solicitudes autenticadas sin permisos suficientes (`403 Forbidden`).
 3. El cumplimiento de las restricciones de propiedad sobre recursos del usuario autenticado (perfil propio y notificaciones).
@@ -36,10 +41,10 @@ Establecer un plan de pruebas versionado y auditable para los flujos de la plata
 | **Issue #86** | API para subir, consultar y descargar evidencias fotográficas | Define las rutas, códigos y límites de tamaño de evidencias (M-17, M-18, M-21, M-22). |
 | **Issue #106** | Evidencias en las respuestas de incidentes | Define el arreglo `evidencias` en las respuestas de incidentes (M-10, M-11). |
 | **Issue #116** | Matriz de transiciones de estados de incidentes | Fuente única de las transiciones permitidas y del rechazo `409` (`docs/MATRIZ_TRANSICIONES_INCIDENTES.md`). |
-| **ADR-001 (#126)** | Continuidad del versionado `/api/v1` | Reglas de compatibilidad de contratos durante el Sprint 2. |
+| **ADR-001 (#126)** | Continuidad del versionado `/api/v1` | Reglas de compatibilidad de contratos vigentes durante los Sprints 2 y 3. |
 | **BER-03** | Colección Postman de pruebas de API | Insumo complementario para pruebas de contrato en backend (fuera de alcance de este documento). |
 | **BER-04** | Automatización del flujo E2E | Automatizará los escenarios críticos descritos en este plan. |
-| **BER-08** | Informe final de pruebas del Sprint 2 | Utilizará este plan y sus tablas de registro para contrastar la cobertura y evidencias obtenidas. |
+| **BER-08** | Informe de cierre de pruebas del Sprint 3 | Consolidará los resultados y evidencias de ejecución registrados en este plan. |
 
 ---
 
@@ -131,7 +136,7 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 
 ## 5. Catálogo de Casos de Prueba Web por Flujo y Rol
 
-> **Nota sobre el estado de los casos:** Todos los casos de esta sección se encuentran en estado **`DISEÑADO / PENDIENTE DE EJECUCIÓN MANUAL`** o **`PENDIENTE DE IMPLEMENTACIÓN DE PANTALLA`**, salvo aquellos cuya lógica base de cliente HTTP ya cuenta con cobertura unitaria automatizada (`#150`). Ningún caso debe reportarse como ejecutado sin adjuntar su evidencia real en el informe `BER-08`.
+> **Nota sobre el estado de los casos:** Los casos base de esta sección conservan su estado registrado; ningún caso debe reportarse como ejecutado sin evidencia real. El cierre de resultados del Sprint 3 se consolidará en `BER-08`.
 
 ### 5.1 Flujo A: Autenticación, Sesión, Perfil Propio y Manejo 401/403
 
@@ -296,6 +301,78 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 
 ---
 
+### 5.5 Casos Sprint 3: Ubicación, Evidencias, Mapa, Notificaciones y Usuarios
+
+#### Caso CP-WEB-10: Alternancia entre GPS y ubicación manual al crear un reporte
+- **Rol:** `CIUDADANO`
+- **Estado:** `APROBADO`
+- **Issues vinculadas:** #337, #338
+- **Relación:** Complementa `CP-NEG-05`, que verifica el rechazo del envío sin coordenadas tras denegar GPS. Este caso se centra en alternar el modo y recuperar el flujo seleccionando un punto manual.
+- **Precondiciones:** Sesión CIUDADANO activa; categorías disponibles; permiso de ubicación concedido para la variante GPS; mapa interactivo disponible para la variante manual.
+- **Datos de prueba:** Reporte de prueba no sensible; posición GPS del navegador; un punto distinto seleccionable en el mapa.
+- **Pasos:**
+  1. Abrir **+ Nuevo reporte** y seleccionar el modo GPS; solicitar la ubicación actual y comprobar que el formulario muestra coordenadas.
+  2. Cambiar a modo manual, seleccionar un punto del mapa y comprobar que las coordenadas cambian a las del punto elegido.
+  3. Alternar nuevamente a GPS y verificar que el formulario distingue el modo activo y la ubicación correspondiente.
+  4. Denegar el permiso de ubicación en la configuración del navegador, recargar, volver a solicitar GPS y comprobar el aviso y la alternativa manual.
+  5. Seleccionar una ubicación manual después de la denegación y verificar que aparecen coordenadas válidas.
+- **Resultado esperado:** Los controles GPS/manual alternan sin conservar coordenadas obsoletas; la denegación se informa claramente; el pin manual establece latitud y longitud y permite continuar. Sin coordenadas válidas no se envía el reporte.
+
+#### Caso CP-WEB-11: Visor de evidencias, carrusel y zoom
+- **Rol:** `CIUDADANO` / `ADMIN`
+- **Estado:** `BLOQUEADO (ACCESO / DATOS DE PRUEBA)`
+- **Issue vinculada:** #339
+- **Precondiciones:** Sesión activa; incidente accesible con al menos dos imágenes de evidencia válidas.
+- **Pasos:**
+  1. Abrir el detalle del incidente y seleccionar una evidencia.
+  2. Comprobar que el visor a pantalla completa abre la imagen seleccionada.
+  3. Avanzar y retroceder en el carrusel y verificar que cambia la imagen y su posición.
+  4. Usar ampliar, reducir y restablecer zoom; comprobar visualmente cada cambio.
+  5. Cerrar el visor y verificar que se regresa al detalle del mismo incidente.
+- **Resultado esperado:** Se abre la imagen elegida; el carrusel recorre todas las evidencias disponibles; ampliar/reducir modifica la escala y restablecer vuelve a la escala inicial sin cerrar ni perder la imagen seleccionada.
+
+#### Caso CP-WEB-12: Agrupación y prioridad de marcadores en el mapa
+- **Rol:** `CIUDADANO` / `ADMIN`
+- **Estado:** `APROBADO`
+- **Issues vinculadas:** #319, #320
+- **Precondiciones:** Sesión activa; incidentes georreferenciados de prueba, incluidos dos o más próximos entre sí y con prioridades/estados distintos.
+- **Pasos:**
+  1. Abrir **Mapa** y encuadrar el área con los incidentes agrupables.
+  2. Comparar el número mostrado por cada clúster con los incidentes incluidos en esa área.
+  3. Acercar el mapa progresivamente hasta que el clúster se expanda en marcadores individuales.
+  4. Comparar el aspecto de marcadores de prioridades distintas y abrirlos para comprobar que muestran el estado del incidente.
+- **Resultado esperado:** El clúster informa el conteo real de sus incidentes y se desagrupa al alcanzar el nivel de zoom correspondiente; los marcadores diferencian las prioridades y permiten identificar el estado.
+
+#### Caso CP-WEB-13: Actualización automática y lectura de notificaciones
+- **Rol:** `CIUDADANO` / `ADMIN`
+- **Estado:** `PARCIAL (LLEGADA AUTOMÁTICA NO VERIFICADA)`
+- **Issues vinculadas:** #328, #329
+- **Precondiciones:** Sesión activa con la bandeja de notificaciones abierta; cuenta con una notificación inicial no leída; segundo flujo/usuario autorizado para generar una notificación nueva mientras la página permanece abierta.
+- **Pasos:**
+  1. Registrar el listado y el contador inicial de no leídas sin recargar la página.
+  2. Generar una notificación para la cuenta desde el segundo flujo y esperar el ciclo de actualización automática.
+  3. Comprobar que aparece la nueva notificación y que el contador aumenta sin recargar.
+  4. Aplicar los filtros disponibles y verificar que el listado refleja el filtro seleccionado.
+  5. Marcar una notificación propia como leída y comprobar la actualización del listado y la disminución del contador.
+  6. Abrir el acceso al incidente desde la notificación, si tiene incidente asociado.
+- **Resultado esperado:** La notificación y el contador se actualizan automáticamente; los filtros presentan los resultados correspondientes; marcar como leída actualiza el elemento y el contador sin recargar; el acceso abre el incidente asociado.
+
+#### Caso CP-WEB-14: Búsqueda, filtro, paginación y cambio de rol
+- **Rol:** `ADMIN`
+- **Estado:** `APROBADO`
+- **Issue vinculada:** #345
+- **Precondiciones:** Sesión ADMIN activa; conjunto de usuarios de prueba que ocupe al menos dos páginas, incluya varios roles y un usuario secundario `CIUDADANO` que no sea la cuenta en sesión.
+- **Pasos:**
+  1. Abrir **Administración → Usuarios** y comprobar el listado y los controles de paginación.
+  2. Buscar un usuario identificable en la primera página y repetir la búsqueda desde otra página.
+  3. Filtrar por rol y navegar entre páginas; comprobar que búsqueda y filtro se conservan o se reinician de forma explícita y consistente.
+  4. Iniciar un cambio de rol para un usuario secundario y cancelar en el diálogo de confirmación; comprobar que no cambia.
+  5. Iniciar el cambio nuevamente, confirmar el nuevo rol y comprobar el valor actualizado en el listado.
+  6. Restaurar el rol original del usuario de prueba y verificar que no se modificó el rol del administrador en sesión.
+- **Resultado esperado:** La búsqueda y el filtro operan sobre los usuarios esperados al cambiar de página; cancelar no modifica datos; confirmar actualiza el rol del usuario seleccionado y se mantiene la protección del usuario administrador actual.
+
+---
+
 ## 6. Casos de Prueba Negativos y de Borde (Obligatorios)
 
 #### Caso CP-NEG-01: Rechazo `403 Forbidden` cuando un Ciudadano intenta ejecutar una operación de Administrador (conservando sesión)
@@ -364,8 +441,9 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 - **Rol:** `CIUDADANO`
 - **Issues vinculadas:** Flujo de geolocalización Web
 - **Cobertura automatizada:** Previsto en pruebas de componente de formulario.
-- **Estado:** Diseñado (Pendiente de implementación de captura GPS/Mapa en creación Web)
-- **Prerrequisitos:** Sesión iniciada como `CIUDADANO`; bloquear el permiso de ubicación (`Location: Block`) en la configuración del navegador para `localhost:5173`.
+- **Estado:** `PARCIAL (FALTA CAPTURA DEL FORMULARIO COMPLETO CON GPS DENEGADO)`
+- **Relación:** Complementa `CP-WEB-10`; aquí se verifica que no se pueda enviar el formulario sin coordenadas.
+- **Prerrequisitos:** Sesión iniciada como `CIUDADANO`; bloquear el permiso de ubicación (`Location: Block`) en la configuración del navegador para `127.0.0.1:5173`.
 - **Datos de prueba:** Formulario con título, descripción y categoría completos, pero sin coordenadas seleccionadas.
 - **Pasos:**
   1. Abrir el formulario de creación de reporte y presionar **Usar mi ubicación actual**.
@@ -409,7 +487,7 @@ Para evitar vulnerabilidades de tipo *Broken Object Level Authorization (BOLA / 
 
 ## 7. Procedimiento de Registro de Resultados, Evidencias y Defectos
 
-Para garantizar trazabilidad en el **Informe Final del Sprint 2 (`BER-08`)** y evitar confundir casos meramente planificados con casos efectivamente probados, toda ejecución deberá registrarse bajo las siguientes reglas:
+Para garantizar trazabilidad en el **Informe de cierre del Sprint 3 (`BER-08`)** y evitar confundir casos meramente planificados con casos efectivamente probados, toda ejecución deberá registrarse bajo las siguientes reglas:
 
 ### 7.1 Estados Permitidos de un Caso de Prueba
 - **`PENDIENTE`**: Caso diseñado en este plan pero aún no ejecutado contra el entorno integrado.
@@ -417,9 +495,11 @@ Para garantizar trazabilidad en el **Informe Final del Sprint 2 (`BER-08`)** y e
 - **`BLOQUEADO (ENTORNO)`**: Los contenedores Docker, bases de datos o servicios no están disponibles.
 - **`AUTOMATIZADO (UNIT)`**: La lógica del caso está cubierta por una prueba automatizada en el repositorio que se ejecutó con éxito. Verifica el comportamiento del cliente o del servicio con dependencias simuladas, por lo que **no** reemplaza la ejecución integrada contra los servicios reales.
 - **`APROBADO`**: Ejecutado contra los servicios reales; tanto la respuesta HTTP como el comportamiento visual en la Web coinciden con el resultado esperado y cuentan con evidencia.
+- **`PARCIAL`**: Se ejecutó una parte del caso, pero al menos un criterio quedó sin verificar; documentar el criterio pendiente y su motivo. No equivale por sí solo a un defecto.
 - **`REPROBADO`**: Ejecutado, pero el código HTTP, la persistencia o la interfaz Web difieren del resultado esperado (requiere abrir registro de defecto).
+- **`BLOQUEADO (ACCESO / DATOS DE PRUEBA)`**: No se pudo ejecutar el flujo porque no había una sesión de rol válida disponible o faltaban los datos de prueba requeridos. No equivale a un fallo funcional.
 
-### 7.2 Plantilla de Matriz de Ejecución (para completar en `BER-08`)
+### 7.2 Plantilla de Matriz de Ejecución (para consolidar en `BER-08`, Sprint 3)
 
 | ID Caso | Rol Probado | Estado Actual | Código HTTP Observado | Fecha Ejecución | Evidencia (Captura / Log / Test) | ID Defecto |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -436,7 +516,7 @@ Para garantizar trazabilidad en el **Informe Final del Sprint 2 (`BER-08`)** y e
 | `CP-NEG-02` | `ADMIN` | `PENDIENTE` | — | — | — | — |
 | `CP-NEG-03` | `ADMIN` | `PENDIENTE` | — | — | — | — |
 | `CP-NEG-04` | `ADMIN` | `PENDIENTE` | — | — | — | — |
-| `CP-NEG-05` | `CIUDADANO` | `BLOQUEADO (FALTA IMPLEMENTACIÓN)` | — | — | — | — |
+| `CP-NEG-05` | `CIUDADANO` | `PARCIAL` | — | 2026-12-01 | [CP-WEB-10-denegado.png](evidencias/sprint3/CP-WEB-10-denegado.png), [CP-NEG-05-sin-coordenadas.png](evidencias/sprint3/CP-NEG-05-sin-coordenadas.png); falta captura del formulario completo con GPS denegado | — |
 | `CP-NEG-06` | `CIUDADANO` | `PENDIENTE` | — | — | — | — |
 | `CP-NEG-07` | `CIUDADANO` | `PENDIENTE` | — | — | — | — |
 
@@ -448,7 +528,7 @@ Cuando un caso resulte **`REPROBADO`**, se documentará en el informe de pruebas
 
 | Campo | Detalle a registrar |
 | :--- | :--- |
-| **ID Defecto** | `DEF-S2-XX` |
+| **ID Defecto** | `DEF-S3-XX` |
 | **Caso Asociado** | Ej. `CP-NEG-03` |
 | **Severidad** | `Crítica` (vulnerabilidad de permisos / caída), `Alta` (flujo bloqueado), `Media` (mensaje/UI inconsistente), `Baja` (cosmético). |
 | **Ruta Web / Endpoint** | Ej. `/admin` — `PATCH /api/v1/usuarios/:id/rol` |
@@ -459,9 +539,9 @@ Cuando un caso resulte **`REPROBADO`**, se documentará en el informe de pruebas
 
 ---
 
-## 8. Pendientes de Verificación antes de la Campaña de Pruebas
+## 8. Pendientes transversales del plan base
 
-Los siguientes puntos dependen del estado de `integration` al momento de ejecutar la campaña y deben confirmarse antes de pasar los casos de `PENDIENTE` a su ejecución:
+Esta sección conserva verificaciones del plan base de Sprint 2. No sustituye ni invalida los resultados de ejecución Sprint 3 registrados en la sección 9.
 
 1. **`PATCH /notificaciones/:id/leida` (M-20, CP-WEB-09):** resuelto en #327. El contrato individual y el masivo (`PATCH /notificaciones/leidas`) están documentados en `docs/API_NOTIFICACIONES_LEIDAS.md` y expuestos en Swagger. Queda pendiente solo conectar los controles de lectura en la vista Web (FRN-05, fuera de alcance de #327).
 2. **Autoría en `POST /incidentes` (M-12, CP-NEG-07):** confirmar si `usuarioReportaId` se toma del token o del cuerpo de la solicitud. Si proviene del cuerpo, registrar un defecto `Crítica`.
@@ -469,3 +549,32 @@ Los siguientes puntos dependen del estado de `integration` al momento de ejecuta
 4. **Resultados por definir:** `#120` (M-16, visibilidad del historial para `CIUDADANO`), `#122` (M-05 y CP-NEG-03; confirmar además si la regla de auto-degradación forma parte de la Issue) y `#123` (M-15 y CP-NEG-04).
 5. **Dependencias de implementación:** `#117` (endpoint de estado) para M-13, CP-NEG-01 y CP-NEG-02; fusión de `#150` para citar su archivo de pruebas.
 6. **Rutas Web (sección 2.1):** contrastar con `config/navigation` y `App.tsx`.
+
+---
+
+## 9. Ejecución Sprint 3 — 2026-12-01
+
+### 9.1 Entorno y evidencia común
+
+- **Entorno probado:** Desarrollo local; frontend `http://127.0.0.1:5173`; rama `feature/354-qa-interfaz-web-sprint-3`; HEAD `e509b09` (árbol de trabajo con cambios sin commit).
+- **Navegador:** Chrome `150.0.7871.250`, Electron `43.8.10` (navegador integrado de VS Code).
+- **Continuación de ubicación (CP-WEB-10 y CP-NEG-05):** Chrome `158.0.8127.89` (64 bits), Windows 11 `26H2`; HEAD `e509b09`, árbol de trabajo con cambios sin commit.
+- **Cuentas/roles:** Se ejecutaron flujos con los roles `CIUDADANO` y `ADMIN`. En Mi perfil se confirmó que la sesión de `Ciudadano Demo Tres` corresponde a `ciudadano.demo3@ojociudadano.cl` (`CIUDADANO`); no se atribuye esta continuación a `ciudadano@ojociudadano.cl`. No se registran contraseñas.
+- **Servicios:** `api-gateway` (`3000`), `auth-usuarios` (`3001`), `incidentes` (`3002`) y `notificaciones` (`3003`); los cuatro endpoints `/health` respondieron `200` con `{"status":"ok"}` durante esta ejecución.
+- **Datos observados:** El mapa mostró 9 incidentes en dos clústeres; se inspeccionó un incidente sin fotografías. La bandeja del administrador tenía 2 notificaciones y 2 no leídas al inicio del flujo; tras marcar una como leída, quedaron 1 no leída. La gestión mostraba 15 usuarios en 2 páginas y 14 ciudadanos en 2 páginas.
+- **Cambios de prueba:** No se crearon incidentes ni fotografías. Se confirmó un cambio de rol de un usuario secundario y se restauró a `CIUDADANO`; se verificó el rol restaurado. Una notificación existente se marcó como leída. No se pudo revertir esa lectura.
+- **Evidencia:** Las capturas de ejecución están en [`evidencias/sprint3/`](evidencias/sprint3/) y se enlazan desde la tabla 9.2.
+- **Resultado global:** `CP-WEB-10`, `CP-WEB-12` y `CP-WEB-14` aprobados; `CP-NEG-05` y `CP-WEB-13` siguen parciales (falta evidencia independiente del formulario completo con GPS denegado y no se generó una notificación nueva con la bandeja abierta, respectivamente); `CP-WEB-11` sigue bloqueado porque no se encontró un incidente con al menos dos imágenes y no se crearon datos sin limpieza reversible. No se observó un fallo funcional que justifique un defecto BER-07.
+
+### 9.2 Matriz de resultados Sprint 3
+
+| ID Caso | Rol | Estado | Entorno (navegador, versión, URL, commit) | Resultado observado | Evidencia | Defecto |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `CP-WEB-10` | `CIUDADANO` (Demo Uno y Demo Tres; `ciudadano.demo3@ojociudadano.cl` confirmado para Demo Tres) | `APROBADO` | Ejecución inicial: Chrome `150.0.7871.250` / Electron `43.8.10`; continuación: Chrome `158.0.8127.89` (64 bits), Windows 11 `26H2`; `http://127.0.0.1:5173`; `e509b09` | La ejecución anterior mostró GPS `-33.5133, -70.7193` y el punto manual de Temuco `-38.735875, -72.590790`. En la continuación, con el permiso bloqueado y tras recargar, apareció el aviso de denegación; después se seleccionó manualmente el punto `-38.623094, -72.621565`. La captura muestra la comuna Collipulli y el punto elegido cerca de Temuco; se seleccionó para verificar coordenadas, sin validar correspondencia entre comuna y punto. No se envió el reporte. Las capturas anteriores de GPS/manual muestran el perfil `Ciudadano Demo Uno`; las nuevas capturas corresponden a `Ciudadano Demo Tres` (`ciudadano.demo3@ojociudadano.cl`). | [CP-WEB-10.png](evidencias/sprint3/CP-WEB-10.png), [CP-WEB-10-gps.png](evidencias/sprint3/CP-WEB-10-gps.png), [CP-WEB-10-denegado.png](evidencias/sprint3/CP-WEB-10-denegado.png), [CP-WEB-10-manual-post-denegacion.png](evidencias/sprint3/CP-WEB-10-manual-post-denegacion.png) | — |
+| `CP-WEB-11` | `CIUDADANO` | `BLOQUEADO (ACCESO / DATOS DE PRUEBA)` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | El detalle inspeccionado no tenía fotografías. Sin un incidente con al menos dos imágenes no se pudo verificar apertura, carrusel ni controles de zoom. No se añadieron evidencias porque no se identificó un método de limpieza reversible. | [CP-WEB-11-bloqueado.png](evidencias/sprint3/CP-WEB-11-bloqueado.png) | — |
+| `CP-WEB-12` | `CIUDADANO` | `APROBADO` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | Se observaron 9 incidentes en clústeres de 2 y 7; al acercar el mapa, el clúster se expandió en marcadores individuales. Los marcadores distinguieron prioridades Baja, Media y Alta; el detalle mostró prioridad Alta y estado “En revisión”. | [CP-WEB-12.png](evidencias/sprint3/CP-WEB-12.png), [CP-WEB-12-marcadores.png](evidencias/sprint3/CP-WEB-12-marcadores.png), [CP-WEB-12-estado.png](evidencias/sprint3/CP-WEB-12-estado.png) | — |
+| `CP-WEB-13` | `ADMIN` | `PARCIAL` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | La bandeja mostró 2 no leídas; el filtro de no leídas funcionó. Marcar una como leída bajó el contador a 1 y actualizó el listado sin recargar. “Ver incidente” abrió el incidente asociado. No se generó una notificación nueva mientras la bandeja estaba abierta, por lo que la llegada automática queda sin verificar. | [CP-WEB-13-inicial.png](evidencias/sprint3/CP-WEB-13-inicial.png), [CP-WEB-13-leida.png](evidencias/sprint3/CP-WEB-13-leida.png), [CP-WEB-13-acceso-incidente.png](evidencias/sprint3/CP-WEB-13-acceso-incidente.png) | — |
+| `CP-WEB-14` | `ADMIN` | `APROBADO` | Chrome `150.0.7871.250` / Electron `43.8.10`; `http://127.0.0.1:5173`; `e509b09` | Se verificaron 15 usuarios en 2 páginas; buscar desde la segunda página y filtrar `CIUDADANO` (14 resultados en 2 páginas) funcionaron. Cancelar conservó el rol original; confirmar cambió el rol del usuario secundario, y luego se restauró a `CIUDADANO` y se verificó. | [CP-WEB-14-pagina1.png](evidencias/sprint3/CP-WEB-14-pagina1.png), [CP-WEB-14-pagina2.png](evidencias/sprint3/CP-WEB-14-pagina2.png), [CP-WEB-14-filtro-pagina2.png](evidencias/sprint3/CP-WEB-14-filtro-pagina2.png), [CP-WEB-14-cancelar.png](evidencias/sprint3/CP-WEB-14-cancelar.png), [CP-WEB-14-confirmar.png](evidencias/sprint3/CP-WEB-14-confirmar.png), [CP-WEB-14-confirmado.png](evidencias/sprint3/CP-WEB-14-confirmado.png), [CP-WEB-14-busqueda-restaurada.png](evidencias/sprint3/CP-WEB-14-busqueda-restaurada.png) | — |
+| `CP-NEG-05` | `CIUDADANO` (`ciudadano.demo3@ojociudadano.cl`) | `PARCIAL` | Chrome `158.0.8127.89` (64 bits), Windows 11 `26H2`; `http://127.0.0.1:5173`; `e509b09` | La captura de formulario completo sin coordenadas es del modo manual; la captura del aviso de denegación no muestra simultáneamente el formulario completo. No se envió el formulario. Falta la captura específica que combine GPS denegado con formulario completo y botón de envío deshabilitado. | [CP-WEB-10-denegado.png](evidencias/sprint3/CP-WEB-10-denegado.png), [CP-NEG-05-sin-coordenadas.png](evidencias/sprint3/CP-NEG-05-sin-coordenadas.png) | — |
+
+`—` en la columna Defecto indica que no se observó un fallo funcional confirmado. Los criterios pendientes por falta de datos o por no poder generar el evento se mantienen como parciales/bloqueados; si una nueva ejecución revela una discrepancia, registrar el hallazgo y vincularlo con BER-07. Los resultados aquí registrados se consolidarán en BER-08, informe de cierre del Sprint 3.
