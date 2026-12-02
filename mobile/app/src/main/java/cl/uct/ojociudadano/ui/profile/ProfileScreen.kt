@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,12 +34,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +53,8 @@ import cl.uct.ojociudadano.data.session.SessionManager
 import cl.uct.ojociudadano.ui.components.CitizenHeader
 import cl.uct.ojociudadano.ui.components.CitizenMessage
 import cl.uct.ojociudadano.ui.components.ShimmerBox
+import cl.uct.ojociudadano.ui.report.photo.rememberGalleryPhotoPickerLauncher
+import cl.uct.ojociudadano.ui.report.photo.rememberPhotoCaptureLauncher
 import cl.uct.ojociudadano.ui.reports.incidentDate
 import cl.uct.ojociudadano.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -76,7 +76,11 @@ fun ProfileScreen(
     val application = LocalContext.current.applicationContext as OjoCiudadanoApplication
     val model: ProfileViewModel = viewModel(
         factory = remember(application, sessionManager) {
-            ProfileViewModel.Factory(application.container.profileRepository, sessionManager)
+            ProfileViewModel.Factory(
+                application.container.profileRepository,
+                sessionManager,
+                application.container.avatarPhotoStore
+            )
         }
     )
     val themePreferences = application.container.themePreferences
@@ -109,6 +113,41 @@ internal fun ProfileContent(
 ) {
     val state by model.state.collectAsState()
     val edit by model.edit.collectAsState()
+    val avatarChange by model.avatarChange.collectAsState()
+    val profileId = (state as? ProfileUiState.Success)?.profile?.id
+    var showAvatarSources by rememberSaveable(profileId) { mutableStateOf(false) }
+    val avatarStore = model.avatarPhotoStore
+    if (avatarStore != null) {
+        val gallery = rememberGalleryPhotoPickerLauncher(
+            onStart = model::startAvatarSelection,
+            onSelected = model::selectAvatar,
+            onCancelled = { model.finishAvatarSelection(it) },
+            onError = model::finishAvatarSelection
+        )
+        val camera = rememberPhotoCaptureLauncher(
+            fileStore = avatarStore,
+            onStart = model::startAvatarSelection,
+            onCaptured = model::captureAvatar,
+            onCancelled = { model.finishAvatarSelection(it) },
+            onError = model::finishAvatarSelection
+        )
+        if (profileId != null && showAvatarSources && avatarChange is ProfileAvatarChange.Idle) {
+            AvatarSourceDialog(
+                onGallery = {
+                    showAvatarSources = false
+                    gallery.launch()
+                },
+                onCamera = {
+                    showAvatarSources = false
+                    camera.launch()
+                },
+                onDismiss = { showAvatarSources = false }
+            )
+        }
+        (avatarChange as? ProfileAvatarChange.Preview)?.let { preview ->
+            AvatarPreviewDialog(preview, model::confirmAvatar, model::dismissAvatarPreview)
+        }
+    }
     ProfileContent(
         state = state,
         onRetry = model::retry,
@@ -120,7 +159,12 @@ internal fun ProfileContent(
         onEditProfile = model::openEditor,
         passwordChange = passwordChange,
         onChangePassword = onChangePassword,
-        onPasswordChangeResultHandled = onPasswordChangeResultHandled
+        onPasswordChangeResultHandled = onPasswordChangeResultHandled,
+        onChangeAvatar = if (avatarStore != null) ({ showAvatarSources = true }) else null,
+        avatarControlsEnabled = avatarChange is ProfileAvatarChange.Idle && edit == null,
+        avatarBusy = avatarChange is ProfileAvatarChange.Preparing ||
+            avatarChange is ProfileAvatarChange.Uploading,
+        avatarError = (avatarChange as? ProfileAvatarChange.Idle)?.error
     )
     edit?.let { draft ->
         EditProfileDialog(
@@ -146,7 +190,11 @@ fun ProfileContent(
     onEditProfile: (() -> Unit)? = null,
     passwordChange: PasswordChangeStatus = PasswordChangeStatus.Idle,
     onChangePassword: (String, String, String) -> Unit = { _, _, _ -> },
-    onPasswordChangeResultHandled: () -> Unit = {}
+    onPasswordChangeResultHandled: () -> Unit = {},
+    onChangeAvatar: (() -> Unit)? = null,
+    avatarControlsEnabled: Boolean = true,
+    avatarBusy: Boolean = false,
+    avatarError: String? = null
 ) {
     var showChangePassword by remember { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
@@ -172,22 +220,36 @@ fun ProfileContent(
             ProfileUiState.Loading -> ProfileLoading()
             is ProfileUiState.Error -> ProfileError(state, onRetry)
             is ProfileUiState.Success -> {
-                ProfileIdentity(state.profile)
+                ProfileIdentity(state, avatarBusy)
+                if (onChangeAvatar != null) {
+                    OutlinedButton(
+                        onClick = onChangeAvatar,
+                        enabled = avatarControlsEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.profile_avatar_change))
+                    }
+                }
+                avatarError?.let { CitizenMessage(it, isError = true) }
+                if (state.avatarSaved) {
+                    CitizenMessage(stringResource(R.string.profile_avatar_saved))
+                }
                 ProfileDetails(state.profile)
                 if (state.changesSaved) {
                     CitizenMessage(stringResource(R.string.profile_edit_success))
                 }
                 if (onEditProfile != null) {
-                    OutlinedButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onEditProfile,
+                        enabled = avatarControlsEnabled,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(stringResource(R.string.profile_edit_title))
                     }
                 }
             }
         }
         ThemeSettingsCard(themeMode, onThemeModeChange)
-        OutlinedButton(onClick = onEditProfile ?: {}, enabled = onEditProfile != null, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.profile_edit_title))
-        }
         OutlinedButton(
             onClick = { onPasswordChangeResultHandled(); showChangePassword = true },
             modifier = Modifier.fillMaxWidth()
@@ -261,7 +323,8 @@ private fun ProfileError(state: ProfileUiState.Error, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ProfileIdentity(profile: UserProfile) {
+private fun ProfileIdentity(state: ProfileUiState.Success, avatarBusy: Boolean) {
+    val profile = state.profile
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Row(
             modifier = Modifier
@@ -270,14 +333,7 @@ private fun ProfileIdentity(profile: UserProfile) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
         ) {
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            ProfileAvatar(state, avatarBusy)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     profile.name,

@@ -46,6 +46,7 @@ class OjoCiudadanoApplication : Application(), SingletonImageLoader.Factory {
         )
         container.applicationScope.launch(Dispatchers.IO) {
             container.evidenceTempCleaner.cleanupExpired()
+            container.avatarPhotoStore.cleanupExpired()
         }
     }
 

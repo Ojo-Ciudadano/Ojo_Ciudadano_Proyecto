@@ -3,4 +3,7 @@
     <cache-path
         name="evidence_photos"
         path="evidences/" />
+    <cache-path
+        name="profile_avatar"
+        path="profile-avatar/" />
 </paths>
