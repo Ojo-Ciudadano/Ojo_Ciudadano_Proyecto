@@ -105,6 +105,27 @@ class CreateReportViewModelTest {
     }
 
     @Test
+    fun `client validation message is shown when backend returns safe field error`() = runTest {
+        val model = createViewModel(
+            categoryRepository = FakeCategoryRepository(),
+            incidentRepository = FakeIncidentRepository(
+                failure = ApiException.Http(
+                    400,
+                    listOf("La comuna \"Santiago\" no pertenece a La Araucania"),
+                    null,
+                    null
+                )
+            )
+        )
+        model.fillValidForm()
+        model.createReport()
+        assertEquals(
+            CreateReportSubmissionState.Error("La comuna \"Santiago\" no pertenece a La Araucania"),
+            model.submissionState
+        )
+    }
+
+    @Test
     fun `category retry recovers after a connection error without resetting the form`() = runTest {
         var unavailable = true
         val model = createViewModel(categoryRepository = object : CategoryRepository {

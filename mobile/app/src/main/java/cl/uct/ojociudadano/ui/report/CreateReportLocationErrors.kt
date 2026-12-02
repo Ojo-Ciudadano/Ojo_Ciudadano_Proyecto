@@ -21,6 +21,10 @@ object CreateReportLocationErrors {
     const val INVALID_COORDINATES =
         "Las coordenadas seleccionadas no son válidas. Elige otro punto en el mapa."
 
+    const val OUTSIDE_ARAUCANIA =
+        "La ubicación seleccionada está fuera de La Araucanía. " +
+            "Mueve el mapa o activa el GPS dentro de la región para continuar."
+
     fun messageFor(result: LocationResult): String? = when (result) {
         is LocationResult.Success -> null
         is LocationResult.Error -> result.message.ifBlank { UNKNOWN }

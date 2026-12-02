@@ -187,20 +187,40 @@ data class CreateReportFormState(
      *
      * Si el GPS falla después de una selección manual, la coordenada elegida en
      * el mapa se conserva: solo una lectura exitosa reemplaza su origen.
+     *
+     * Una lectura GPS fuera del área operativa de La Araucanía se rechaza con
+     * un mensaje accionable, porque el backend no aceptará el reporte.
      */
     fun updateLocation(location: LocationResult): CreateReportFormState {
         val keepsManualSelection = locationSource == LocationSelectionSource.MANUAL &&
             location !is LocationResult.Success
 
+        val normalizedLocation = when {
+            keepsManualSelection -> this.location
+            location is LocationResult.Success -> {
+                val coordinate = GeoCoordinate(location.latitude, location.longitude)
+                when {
+                    !coordinate.isValid -> LocationResult.Error(
+                        CreateReportLocationErrors.INVALID_COORDINATES
+                    )
+                    !coordinate.isWithinAraucania -> LocationResult.Error(
+                        CreateReportLocationErrors.OUTSIDE_ARAUCANIA
+                    )
+                    else -> location
+                }
+            }
+            else -> location
+        }
+
         return copy(
-            location = if (keepsManualSelection) this.location else location,
+            location = normalizedLocation,
             locationSource = when {
                 keepsManualSelection -> LocationSelectionSource.MANUAL
-                location is LocationResult.Success -> LocationSelectionSource.DEVICE
+                normalizedLocation is LocationResult.Success -> LocationSelectionSource.DEVICE
                 else -> LocationSelectionSource.NONE
             },
             isLoadingLocation = false,
-            locationError = CreateReportLocationErrors.messageFor(location),
+            locationError = CreateReportLocationErrors.messageFor(normalizedLocation),
             isAutocompletingAddress = false
         )
     }
@@ -209,14 +229,22 @@ data class CreateReportFormState(
      * Conserva una coordenada confirmada manualmente en el mapa.
      *
      * La selección manual reemplaza a la última lectura del GPS y limpia el
-     * error de ubicación. Si la coordenada no cumple los rangos geográficos, la
-     * ubicación anterior se mantiene y se expone un mensaje accionable.
+     * error de ubicación. Si la coordenada no cumple los rangos geográficos o
+     * queda fuera del área operativa de La Araucanía, la ubicación anterior se
+     * mantiene y se expone un mensaje accionable.
      */
     fun updateManualLocation(coordinate: GeoCoordinate): CreateReportFormState {
         if (!coordinate.isValid) {
             return copy(
                 isLoadingLocation = false,
                 locationError = CreateReportLocationErrors.INVALID_COORDINATES
+            )
+        }
+
+        if (!coordinate.isWithinAraucania) {
+            return copy(
+                isLoadingLocation = false,
+                locationError = CreateReportLocationErrors.OUTSIDE_ARAUCANIA
             )
         }
 
