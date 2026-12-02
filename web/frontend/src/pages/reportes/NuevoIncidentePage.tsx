@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { CIUDADES_INCIDENTES } from '../../config/ciudadesIncidentes'
 import { REGIONES_COMUNAS } from '../../config/regionesComunas'
 import { useAuth } from '../../contexts/AuthContext'
 import { useCategoriasReporte } from '../../hooks/useCategoriasReporte'
@@ -8,10 +9,15 @@ import { useUbicacionReporte } from '../../hooks/useUbicacionReporte'
 import { crearIncidente } from '../../services/nuevoIncidente.service'
 import {
   sonCoordenadasValidas,
+  type CoordenadasReporte,
   type IncidenteCreado,
 } from '../../types/nuevoIncidente'
 import { FotografiasReporte } from './FotografiasReporte'
+import { MapaUbicacionManual } from './MapaUbicacionManual'
+import { comunasUbicacionManual, esPuntoManualValido } from './ubicacionManual'
 import './NuevoIncidentePage.css'
+
+type ModoUbicacion = 'gps' | 'manual'
 
 const REGION_REPORTE = 'La Araucanía'
 
@@ -29,8 +35,21 @@ function mensajeErrorEnvio(error: unknown): string {
       : undefined
 
   switch (codigo) {
-    case 400:
+    case 400: {
+      const detalle =
+        typeof error === 'object' && error !== null && 'message' in error &&
+        typeof error.message === 'string'
+          ? error.message.trim()
+          : ''
+      if (
+        detalle &&
+        detalle.length <= 500 &&
+        !/[\r\n]|^(?:\w*Error\s*:|Error interno|Ocurrió un error inesperado)/i.test(detalle)
+      ) {
+        return detalle
+      }
       return 'El servidor rechazó los datos. Revisa los campos obligatorios, la categoría y la ubicación.'
+    }
     case 401:
       return 'Tu sesión no es válida. Inicia sesión nuevamente.'
     case 403:
@@ -53,10 +72,11 @@ export function NuevoIncidentePage() {
   } = useCategoriasReporte()
 
   const {
-    coordenadas,
+    coordenadas: coordenadasGps,
     obteniendo: obteniendoUbicacion,
     error: errorUbicacion,
     solicitarUbicacion,
+    cancelarUbicacion,
   } = useUbicacionReporte()
 
   const {
@@ -74,6 +94,16 @@ export function NuevoIncidentePage() {
   const [titulo, setTitulo] = useState('')
   const [descripcion, setDescripcion] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
+
+  const [modoUbicacion, setModoUbicacion] =
+    useState<ModoUbicacion>('manual')
+
+  const esManual = modoUbicacion === 'manual'
+  const [coordenadasManuales, setCoordenadasManuales] = useState<CoordenadasReporte | null>(null)
+  const [ciudadManual, setCiudadManual] = useState('')
+  const [errorPuntoManual, setErrorPuntoManual] = useState<string | null>(null)
+  const coordenadas = esManual ? coordenadasManuales : coordenadasGps
+  const gpsPendiente = !esManual && obteniendoUbicacion
 
   const [ubicacionDescriptiva, setUbicacionDescriptiva] = useState({
     direccionReferencia: '',
@@ -97,9 +127,15 @@ export function NuevoIncidentePage() {
     (categoria) => categoria.id === categoriaId,
   )
 
-  const comunaValida = COMUNAS_DISPONIBLES.includes(
-    ubicacionDescriptiva.comuna,
-  )
+  const comunaSeleccionada = ubicacionDescriptiva.comuna
+  const comunasManuales = comunasUbicacionManual(ciudadManual)
+  const comunaIncompatible =
+    esManual && Boolean(ciudadManual && comunaSeleccionada) &&
+    !comunasManuales.includes(comunaSeleccionada)
+  const comunaValida = COMUNAS_DISPONIBLES.includes(comunaSeleccionada)
+  const ubicacionValida = esManual
+    ? comunasManuales.includes(comunaSeleccionada) && esPuntoManualValido(coordenadas)
+    : sonCoordenadasValidas(coordenadas)
 
   const formularioCompleto =
     Boolean(titulo.trim()) &&
@@ -107,17 +143,42 @@ export function NuevoIncidentePage() {
     Boolean(user?.id) &&
     categoriaValida &&
     comunaValida &&
-    Object.values(ubicacionDescriptiva).every(
-      (valor) => Boolean(valor.trim()),
-    ) &&
-    sonCoordenadasValidas(coordenadas)
+    Boolean(ubicacionDescriptiva.direccionReferencia.trim()) &&
+    Boolean(ubicacionDescriptiva.sector.trim()) &&
+    ubicacionValida
 
   const ocupado = enviando || subiendo
+
+  function seleccionarPuntoManual(punto: CoordenadasReporte) {
+    if (!esManual || ocupado || creado) return
+
+    if (!esPuntoManualValido(punto)) {
+      setErrorPuntoManual('El punto está fuera de los límites admitidos por el mapa. Elige otro punto.')
+      return
+    }
+
+    setCoordenadasManuales(punto)
+    setErrorPuntoManual(null)
+  }
+
+  function cambiarModoUbicacion(nuevoModo: ModoUbicacion) {
+    if (ocupado || creado || nuevoModo === modoUbicacion) return
+
+    setModoUbicacion(nuevoModo)
+    setError(null)
+    setErrorPuntoManual(null)
+
+    if (nuevoModo === 'gps') {
+      solicitarUbicacion()
+    } else {
+      cancelarUbicacion()
+    }
+  }
 
   const puedeEnviar =
     formularioCompleto &&
     !ocupado &&
-    !obteniendoUbicacion &&
+    !gpsPendiente &&
     !cargandoCategorias &&
     !errorCategorias &&
     creado === null
@@ -167,10 +228,20 @@ export function NuevoIncidentePage() {
       return
     }
 
+    if (esManual && !esPuntoManualValido(coordenadas)) {
+      setError('Selecciona un punto válido en el mapa antes de enviar.')
+      return
+    }
+
+    if (comunaIncompatible) {
+      setError('Selecciona una comuna que corresponda a la ciudad elegida.')
+      return
+    }
+
     if (
       !formularioCompleto ||
-      !sonCoordenadasValidas(coordenadas) ||
-      obteniendoUbicacion ||
+      !coordenadas ||
+      gpsPendiente ||
       cargandoCategorias ||
       errorCategorias
     ) {
@@ -195,6 +266,7 @@ export function NuevoIncidentePage() {
           usuarioReportaId: user.id,
           ubicacion: {
             ...ubicacionDescriptiva,
+            comuna: comunaSeleccionada,
             region: REGION_REPORTE,
             latitud: coordenadas.latitud,
             longitud: coordenadas.longitud,
@@ -483,36 +555,64 @@ export function NuevoIncidentePage() {
           <fieldset disabled={ocupado}>
             <legend>Ubicación del incidente</legend>
 
-            <p>
-              Obtén la ubicación desde el lugar del incidente.
-              Las coordenadas se tomarán del navegador.
-              Selecciona la comuna y completa la dirección y el sector.
-            </p>
+            <div className="nuevo-reporte-modos" role="radiogroup"
+              aria-label="Modo de ubicación">
+              <label>
+                <input
+                  type="radio"
+                  name="modoUbicacion"
+                  value="gps"
+                  checked={modoUbicacion === 'gps'}
+                  onChange={() => cambiarModoUbicacion('gps')}
+                />
+                Usar mi ubicación actual
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="modoUbicacion"
+                  value="manual"
+                  checked={modoUbicacion === 'manual'}
+                  onChange={() => cambiarModoUbicacion('manual')}
+                />
+                Ingresar manualmente
+              </label>
+            </div>
 
-            <button
-              type="button"
-              onClick={solicitarUbicacion}
-              disabled={obteniendoUbicacion}
-            >
-              {obteniendoUbicacion
-                ? 'Obteniendo ubicación…'
-                : coordenadas
-                  ? 'Actualizar mi ubicación'
-                  : 'Obtener mi ubicación'}
-            </button>
+            {modoUbicacion === 'gps' ? (
+              <>
+                {obteniendoUbicacion && (
+                  <p role="status">Obteniendo ubicación…</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    solicitarUbicacion()
+                  }}
+                  disabled={obteniendoUbicacion}
+                >
+                  {coordenadas ? 'Actualizar mi ubicación' : errorUbicacion ? 'Reintentar ubicación' : 'Obtener mi ubicación'}
+                </button>
 
-            {errorUbicacion && (
-              <p className="nuevo-reporte-error" role="alert">
-                {errorUbicacion}
-              </p>
-            )}
+                {errorUbicacion && (
+                  <p className="nuevo-reporte-error" role="alert">
+                    {errorUbicacion} Puedes volver a intentar obtener tu ubicación mediante GPS.
+                  </p>
+                )}
 
-            {coordenadas && (
-              <div className="nuevo-reporte-coordenadas" role="status">
-                <p>Latitud: {coordenadas.latitud}</p>
-                <p>Longitud: {coordenadas.longitud}</p>
-              </div>
-            )}
+                {coordenadas && (
+                  <div className="nuevo-reporte-coordenadas" role="status">
+                    <p>Latitud: {coordenadas.latitud}</p>
+                    <p>Longitud: {coordenadas.longitud}</p>
+                    <p>
+                      Verifica que la comuna, la dirección o punto de referencia
+                      y el sector correspondan al punto obtenido por GPS
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : null}
 
             <div className="nuevo-reporte-ubicacion">
               <div className="nuevo-reporte-campo">
@@ -524,11 +624,31 @@ export function NuevoIncidentePage() {
                 />
               </div>
 
+              {esManual && (
+                <div className="nuevo-reporte-campo">
+                  <label htmlFor="reporte-ciudad">Ciudad</label>
+                  <select
+                    id="reporte-ciudad"
+                    value={ciudadManual}
+                    onChange={(event) => setCiudadManual(event.target.value)}
+                    required
+                  >
+                    <option value="">Selecciona una ciudad</option>
+                    {CIUDADES_INCIDENTES.map(({ ciudad }) => (
+                      <option key={ciudad} value={ciudad}>{ciudad}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="nuevo-reporte-campo">
                 <label htmlFor="reporte-comuna">Comuna</label>
                 <select
                   id="reporte-comuna"
-                  value={ubicacionDescriptiva.comuna}
+                  value={comunaSeleccionada}
+                  disabled={esManual && !ciudadManual}
+                  aria-invalid={comunaIncompatible || undefined}
+                  aria-describedby={comunaIncompatible ? 'reporte-comuna-incompatible' : undefined}
                   onChange={(event) => {
                     const comuna = event.target.value
 
@@ -539,13 +659,23 @@ export function NuevoIncidentePage() {
                   }}
                   required
                 >
-                  <option value="">Selecciona una comuna</option>
-                  {COMUNAS_DISPONIBLES.map((comuna) => (
+                  <option value="">
+                    Selecciona una comuna
+                  </option>
+                  {esManual && comunaSeleccionada && !comunasManuales.includes(comunaSeleccionada) && (
+                    <option value={comunaSeleccionada} disabled>{comunaSeleccionada}</option>
+                  )}
+                  {(esManual ? comunasManuales : COMUNAS_DISPONIBLES).map((comuna) => (
                     <option key={comuna} value={comuna}>
                       {comuna}
                     </option>
                   ))}
                 </select>
+                {comunaIncompatible && (
+                  <p id="reporte-comuna-incompatible" role="alert">
+                    La comuna conservada no corresponde a la ciudad elegida. Selecciona otra comuna o ciudad.
+                  </p>
+                )}
               </div>
 
               <div className="nuevo-reporte-campo">
@@ -584,6 +714,14 @@ export function NuevoIncidentePage() {
                 />
               </div>
             </div>
+            {esManual && (
+              <MapaUbicacionManual
+                coordenadas={coordenadasManuales}
+                alSeleccionar={seleccionarPuntoManual}
+                errorSeleccion={errorPuntoManual}
+                disabled={ocupado}
+              />
+            )}
           </fieldset>
 
           <FotografiasReporte

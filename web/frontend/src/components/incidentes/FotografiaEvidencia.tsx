@@ -1,4 +1,3 @@
-import { useEffect, useId, useRef, useState } from 'react'
 import { useFotografiaEvidencia } from '../../hooks/useFotografiaEvidencia'
 import type { EvidenciaIncidente } from '../../types/evidenciaIncidente'
 import './FotografiaEvidencia.css'
@@ -6,88 +5,13 @@ import './FotografiaEvidencia.css'
 interface FotografiaEvidenciaProps {
   evidencia: EvidenciaIncidente
   numero: number
-}
-
-interface VistaAmpliadaProps {
-  url: string
-  descripcion: string
-  onCerrar: () => void
-  onError: () => void
-}
-
-function VistaAmpliada({
-  url,
-  descripcion,
-  onCerrar,
-  onError,
-}: VistaAmpliadaProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const tituloId = useId()
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-
-    if (!dialog) return
-
-    const elementoAnterior = document.activeElement
-
-    dialog.showModal()
-
-    return () => {
-      dialog.close()
-
-      if (
-        elementoAnterior instanceof HTMLElement &&
-        elementoAnterior.isConnected
-      ) {
-        elementoAnterior.focus()
-      }
-    }
-  }, [])
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className="evidencia-modal ui-modal"
-      aria-labelledby={tituloId}
-      onCancel={(event) => {
-        event.preventDefault()
-        onCerrar()
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onCerrar()
-        }
-      }}
-    >
-      <div className="evidencia-modal-contenido">
-        <header className="evidencia-modal-encabezado">
-          <h2 id={tituloId}>{descripcion}</h2>
-
-          <button
-            type="button"
-            className="evidencia-boton"
-            onClick={onCerrar}
-            autoFocus
-          >
-            Cerrar
-          </button>
-        </header>
-
-        <img
-          src={url}
-          alt={descripcion}
-          className="evidencia-imagen-ampliada"
-          onError={onError}
-        />
-      </div>
-    </dialog>
-  )
+  onAmpliar: (disparador: HTMLButtonElement) => void
 }
 
 export function FotografiaEvidencia({
   evidencia,
   numero,
+  onAmpliar,
 }: FotografiaEvidenciaProps) {
   const {
     url,
@@ -98,18 +22,7 @@ export function FotografiaEvidencia({
     informarErrorImagen,
   } = useFotografiaEvidencia(evidencia)
 
-  const [urlAmpliada, setUrlAmpliada] = useState<string | null>(null)
-
   const descripcion = `Fotografía ${numero} del incidente`
-
-  function cerrarVistaAmpliada() {
-    setUrlAmpliada(null)
-  }
-
-  function manejarErrorImagen() {
-    cerrarVistaAmpliada()
-    informarErrorImagen()
-  }
 
   return (
     <figure className="evidencia-fotografia">
@@ -145,12 +58,13 @@ export function FotografiaEvidencia({
             type="button"
             className="evidencia-miniatura"
             aria-label={`Ampliar fotografía ${numero} del incidente`}
-            onClick={() => setUrlAmpliada(url)}
+            aria-haspopup="dialog"
+            onClick={(event) => onAmpliar(event.currentTarget)}
           >
             <img
               src={url}
               alt={descripcion}
-              onError={manejarErrorImagen}
+              onError={informarErrorImagen}
             />
 
             <span className="evidencia-ampliar">
@@ -163,16 +77,6 @@ export function FotografiaEvidencia({
       <figcaption className="evidencia-pie">
         Fotografía {numero}
       </figcaption>
-
-      {url && urlAmpliada === url && (
-        <VistaAmpliada
-          key={url}
-          url={url}
-          descripcion={descripcion}
-          onCerrar={cerrarVistaAmpliada}
-          onError={manejarErrorImagen}
-        />
-      )}
     </figure>
   )
 }

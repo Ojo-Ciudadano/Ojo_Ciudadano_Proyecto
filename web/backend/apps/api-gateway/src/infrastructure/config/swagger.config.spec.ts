@@ -49,6 +49,26 @@ describe('Swagger OpenAPI Contracts (#156)', () => {
     expect(paths['/api/v1/auth/register']).toHaveProperty('post');
     expect(paths['/api/v1/auth/login']).toHaveProperty('post');
     expect(paths['/api/v1/usuarios/me']).toHaveProperty('get');
+    expect(paths['/api/v1/usuarios/me']).toHaveProperty('patch');
+    expect(paths['/api/v1/usuarios/me/password']).toHaveProperty('patch');
+    expect(paths['/api/v1/usuarios/me/avatar']).toHaveProperty('post');
+    expect(paths['/api/v1/usuarios/me/avatar']).toHaveProperty('get');
+    expect(paths['/api/v1/usuarios/me'].patch.security).toEqual([{ bearer: [] }]);
+    expect(paths['/api/v1/usuarios/me/password'].patch.security).toEqual([
+      { bearer: [] },
+    ]);
+    expect(paths['/api/v1/usuarios/me/avatar'].post.security).toEqual([
+      { bearer: [] },
+    ]);
+    expect(paths['/api/v1/usuarios/me/avatar'].get.security).toEqual([
+      { bearer: [] },
+    ]);
+    expect(paths['/api/v1/usuarios/me/avatar'].get.responses).toHaveProperty('502');
+    expect(paths['/api/v1/usuarios/me/avatar'].get.responses).toHaveProperty('503');
+    expect(body.components.schemas.PerfilUsuarioDto.properties.avatar).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
     expect(paths['/api/v1/usuarios']).toHaveProperty('get');
     expect(paths['/api/v1/usuarios/{id}/rol']).toHaveProperty('patch');
 

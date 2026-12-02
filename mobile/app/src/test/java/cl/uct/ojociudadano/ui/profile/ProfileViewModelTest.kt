@@ -4,6 +4,7 @@ import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.remote.error.ApiException
 import cl.uct.ojociudadano.data.repository.ProfileRepository
 import cl.uct.ojociudadano.data.session.DefaultSessionManager
+import cl.uct.ojociudadano.data.session.SessionIdentity
 import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.TestSessionStorage
 import cl.uct.ojociudadano.data.session.testSession
@@ -182,11 +183,88 @@ class ProfileViewModelTest {
         assertTrue(model.state.value is ProfileUiState.Success)
     }
 
+    @Test fun `local validation prevents any password request`() = runTest {
+        val repository = Repository()
+        val model = ProfileViewModel(repository, authenticated())
+
+        val invalidInputs = listOf(
+            Triple("", "abcdef", "abcdef"),
+            Triple("anterior", "", ""),
+            Triple("anterior", "abcde", "abcde"),
+            Triple("anterior", "abcdef", ""),
+            Triple("anterior", "abcdef", "abcdeg"),
+            Triple("anterior", "anterior", "anterior"),
+            Triple("anterior", "a".repeat(129), "a".repeat(129))
+        )
+        invalidInputs.forEach { (current, new, confirmation) ->
+            model.changePassword(current, new, confirmation)
+        }
+        runCurrent()
+
+        assertEquals(0, repository.passwordCalls)
+        assertEquals(PasswordChangeStatus.Idle, model.passwordChange.value)
+    }
+
+    @Test fun `double submit sends one request and success is consumed once`() = runTest {
+        val request = CompletableDeferred<Unit>()
+        val repository = Repository().apply { passwordPending = request }
+        val model = ProfileViewModel(repository, authenticated())
+        runCurrent()
+
+        model.changePassword("anterior", "abcdef", "abcdef")
+        model.changePassword("anterior", "abcdef", "abcdef")
+        model.clearPasswordChangeResult()
+        assertEquals(PasswordChangeStatus.Submitting, model.passwordChange.value)
+        runCurrent()
+        assertEquals(1, repository.passwordCalls)
+
+        request.complete(Unit)
+        runCurrent()
+        assertEquals(PasswordChangeStatus.Success, model.passwordChange.value)
+        model.clearPasswordChangeResult()
+        assertEquals(PasswordChangeStatus.Idle, model.passwordChange.value)
+    }
+
+    @Test fun `a network error allows a retry`() = runTest {
+        val repository = Repository().apply { passwordFailure = ApiException.Network(IOException()) }
+        val model = ProfileViewModel(repository, authenticated())
+        runCurrent()
+
+        model.changePassword("anterior", "abcdef", "abcdef")
+        runCurrent()
+        assertEquals(PasswordChangeStatus.NetworkError, model.passwordChange.value)
+
+        repository.passwordFailure = null
+        model.changePassword("anterior", "abcdef", "abcdef")
+        runCurrent()
+        assertEquals(2, repository.passwordCalls)
+        assertEquals(PasswordChangeStatus.Success, model.passwordChange.value)
+    }
+
     private class Repository : ProfileRepository {
         var profile: UserProfile = profile("a0000000-0000-4000-8000-000000000001")
         var failure: Throwable? = null
         var pending: CompletableDeferred<Unit>? = null
         var calls = 0
+        var saveCalls = 0
+        var passwordCalls = 0
+        var passwordPending: CompletableDeferred<Unit>? = null
+        var passwordFailure: Exception? = null
+
+        override suspend fun updateProfile(
+            expectedIdentity: SessionIdentity,
+            name: String?,
+            phone: String?
+        ): UserProfile {
+            saveCalls++
+            return profile.copy(name = name ?: profile.name, phone = phone ?: profile.phone)
+        }
+
+        override suspend fun changePassword(currentPassword: String, newPassword: String) {
+            passwordCalls++
+            passwordPending?.await()
+            passwordFailure?.let { throw it }
+        }
 
         override suspend fun getProfile(): UserProfile {
             calls++

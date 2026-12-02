@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -12,6 +11,7 @@ import { IncidenteDetallePage } from './pages/incidentes/IncidenteDetallePage'
 import { IncidentMapPage } from './pages/map/IncidentMapPage'
 import { UsuariosPage } from './pages/usuarios/UsuariosPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PerfilPage } from './pages/perfil/PerfilPage'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { RoleGuard } from './components/auth/RoleGuard'
 import {
@@ -123,7 +123,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Gestión de incidentes: exclusiva para ADMIN */}
+        {/* Listado de incidentes: exclusivo para ADMIN */}
         <Route
           path="incidentes"
           element={
@@ -172,6 +172,16 @@ function AppRoutes() {
           element={
             <RoleGuard allowedRoles={[ROLES.CIUDADANO, ROLES.ADMIN]}>
               <NotificacionesPage />
+            </RoleGuard>
+          }
+        />
+
+        {/* Perfil: disponible para CIUDADANO y ADMIN - Issue #326 */}
+        <Route
+          path="perfil"
+          element={
+            <RoleGuard allowedRoles={[ROLES.CIUDADANO, ROLES.ADMIN]}>
+              <PerfilPage />
             </RoleGuard>
           }
         />

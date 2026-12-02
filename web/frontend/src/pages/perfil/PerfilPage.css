@@ -1,0 +1,251 @@
+.perfil-pagina {
+  width: 100%;
+  max-width: 1100px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 28px;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: var(--leading-relaxed);
+}
+
+.perfil-pagina *,
+.perfil-pagina *::before,
+.perfil-pagina *::after {
+  box-sizing: border-box;
+}
+
+.perfil-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 26px;
+  padding: 32px;
+  border: 1px solid #243c6a;
+  border-top: 5px solid var(--color-danger);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(
+      circle at 90% 0%,
+      rgb(72 113 207 / 24%),
+      transparent 50%
+    ),
+    var(--color-primary);
+  box-shadow: var(--shadow-md);
+  color: var(--color-surface);
+}
+
+.perfil-encabezado-icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+
+.perfil-encabezado-icono svg {
+  width: 32px;
+  height: 32px;
+}
+
+.perfil-encabezado h1 {
+  margin: 0 0 10px;
+  color: #fff;
+  font-family: inherit;
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+}
+
+.perfil-encabezado p {
+  margin: 0;
+  color: #dbe5fa;
+  font-size: 15px;
+}
+
+.perfil-contenido {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px;
+}
+
+.perfil-tarjeta {
+  min-width: 0;
+  padding: 26px;
+  border: 1px solid #e1e7ef;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 5%);
+}
+
+.perfil-tarjeta-encabezado {
+  margin-bottom: 24px;
+}
+
+.perfil-tarjeta-encabezado h2 {
+  margin: 0 0 6px;
+  color: #14213d;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.perfil-tarjeta-encabezado p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.perfil-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 19px;
+}
+
+.perfil-campo label {
+  color: #26344d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.perfil-campo input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #17233b;
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.perfil-campo input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+
+.perfil-campo input:disabled,
+.perfil-campo input[readonly] {
+  border-color: #e2e8f0;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.perfil-ayuda {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.perfil-acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.perfil-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.perfil-boton--primario {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.perfil-boton--primario:hover:not(:disabled) {
+  border-color: #1e40af;
+  background: #1e40af;
+}
+
+.perfil-boton--secundario {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: #334155;
+}
+
+.perfil-boton--secundario:hover {
+  background: #f1f5f9;
+}
+
+.perfil-boton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.perfil-mensaje {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.perfil-mensaje--error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 850px) {
+  .perfil-contenido {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .perfil-pagina {
+    padding: 18px 14px;
+  }
+
+  .perfil-encabezado {
+    gap: 14px;
+    padding: 22px 18px;
+  }
+
+  .perfil-encabezado-icono {
+    width: 50px;
+    height: 50px;
+  }
+
+  .perfil-encabezado-icono svg {
+    width: 27px;
+    height: 27px;
+  }
+
+  .perfil-tarjeta {
+    padding: 20px 16px;
+  }
+
+  .perfil-acciones {
+    justify-content: stretch;
+  }
+
+  .perfil-boton {
+    width: 100%;
+  }
+}

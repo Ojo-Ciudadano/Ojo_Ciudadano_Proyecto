@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cl.uct.ojociudadano.domain.model.Evidence
 import coil3.compose.AsyncImage
+import cl.uct.ojociudadano.ui.components.ShimmerBox
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 private val CompactPhotoSize = 112.dp
@@ -148,8 +148,7 @@ internal fun IncidentEvidencePhoto(
 
         when (val state = uiState) {
             EvidencePhotoUiState.Loading -> EvidencePhotoLoading(
-                evidenceId = evidence.id,
-                compact = compact
+                evidenceId = evidence.id
             )
 
             EvidencePhotoUiState.Loaded -> Unit
@@ -169,20 +168,17 @@ internal fun IncidentEvidencePhoto(
 
 @Composable
 private fun EvidencePhotoLoading(
-    evidenceId: String,
-    compact: Boolean
+    evidenceId: String
 ) {
-    Box(
+    // El esqueleto ocupa toda la fotografía para que la transición hacia la
+    // imagen descargada no cambie el tamaño del contenedor ni recargue el
+    // detalle completo del incidente.
+    ShimmerBox(
         modifier = Modifier
             .fillMaxSize()
             .testTag(IncidentEvidenceTestTags.loading(evidenceId)),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(if (compact) 24.dp else 32.dp),
-            strokeWidth = 2.dp
-        )
-    }
+        shape = MaterialTheme.shapes.small
+    )
 }
 
 @Composable

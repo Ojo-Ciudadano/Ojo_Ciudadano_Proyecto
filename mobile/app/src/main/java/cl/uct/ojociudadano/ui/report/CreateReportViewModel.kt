@@ -431,14 +431,20 @@ class CreateReportViewModel(
 
             formState = formState.updateLocation(result)
 
-            if (result is LocationResult.Success) {
-                autocompleteAddressDetails(result)
+            // Una lectura rechazada (por ejemplo, fuera de La Araucanía) no
+            // debe autocompletar la dirección ni reintentar el envío. Si el
+            // GPS falló, el formulario conserva la selección manual previa.
+            val acceptedLocation = (result as? LocationResult.Success)
+                ?.takeIf { formState.location == it }
+
+            if (acceptedLocation != null) {
+                autocompleteAddressDetails(acceptedLocation)
             }
 
             if (submitAfterLocation) {
                 submitAfterLocation = false
 
-                if (result is LocationResult.Success) {
+                if (acceptedLocation != null) {
                     createReport()
                 }
             }
@@ -1046,9 +1052,46 @@ private fun Throwable.reportOperationMessage(operation: String): String = when (
     is ApiException.Http -> when (statusCode) {
         401 -> "Tu sesión expiró. Inicia sesión nuevamente."
         403 -> "No tienes autorización para $operation."
-        in 400..499 -> "No se pudo $operation. Revisa los datos e intenta nuevamente."
+        in 400..499 -> safeClientValidationMessage(operation)
         else -> "El servicio no está disponible. Intenta más tarde."
     }
-    is ApiException.Network, is java.io.IOException -> "No fue posible conectar con el servidor. Revisa tu conexión e intenta nuevamente."
+    is ApiException.Network, is java.io.IOException ->
+        "No fue posible conectar con el servidor. Revisa tu conexión e intenta nuevamente."
     else -> "No fue posible $operation. Intenta nuevamente."
+}
+
+private fun ApiException.Http.safeClientValidationMessage(operation: String): String {
+    val fallback = "No se pudo $operation. Revisa los datos e intenta nuevamente."
+    val sanitized = serverMessages
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .filterNot { looksLikeInternalDiagnostic(it) }
+        .distinct()
+
+    if (sanitized.isEmpty()) return fallback
+
+    // Exponer solo mensajes breves de validación; evita volcar diagnósticos internos.
+    val safe = sanitized.filter { it.length <= 180 }
+    return if (safe.isEmpty()) fallback else safe.joinToString("\n")
+}
+
+private fun looksLikeInternalDiagnostic(message: String): Boolean {
+    val normalized = message.lowercase()
+    val markers = listOf(
+        "sql",
+        "database",
+        "stack",
+        "exception",
+        "trace",
+        "prisma",
+        "constraint",
+        "relation",
+        "column",
+        "table",
+        "select ",
+        "insert ",
+        "update ",
+        "delete "
+    )
+    return markers.any { it in normalized }
 }

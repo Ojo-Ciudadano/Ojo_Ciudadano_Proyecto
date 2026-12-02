@@ -59,6 +59,7 @@ internal fun IncidentListing(
     emptyMessage: String,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    emptyState: (@Composable () -> Unit)? = null,
     row: @Composable (Incident) -> Unit
 ) {
     val listState = key(state.listVersion) { rememberLazyListState() }
@@ -87,15 +88,19 @@ internal fun IncidentListing(
                 if (header != null) item { header() }
                 if (state.status is IncidentsUiState.Error || state.status == IncidentsUiState.Empty) {
                     item {
-                        IncidentLoadState(
-                            state.status,
-                            onRetry,
-                            emptyMessage = if (state.searchText.isNotBlank()) {
-                                "No se encontraron incidentes con esta búsqueda."
-                            } else {
-                                emptyMessage
-                            }
-                        )
+                        if (state.status == IncidentsUiState.Empty && emptyState != null) {
+                            emptyState()
+                        } else {
+                            IncidentLoadState(
+                                state.status,
+                                onRetry,
+                                emptyMessage = if (state.searchText.isNotBlank()) {
+                                    "No se encontraron incidentes con esta búsqueda."
+                                } else {
+                                    emptyMessage
+                                }
+                            )
+                        }
                     }
                 }
                 items(state.incidents, key = { it.id }) { incident -> row(incident) }

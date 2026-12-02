@@ -4,6 +4,54 @@
   padding-bottom: 40px;
 }
 
+.password-strength {
+  margin-top: 9px;
+}
+
+.password-strength__bars {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+}
+
+.password-strength__bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 4px;
+  background-color: #d9dee5;
+  transition: background-color 0.2s ease;
+}
+
+.password-strength__bar.is-active {
+  background-color: #dc6464;
+}
+
+.password-strength--weak .password-strength__bar.is-active {
+  background-color: #dc8a45;
+}
+
+.password-strength--medium .password-strength__bar.is-active {
+  background-color: #d2b344;
+}
+
+.password-strength--strong .password-strength__bar.is-active {
+  background-color: #69a96b;
+}
+
+.password-strength--very-strong .password-strength__bar.is-active {
+  background-color: #27844d;
+}
+
+.password-strength p {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: #596579;
+}
+
+.password-strength strong {
+  font-weight: 600;
+}
+
 @media (max-width: 480px) {
   .web-auth.web-auth-register {
     padding-top: 18px;

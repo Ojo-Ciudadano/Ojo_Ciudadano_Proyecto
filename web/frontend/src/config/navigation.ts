@@ -112,6 +112,12 @@ export const NAVIGATION_RULES: readonly NavigationRule[] = [
     section: 'main',
   },
   {
+    path: '/perfil',
+    label: 'Mi perfil',
+    allowedRoles: [ROLES.CIUDADANO, ROLES.ADMIN],
+    section: 'main',
+  },
+  {
     path: '/admin',
     label: 'Usuarios y reglas',
     allowedRoles: [ROLES.ADMIN],

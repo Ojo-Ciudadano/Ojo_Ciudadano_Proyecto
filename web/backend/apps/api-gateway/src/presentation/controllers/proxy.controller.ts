@@ -1,4 +1,13 @@
-import { All, Controller, Get, Patch, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  All,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { RolesGuard } from '../../infrastructure/security/roles.guard';
 import { Roles } from '../../infrastructure/security/roles.decorator';
@@ -15,6 +24,43 @@ import {
 @Controller()
 export class ProxyController {
   constructor(private readonly proxyService: ProxyService) {}
+
+  // Issue #325: edición del perfil propio, cambio de contraseña y gestión de avatar (usuario autenticado)
+  @Patch('usuarios/me')
+  @UseGuards(JwtAuthGuard)
+  async handleActualizarMiPerfilProxy(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.forward(req, res);
+  }
+
+  @Patch('usuarios/me/password')
+  @UseGuards(JwtAuthGuard)
+  async handleCambiarMiPasswordProxy(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.forward(req, res);
+  }
+
+  @Post('usuarios/me/avatar')
+  @UseGuards(JwtAuthGuard)
+  async handleSubirMiAvatarProxy(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.forward(req, res);
+  }
+
+  @Get('usuarios/me/avatar')
+  @UseGuards(JwtAuthGuard)
+  async handleObtenerMiAvatarProxy(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.forward(req, res);
+  }
 
   // Issue #122: cambio de rol de usuarios - solo Administrador
   @Patch('usuarios/:id/rol')

@@ -110,6 +110,19 @@ class IncidentBrowsingTest {
         compose.onNodeWithText("Coincidencia distante").assertIsDisplayed()
     }
 
+    @Test fun emptySearchUsesTheStandardStateAndResetsItsFilters() {
+        repository.rows = paginationRows()
+        show()
+        waitForText("Incidente 0")
+
+        searchFor("sin coincidencias")
+        waitForText("No se encontraron incidentes con esta búsqueda.")
+        compose.onNodeWithText("Restablecer filtros").performScrollTo().performClick()
+
+        waitForText("Incidente 0")
+        compose.onNodeWithText("No se encontraron incidentes con esta búsqueda.").assertDoesNotExist()
+    }
+
     @Test fun administratorSearchAndClearPreserveFiltersAndLoadAnotherBlock() {
         repository.rows = paginationRows() + incident.copy(
             id = "outside-commune", title = "Coincidencia en otra comuna",

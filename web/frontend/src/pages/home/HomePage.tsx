@@ -1,10 +1,13 @@
 import { useMemo } from 'react'
+import { FiltrosIncidentesCiudadano } from '../incidentes/IncidentesPage'
 import { Link } from 'react-router-dom'
 import { CarruselEvidencias } from '../../components/incidentes/CarruselEvidencias'
+import { contarFiltrosActivos } from '../../components/incidentes/incidentFilterBar.utils'
 import { IncidentMap } from '../../components/map/IncidentMap'
 import { mapearIncidentesAMarcadores } from '../../components/map/incidentMarkers'
 import { EstadoIncidenteBadge } from '../../components/ui/EstadoIncidenteBadge'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
+import { PrioridadIncidenteBadge } from '../../components/ui/PrioridadIncidenteBadge'
 import { useInicioCiudadano } from '../../hooks/useInicioCiudadano'
 import './HomePage.css'
 
@@ -31,17 +34,18 @@ export function HomePage() {
   const {
     sesionDisponible,
     vista,
-    estadoId,
+    filtros,
     busqueda,
+    cambiarBusqueda,
+    categorias,
+    cambiarFiltros,
+    limpiarFiltros,
     estados,
     incidentesFiltrados,
     incidentesPagina,
     cargando,
     error,
     cambiarVista,
-    cambiarEstado,
-    cambiarBusqueda,
-    restablecerEstado,
     reintentar,
     paginaActual,
     totalPaginas,
@@ -63,6 +67,25 @@ export function HomePage() {
     0,
     totalResultados - marcadores.length,
   )
+  const estadoVacio = contarFiltrosActivos(filtros) > 0
+    ? {
+        titulo: 'No se encontraron coincidencias con los filtros aplicados',
+        mensaje: 'Ajusta los criterios o usa Limpiar filtros en la barra.',
+      }
+    : busqueda.trim()
+      ? {
+          titulo: 'No se encontraron coincidencias con tu búsqueda',
+          mensaje: 'Borra o cambia el texto de búsqueda para ver otros resultados.',
+        }
+      : vista === 'mis-reportes'
+        ? {
+            titulo: 'Aún no tienes reportes',
+            mensaje: 'Tus reportes aparecerán aquí después de crearlos.',
+          }
+        : {
+            titulo: 'No hay incidentes disponibles',
+            mensaje: 'Los incidentes disponibles aparecerán en este listado.',
+          }
 
   return (
     <section
@@ -79,7 +102,7 @@ export function HomePage() {
 
         {sesionDisponible && (
           <Link
-            className="inicio-ciudadano-nuevo"
+            className="ui-btn ui-btn--danger inicio-ciudadano-nuevo"
             to="/reportes/nuevo"
           >
             + Nuevo reporte
@@ -88,81 +111,12 @@ export function HomePage() {
       </header>
 
       {sesionDisponible && (
-        <div className="inicio-ciudadano-filtros">
-          <div
-            className="inicio-ciudadano-vistas"
-            role="group"
-            aria-label="Reportes que deseas consultar"
-          >
-            <button
-              type="button"
-              aria-pressed={vista === 'todos'}
-              onClick={() => cambiarVista('todos')}
-            >
-              Todos
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={vista === 'mis-reportes'}
-              onClick={() => cambiarVista('mis-reportes')}
-            >
-              Mis reportes
-            </button>
-          </div>
-
-          <div className="inicio-ciudadano-buscador">
-            <label htmlFor="inicio-ciudadano-busqueda">
-              Categoría o comuna
-            </label>
-
-            <input
-              id="inicio-ciudadano-busqueda"
-              type="search"
-              placeholder="Ej.: incendio, Lautaro…"
-              value={busqueda}
-              onChange={(event) =>
-                cambiarBusqueda(event.target.value)
-              }
-            />
-          </div>
-
-          <div className="inicio-ciudadano-filtro-estado">
-            <label htmlFor="inicio-ciudadano-estado">
-              Estado
-            </label>
-
-            <select
-              id="inicio-ciudadano-estado"
-              value={estadoId}
-              onChange={(event) => cambiarEstado(event.target.value)}
-            >
-              <option value="">Todos los estados</option>
-
-              {estadoId &&
-                !estados.some((estado) => estado.id === estadoId) && (
-                  <option value={estadoId}>
-                    Estado seleccionado
-                  </option>
-                )}
-
-              {estados.map((estado) => (
-                <option key={estado.id} value={estado.id}>
-                  {estado.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            className="inicio-ciudadano-restablecer"
-            onClick={restablecerEstado}
-            disabled={!estadoId}
-          >
-            Restablecer estado
-          </button>
-        </div>
+        <FiltrosIncidentesCiudadano
+          vista={vista} filtros={filtros} estados={estados} categorias={categorias}
+          busqueda={busqueda} cambiarBusqueda={cambiarBusqueda}
+          cambiarVista={cambiarVista} cambiarFiltros={cambiarFiltros}
+          limpiarFiltros={limpiarFiltros}
+        />
       )}
 
       <div className="inicio-ciudadano-distribucion">
@@ -191,16 +145,7 @@ export function HomePage() {
                 )}
               </EstadoVistaMensaje>
             ) : totalResultados === 0 ? (
-              <EstadoVistaMensaje
-                tipo="empty"
-                mensaje={
-                  estadoId || busqueda.trim()
-                    ? 'No se encontraron reportes con los filtros seleccionados.'
-                    : vista === 'mis-reportes'
-                      ? 'Todavía no tienes reportes registrados.'
-                      : 'No hay incidentes disponibles.'
-                }
-              />
+              <EstadoVistaMensaje tipo="empty" {...estadoVacio} />
             ) : (
               <ul className="inicio-ciudadano-lista">
                 {incidentesPagina.map((incidente) => (
@@ -215,17 +160,26 @@ export function HomePage() {
                     >
                       <div className="inicio-ciudadano-tarjeta-encabezado">
                         <h2 id={`incidente-titulo-${incidente.id}`}>
-                          <Link
-                            className="inicio-ciudadano-titulo-enlace"
-                            to={`/incidentes/${encodeURIComponent(incidente.id)}`}
-                          >
-                            {texto(incidente.titulo)}
-                          </Link>
+                          {texto(incidente.titulo)}
                         </h2>
 
-                        <EstadoIncidenteBadge
-                          nombre={incidente.estado?.nombre}
-                        />
+                        <div className="inicio-ciudadano-tarjeta-acciones">
+                          <div
+                            className="inicio-ciudadano-indicadores"
+                            role="group"
+                            aria-label="Estado y prioridad"
+                          >
+                            <EstadoIncidenteBadge nombre={incidente.estado?.nombre} />
+                            <PrioridadIncidenteBadge nivel={incidente.nivelPrioridad} />
+                          </div>
+                          <Link
+                            className="ui-btn ui-btn--primary inicio-ciudadano-ver-detalle"
+                            to={`/incidentes/${encodeURIComponent(incidente.id)}`}
+                            aria-label={`Ver detalle de ${texto(incidente.titulo)}`}
+                          >
+                            Ver detalle
+                          </Link>
+                        </div>
                       </div>
 
                       <p className="inicio-ciudadano-folio">
@@ -253,14 +207,6 @@ export function HomePage() {
                         key={incidente.id}
                         incidenteId={incidente.id}
                       />
-
-                      <Link
-                        className="inicio-ciudadano-ver-detalle"
-                        to={`/incidentes/${encodeURIComponent(incidente.id)}`}
-                        aria-label={`Ver detalle de ${texto(incidente.titulo)}`}
-                      >
-                        Ver detalle
-                      </Link>
                     </article>
                   </li>
                 ))}
@@ -286,6 +232,7 @@ export function HomePage() {
               <div className="inicio-ciudadano-paginacion-controles">
                 <button
                   type="button"
+                  className="ui-btn ui-btn--secondary"
                   onClick={paginaAnterior}
                   disabled={!puedeRetroceder}
                 >
@@ -300,6 +247,7 @@ export function HomePage() {
 
                 <button
                   type="button"
+                  className="ui-btn ui-btn--secondary"
                   onClick={paginaSiguiente}
                   disabled={!puedeAvanzar}
                 >

@@ -57,10 +57,19 @@ Ejemplo: `comuna=Temuco` coincide con `Temuco`, `temuco` o `TEMUCO`, pero no con
 Los filtros se aplican simultáneamente. Por ejemplo:
 
 ```http
+GET /api/v1/incidentes?ciudad=Temuco&comuna=Padre%20Las%20Casas
+```
+
+El Gateway reenvía `ciudad` y `comuna` al servicio de Incidentes. La consulta
+exige que el incidente esté en una comuna asociada a Temuco y, además, que su
+comuna sea `Padre Las Casas`. También se pueden combinar con los filtros
+opcionales restantes:
+
+```http
 GET /api/v1/incidentes?usuarioReportaId=UUID&estadoId=UUID&categoriaId=UUID&ciudad=Temuco&comuna=Padre%20Las%20Casas
 ```
 
-equivale a exigir que el incidente cumpla todos estos criterios:
+En ese caso, el incidente debe cumplir todos estos criterios:
 
 - `usuarioReportaId` sea el UUID indicado.
 - `estadoId` corresponda al estado actual.

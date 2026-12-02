@@ -1,6 +1,7 @@
 package cl.uct.ojociudadano.data.repository
 
 import cl.uct.ojociudadano.data.model.UserProfile
+import cl.uct.ojociudadano.data.session.SessionIdentity
 
 /**
  * Acceso al perfil del usuario autenticado. La identidad (y por lo tanto el
@@ -9,4 +10,8 @@ import cl.uct.ojociudadano.data.model.UserProfile
  */
 interface ProfileRepository {
     suspend fun getProfile(): UserProfile
+
+    suspend fun updateProfile(expectedIdentity: SessionIdentity, name: String?, phone: String?): UserProfile
+
+    suspend fun changePassword(currentPassword: String, newPassword: String)
 }

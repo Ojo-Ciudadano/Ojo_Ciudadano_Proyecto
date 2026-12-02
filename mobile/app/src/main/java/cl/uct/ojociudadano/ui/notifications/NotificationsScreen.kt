@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,6 +61,7 @@ import cl.uct.ojociudadano.navigation.NotificationClickOutcome
 import cl.uct.ojociudadano.navigation.notificationClickOutcome
 import cl.uct.ojociudadano.ui.components.CitizenHeader
 import cl.uct.ojociudadano.ui.components.CitizenMessage
+import cl.uct.ojociudadano.ui.components.EmptyStateView
 import cl.uct.ojociudadano.ui.reports.incidentDate
 import cl.uct.ojociudadano.ui.theme.Spacing
 
@@ -208,7 +210,11 @@ fun NotificationsContent(
                 when (state) {
                     NotificationsUiState.Loading -> item { NotificationsLoading() }
                     NotificationsUiState.Empty -> item {
-                        CitizenMessage("Aún no tienes notificaciones. Te avisaremos cuando haya novedades de tus reportes.")
+                        EmptyStateView(
+                            icon = Icons.Filled.NotificationsNone,
+                            title = "Sin notificaciones por ahora",
+                            subtitle = "Aún no tienes notificaciones. Te avisaremos cuando haya novedades de tus reportes."
+                        )
                     }
                     is NotificationsUiState.Error -> item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
