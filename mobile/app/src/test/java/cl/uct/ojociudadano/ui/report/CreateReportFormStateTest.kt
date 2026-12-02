@@ -302,11 +302,31 @@ class CreateReportFormStateTest {
         )
 
         val updatedState = state.updateLocation(
-            LocationResult.Success(latitude = -33.4489, longitude = -70.6693)
+            LocationResult.Success(latitude = -38.7396, longitude = -72.5984)
         )
 
         assertEquals(LocationSelectionSource.DEVICE, updatedState.locationSource)
         assertNull(updatedState.locationError)
+    }
+
+    @Test
+    fun `device location outside araucania is rejected with an actionable message`() {
+        val state = CreateReportFormState()
+
+        val updatedState = state.updateLocation(
+            LocationResult.Success(latitude = -33.4489, longitude = -70.6693)
+        )
+
+        assertFalse(updatedState.hasValidLocation)
+        assertEquals(LocationSelectionSource.NONE, updatedState.locationSource)
+        assertEquals(
+            LocationResult.Error(CreateReportLocationErrors.OUTSIDE_ARAUCANIA),
+            updatedState.location
+        )
+        assertEquals(
+            CreateReportLocationErrors.OUTSIDE_ARAUCANIA,
+            updatedState.locationError
+        )
     }
 
     @Test

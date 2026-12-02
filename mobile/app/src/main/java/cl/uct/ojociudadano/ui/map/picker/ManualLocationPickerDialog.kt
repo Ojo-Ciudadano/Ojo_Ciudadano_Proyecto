@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import cl.uct.ojociudadano.domain.model.GeoCoordinate
+import cl.uct.ojociudadano.domain.model.isWithinAraucaniaBounds
 import cl.uct.ojociudadano.ui.map.applyMapAppearance
 import cl.uct.ojociudadano.ui.theme.LocalDarkTheme
 import org.osmdroid.config.Configuration
@@ -191,9 +192,17 @@ fun ManualLocationPickerDialog(
                                 ManualLocationPickerTestTags.COORDINATES
                             )
                         )
+                        val isOutsideAraucania = selectedCoordinate.isValid &&
+                            !selectedCoordinate.isWithinAraucania
                         if (!selectedCoordinate.isValid) {
                             Text(
                                 text = "Las coordenadas seleccionadas no son válidas.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else if (isOutsideAraucania) {
+                            Text(
+                                text = "La ubicación está fuera de La Araucanía. Selecciona un punto dentro de la región.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -212,7 +221,7 @@ fun ManualLocationPickerDialog(
                             }
                             Button(
                                 onClick = { onConfirm(selectedCoordinate) },
-                                enabled = selectedCoordinate.isValid,
+                                enabled = selectedCoordinate.isValid && !isOutsideAraucania,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag(ManualLocationPickerTestTags.CONFIRM)
