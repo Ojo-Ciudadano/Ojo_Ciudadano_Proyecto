@@ -13,4 +13,7 @@ export interface AuthUsuariosPort {
     usuarioId: string,
     authHeader?: string,
   ): Promise<UsuarioConRoles>;
+  listarIdsDestinatariosNotificacion(
+    excluirUsuarioId: string,
+  ): Promise<string[]>;
 }

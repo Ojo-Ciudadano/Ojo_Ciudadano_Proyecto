@@ -106,6 +106,7 @@ describe('IncidentesService', () => {
     service = new IncidentesService(
       new PrismaIncidentesRepository(prisma as unknown as PrismaService),
       {
+        listarIdsDestinatariosNotificacion: async () => [],
         obtenerUsuarioConRoles: async () => ({
           id: USUARIO_ID,
           nombre: 'Usuario',
@@ -116,6 +117,7 @@ describe('IncidentesService', () => {
       {
         notificarCambioEstado: async () => true,
         notificarAsignacion: async () => true,
+        notificarNuevoIncidente: async () => true,
       },
     );
   });

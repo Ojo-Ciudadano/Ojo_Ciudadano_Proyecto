@@ -34,6 +34,7 @@ import {
   UpdatePasswordResponseDto,
 } from '../dto/update-password.dto';
 import { UpdatePerfilDto } from '../dto/update-perfil.dto';
+import { isUUID } from 'class-validator';
 import { Role } from '../../domain/roles/role.enum';
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB (límite del bucket user-avatars #275)
@@ -182,6 +183,20 @@ export class UsuariosService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async listarIdsDestinatariosNotificacion(
+    excluirUsuarioId: string,
+  ): Promise<string[]> {
+    if (!isUUID(excluirUsuarioId, 'all')) {
+      throw new BadRequestException(
+        'El id de usuario a excluir debe ser un UUID válido',
+      );
+    }
+
+    return this.usuariosRepository.listarIdsDestinatariosNotificacion(
+      excluirUsuarioId,
+    );
   }
 
   // Obtener el perfil del usuario autenticado (Issue #118)

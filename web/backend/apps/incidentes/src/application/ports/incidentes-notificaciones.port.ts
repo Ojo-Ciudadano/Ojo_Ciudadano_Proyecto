@@ -20,7 +20,15 @@ export interface AsignacionIncidenteEvento {
   esReasignacion?: boolean;
 }
 
+export interface NuevoIncidenteEvento {
+  incidenteId: string;
+  titulo?: string;
+  usuarioReportaId: string;
+  usuarioIds: string[];
+}
+
 export interface IncidentesNotificacionesPort {
   notificarCambioEstado(evento: CambioEstadoEvento): Promise<boolean>;
   notificarAsignacion(evento: AsignacionIncidenteEvento): Promise<boolean>;
+  notificarNuevoIncidente(evento: NuevoIncidenteEvento): Promise<boolean>;
 }

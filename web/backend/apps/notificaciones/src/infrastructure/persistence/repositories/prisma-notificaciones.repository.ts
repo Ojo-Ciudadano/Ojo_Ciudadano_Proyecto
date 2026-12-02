@@ -49,4 +49,41 @@ export class PrismaNotificacionesRepository
   ): Promise<NotificacionEntity> {
     return this.prisma.notificacion.create({ data: notificacion });
   }
+
+  async crearMasivas(
+    notificaciones: Array<
+      Pick<NotificacionEntity, 'usuarioId' | 'incidenteId' | 'mensaje'>
+    >,
+  ): Promise<number> {
+    if (notificaciones.length === 0) return 0;
+
+    const incidenteId = notificaciones[0].incidenteId;
+    const usuarioIds = [...new Set(notificaciones.map((n) => n.usuarioId))];
+
+    const existentes = await this.prisma.notificacion.findMany({
+      where: {
+        incidenteId,
+        usuarioId: { in: usuarioIds },
+      },
+      select: { usuarioId: true },
+    });
+
+    const yaNotificados = new Set(existentes.map((n) => n.usuarioId));
+
+    const nuevas = notificaciones.filter(
+      (n) => !yaNotificados.has(n.usuarioId),
+    );
+
+    if (nuevas.length === 0) return 0;
+
+    const resultado = await this.prisma.notificacion.createMany({
+      data: nuevas.map((n) => ({
+        usuarioId: n.usuarioId,
+        incidenteId: n.incidenteId,
+        mensaje: n.mensaje,
+      })),
+    });
+
+    return resultado.count;
+  }
 }

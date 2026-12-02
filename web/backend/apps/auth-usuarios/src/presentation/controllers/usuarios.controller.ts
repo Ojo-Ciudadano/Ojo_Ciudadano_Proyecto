@@ -27,6 +27,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
+  ApiExcludeEndpoint,
   ApiParam,
   ApiProduces,
 } from '@nestjs/swagger';
@@ -285,6 +286,15 @@ export class UsuariosController {
     res.setHeader('Content-Security-Policy', "default-src 'none'");
 
     return new StreamableFile(archivo);
+  }
+
+  // Endpoint interno: destinatarios para notificaciones de nuevos incidentes.
+  @Get('destinatarios-notificacion/:excluirId')
+  @ApiExcludeEndpoint()
+  async listarDestinatariosNotificacion(
+    @Param('excluirId', ParseUUIDPipe) excluirId: string,
+  ) {
+    return this.usuariosService.listarIdsDestinatariosNotificacion(excluirId);
   }
 
   // Obtener usuario por ID con sus roles vigentes (Issue #123)

@@ -290,6 +290,17 @@ export class PrismaUsuariosRepository implements UsuariosRepository {
     });
   }
 
+  async listarIdsDestinatariosNotificacion(
+    excluirUsuarioId: string,
+  ): Promise<string[]> {
+    const usuarios = await this.prisma.usuario.findMany({
+      where: { id: { not: excluirUsuarioId } },
+      select: { id: true },
+    });
+
+    return usuarios.map((usuario) => usuario.id);
+  }
+
   transaccion<T>(
     operacion: (repositorio: UsuariosRepositoryTransaction) => Promise<T>,
   ): Promise<T> {

@@ -81,31 +81,22 @@
   background: #bc1722;
 }
 
-/* Búsqueda y estado */
+/* Búsqueda y filtros */
 
-.inicio-admin-filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+.inicio-admin-filtros-contenedor {
+  display: grid;
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.inicio-admin-buscador {
   padding: 20px;
   border: 1px solid #dfe5ef;
   border-radius: 16px;
   background: #fff;
 }
 
-.inicio-admin-buscador {
-  flex: 2 1 260px;
-  min-width: 0;
-}
-
-.inicio-admin-selector {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-
-.inicio-admin-filtros label {
+.inicio-admin-buscador label {
   display: block;
   margin-bottom: 8px;
   color: #10234e;
@@ -115,8 +106,7 @@
   text-transform: uppercase;
 }
 
-.inicio-admin-filtros input,
-.inicio-admin-filtros select {
+.inicio-admin-buscador input {
   width: 100%;
   min-height: 46px;
   padding: 11px 13px;
@@ -128,7 +118,10 @@
   font-size: 14px;
 }
 
-.inicio-admin-restablecer,
+.inicio-admin-filter-bar {
+  margin: 0;
+}
+
 .inicio-admin-paginacion button {
   min-height: 44px;
   padding: 10px 15px;
@@ -142,7 +135,6 @@
   cursor: pointer;
 }
 
-.inicio-admin-restablecer:hover:not(:disabled),
 .inicio-admin-paginacion button:hover:not(:disabled) {
   background: #24457e;
 }

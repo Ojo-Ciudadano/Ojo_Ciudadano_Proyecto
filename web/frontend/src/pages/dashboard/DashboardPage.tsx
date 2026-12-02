@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { IncidentFilterBar } from '../../components/incidentes/IncidentFilterBar'
+import { CIUDADES_INCIDENTES } from '../../config/ciudadesIncidentes'
+import { IncidentMap } from '../../components/map/IncidentMap'
+import { mapearIncidentesAMarcadores } from '../../components/map/incidentMarkers'
 import { EstadoIncidenteBadge } from '../../components/ui/EstadoIncidenteBadge'
 import { EstadoVistaMensaje } from '../../components/ui/EstadoVistaMensaje'
 import { obtenerVarianteEstado } from '../../components/ui/incidenteIndicadores.utils'
 import { PrioridadIncidenteBadge } from '../../components/ui/PrioridadIncidenteBadge'
 import { useAuth } from '../../contexts/AuthContext'
 import { useIncidentes } from '../../hooks/useIncidentes'
-import { IncidentMap } from '../../components/map/IncidentMap'
-import { mapearIncidentesAMarcadores } from '../../components/map/incidentMarkers'
+import { contarFiltrosActivos } from '../../components/incidentes/incidentFilterBar.utils'
 import './DashboardPage.css'
-
-const POR_PAGINA = 10
 
 function texto(valor?: string | null): string {
   return valor?.trim() || 'Sin información'
@@ -47,13 +48,14 @@ function ContenidoInicioAdministrador() {
     cargando,
     error,
     estados,
+    categorias,
     filtros,
-    cambiarFiltro,
+    cambiarFiltros,
+    restablecerFiltros,
     reintentar,
   } = useIncidentes()
 
   const [busqueda, setBusqueda] = useState('')
-  const [pagina, setPagina] = useState(1)
 
   const termino = normalizar(busqueda)
 
@@ -77,20 +79,12 @@ function ContenidoInicioAdministrador() {
     [resultados],
   )
 
-  const totalPaginas = Math.ceil(resultados.length / POR_PAGINA)
-  const paginaActual = Math.min(pagina, Math.max(1, totalPaginas))
-  const inicio = (paginaActual - 1) * POR_PAGINA
-  const visibles = resultados.slice(inicio, inicio + POR_PAGINA)
   const sinCoordenadas = resultados.length - marcadores.length
+  const hayFiltros = contarFiltrosActivos(filtros) > 0 || Boolean(termino)
 
-  function seleccionarEstado(valor: string) {
-    setPagina(1)
-    cambiarFiltro('estadoId', valor)
-  }
-
-  function restablecer() {
+  function limpiarTodo() {
     setBusqueda('')
-    seleccionarEstado('')
+    restablecerFiltros()
   }
 
   return (
@@ -113,11 +107,7 @@ function ContenidoInicioAdministrador() {
         </Link>
       </header>
 
-      <div
-        className="inicio-admin-filtros"
-        role="group"
-        aria-label="Filtros del inicio"
-      >
+      <div className="inicio-admin-filtros-contenedor">
         <div className="inicio-admin-buscador">
           <label htmlFor="inicio-admin-busqueda">Buscar incidentes</label>
           <input
@@ -125,37 +115,24 @@ function ContenidoInicioAdministrador() {
             type="search"
             placeholder="Buscar por título, folio, categoría o comuna…"
             value={busqueda}
-            onChange={(event) => {
-              setBusqueda(event.target.value)
-              setPagina(1)
-            }}
+            onChange={(event) => setBusqueda(event.target.value)}
           />
         </div>
 
-        <div className="inicio-admin-selector">
-          <label htmlFor="inicio-admin-estado">Estado</label>
-          <select
-            id="inicio-admin-estado"
-            value={filtros.estadoId}
-            onChange={(event) => seleccionarEstado(event.target.value)}
-          >
-            <option value="">Todos los estados</option>
-            {estados.map((estado) => (
-              <option key={estado.id} value={estado.id}>
-                {estado.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button
-          type="button"
-          className="inicio-admin-restablecer"
-          onClick={restablecer}
-          disabled={!busqueda && !filtros.estadoId}
-        >
-          Restablecer
-        </button>
+        <IncidentFilterBar
+          filtros={filtros}
+          ciudades={CIUDADES_INCIDENTES}
+          estados={estados}
+          categorias={categorias}
+          onChange={cambiarFiltros}
+          onLimpiar={limpiarTodo}
+          defaultExpanded
+          disabled={cargando}
+          titulo="Filtros"
+          ariaLabel="Filtros de incidentes"
+          idPrefix="inicio-admin-filtros"
+          className="inicio-admin-filter-bar"
+        />
       </div>
 
       <div className="inicio-admin-distribucion">
@@ -186,14 +163,14 @@ function ContenidoInicioAdministrador() {
               tipo="empty"
               titulo="No hay incidentes para mostrar"
               mensaje={
-                busqueda || filtros.estadoId
-                  ? 'Prueba con otra búsqueda o restablece los filtros.'
+                hayFiltros
+                  ? 'Prueba con otros filtros o restablece la búsqueda.'
                   : 'Los reportes disponibles aparecerán aquí.'
               }
             />
           ) : (
             <ul className="inicio-admin-lista">
-              {visibles.map((incidente) => (
+              {resultados.map((incidente) => (
                 <li
                   key={incidente.id}
                   className={`inicio-admin-tarjeta inicio-admin-tarjeta--${obtenerVarianteEstado(incidente.estado?.nombre)}`}
@@ -244,39 +221,6 @@ function ContenidoInicioAdministrador() {
                 </li>
               ))}
             </ul>
-          )}
-
-          {!cargando && !error && resultados.length > 0 && (
-            <nav
-              className="inicio-admin-paginacion"
-              aria-label="Paginación del inicio"
-            >
-              <p role="status">
-                Mostrando {inicio + 1}–
-                {Math.min(inicio + POR_PAGINA, resultados.length)} de{' '}
-                {resultados.length} incidentes
-              </p>
-
-              <div>
-                <button
-                  type="button"
-                  disabled={paginaActual <= 1}
-                  onClick={() => setPagina(paginaActual - 1)}
-                >
-                  Anterior
-                </button>
-                <span>
-                  {paginaActual} de {totalPaginas}
-                </span>
-                <button
-                  type="button"
-                  disabled={paginaActual >= totalPaginas}
-                  onClick={() => setPagina(paginaActual + 1)}
-                >
-                  Siguiente
-                </button>
-              </div>
-            </nav>
           )}
         </div>
 
