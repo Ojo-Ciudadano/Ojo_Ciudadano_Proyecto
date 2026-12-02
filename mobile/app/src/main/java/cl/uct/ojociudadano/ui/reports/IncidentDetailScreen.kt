@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -65,6 +66,7 @@ internal fun IncidentInformation(
     Text(incident.category.name, color = MaterialTheme.colorScheme.primary)
     Text(incident.title, style = MaterialTheme.typography.headlineSmall)
     IncidentStatusBadge(incident.status.name)
+    Text(cl.uct.ojociudadano.ui.components.incidentStatusExplanation(incident.status.name), style = MaterialTheme.typography.bodyMedium)
     IncidentPriorityBadge(incident.priorityLevel)
     Text("Evidencias fotográficas", style = MaterialTheme.typography.titleMedium)
     IncidentEvidenceGallery(incident.evidences, showEmptyMessage = true)
@@ -83,4 +85,17 @@ internal fun IncidentInformation(
     }
     Text("Reportado el "+incidentDate(incident.createdAt), style = MaterialTheme.typography.bodySmall)
     Text("Actualizado el "+incidentDate(incident.updatedAt), style = MaterialTheme.typography.bodySmall)
+    HorizontalDivider()
+    Text("Historial del reporte", style = MaterialTheme.typography.titleMedium)
+    if (incident.history.isEmpty()) Text("Aún no hay movimientos registrados.", style = MaterialTheme.typography.bodyMedium)
+    incident.history.sortedBy { it.date }.forEach { entry ->
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IncidentStatusBadge(entry.status.name)
+                Text(incidentDate(entry.date), style = MaterialTheme.typography.labelMedium)
+                entry.observation?.takeIf { it.isNotBlank() }?.let { Text(it) }
+            }
+        }
+    }
+
 }

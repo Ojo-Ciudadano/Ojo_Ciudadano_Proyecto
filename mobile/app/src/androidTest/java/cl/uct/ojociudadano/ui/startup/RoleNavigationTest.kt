@@ -226,18 +226,18 @@ class RoleNavigationTest {
         compose.onNodeWithText("Reportar").assertDoesNotExist()
         compose.onNodeWithContentDescription("Volver").performClick()
         compose.onNodeWithText("Gestión de incidentes").performClick()
-        compose.onNodeWithText("Listado de incidentes").assertIsDisplayed()
+        compose.onNodeWithTag("admin_incidents").assertIsDisplayed()
         compose.onNodeWithContentDescription("Volver").performClick()
         compose.onNodeWithText("Panel de administración").assertIsDisplayed()
         compose.onNodeWithText("Gestión de incidentes").performClick()
-        compose.onNodeWithText("Listado de incidentes").assertIsDisplayed()
+        compose.onNodeWithTag("admin_incidents").assertIsDisplayed()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("Panel de administración").assertIsDisplayed()
         compose.onNodeWithText("Cerrar sesión").performClick()
         compose.waitUntil(5_000) { manager.state.value == SessionState.Unauthenticated }
         compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).assertIsDisplayed()
         compose.onNodeWithText("Panel de administración").assertDoesNotExist()
-        compose.onNodeWithText("Listado de incidentes").assertDoesNotExist()
+        compose.onNodeWithTag("admin_incidents").assertDoesNotExist()
         compose.onNodeWithText(expirationNotice).assertDoesNotExist()
         compose.runOnIdle { assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }
@@ -252,7 +252,7 @@ class RoleNavigationTest {
         }
         compose.waitUntil(5_000) { manager.state.value is SessionState.Authenticated }
         compose.onNodeWithText("Gestión de incidentes").performClick()
-        compose.onNodeWithText("Listado de incidentes").assertIsDisplayed()
+        compose.onNodeWithTag("admin_incidents").assertIsDisplayed()
         compose.runOnIdle {
             val rejectedToken = requireNotNull(manager.currentTokenSnapshot())
             repeat(3) { manager.invalidateIfCurrent(rejectedToken) }
@@ -260,7 +260,7 @@ class RoleNavigationTest {
         compose.onNodeWithText(expirationNotice).assertIsDisplayed()
         compose.onAllNodesWithText(expirationNotice).assertCountEquals(1)
         compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).assertIsDisplayed()
-        compose.onNodeWithText("Listado de incidentes").assertDoesNotExist()
+        compose.onNodeWithTag("admin_incidents").assertDoesNotExist()
 
         restoration.emulateSavedInstanceStateRestore()
         compose.onAllNodesWithText(expirationNotice).assertCountEquals(1)
@@ -281,7 +281,7 @@ class RoleNavigationTest {
                 AppNavigation(manager, controller, startDestination = AppRoutes.HOME)
             }
         }
-        for (route in listOf(AppRoutes.ADMIN, AppRoutes.ADMIN_INCIDENTS, "admin/incidents/test-id") +
+        for (route in listOf(AppRoutes.ADMIN, AppRoutes.ADMIN_STATISTICS, AppRoutes.ADMIN_INCIDENTS, "admin/incidents/test-id") +
             AdminFutureSection.entries.map { it.route }) {
             compose.runOnIdle {
                 assertFalse(controller.navigateIfAllowed(manager, route))
@@ -289,7 +289,7 @@ class RoleNavigationTest {
             }
             compose.waitForIdle()
             compose.onNodeWithText("Panel de administración").assertDoesNotExist()
-            compose.onNodeWithText("Listado de incidentes").assertDoesNotExist()
+            compose.onNodeWithTag("admin_incidents").assertDoesNotExist()
             compose.onNodeWithText("Detalle del incidente").assertDoesNotExist()
             compose.onNodeWithTag("citizen_home").assertIsDisplayed()
             compose.runOnIdle {
@@ -324,7 +324,7 @@ class RoleNavigationTest {
             }
             if (useSystemBack) compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
             else compose.onNodeWithContentDescription("Volver").performClick()
-            compose.onNodeWithText("Listado de incidentes").assertIsDisplayed()
+            compose.onNodeWithTag("admin_incidents").assertIsDisplayed()
             compose.runOnIdle { assertEquals(listEntry, controller.currentBackStackEntry?.id) }
         }
     }
@@ -348,7 +348,7 @@ class RoleNavigationTest {
         }
     }
 
-    @Test fun administradorAbreCadaSeccionFuturaYRegresaSinDuplicarElPanel() {
+    @Test fun administratorOpensStatisticsAndUnsupportedOptionsAreHidden() {
         val manager = DefaultSessionManager(Storage(session("ADMIN")))
         runBlocking { manager.restore() }
         lateinit var controller: NavHostController
@@ -357,23 +357,19 @@ class RoleNavigationTest {
             OjoCiudadanoTheme { AppNavigation(manager, controller, startDestination = AppRoutes.ADMIN) }
         }
         val dashboard = compose.runOnIdle { requireNotNull(controller.currentBackStackEntry).id }
-        saveScreenshot("admin-dashboard.png")
-        for (section in AdminFutureSection.entries.filter { it != AdminFutureSection.USERS }) {
-            for (systemBack in listOf(false, true)) {
-                compose.onNodeWithText(section.title).performScrollTo().performClick()
-                compose.onNodeWithText("Próximamente").assertIsDisplayed()
-                compose.onNodeWithText(section.description).assertIsDisplayed()
-                compose.runOnIdle {
-                    assertEquals(AppRoutes.ADMIN_COMING_SOON, controller.currentDestination?.route)
-                    assertEquals(section.id, controller.currentBackStackEntry?.arguments?.getString("section"))
-                }
-                if (systemBack) compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-                else compose.onNodeWithText("Volver al panel").performClick()
-                compose.onNodeWithText("Gestión de incidentes").performScrollTo().assertIsDisplayed()
-                compose.runOnIdle {
-                    assertEquals(dashboard, controller.currentBackStackEntry?.id)
-                    assertNull(controller.previousBackStackEntry)
-                }
+        for (text in listOf("Reportes", "Moderación de contenido", "Configuración administrativa", "En futuras versiones")) {
+            compose.onAllNodesWithText(text).assertCountEquals(0)
+        }
+        for (systemBack in listOf(false, true)) {
+            compose.onNodeWithText("Estadísticas").performScrollTo().performClick()
+            compose.onNodeWithText("Resumen de incidentes").assertIsDisplayed()
+            compose.runOnIdle { assertEquals(AppRoutes.ADMIN_STATISTICS, controller.currentDestination?.route) }
+            if (systemBack) compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            else compose.onNodeWithContentDescription("Volver").performClick()
+            compose.onNodeWithText("Gestión de incidentes").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle {
+                assertEquals(dashboard, controller.currentBackStackEntry?.id)
+                assertNull(controller.previousBackStackEntry)
             }
         }
     }

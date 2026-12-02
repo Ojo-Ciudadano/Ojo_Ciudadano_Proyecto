@@ -67,34 +67,38 @@ fun HomeScreen(
             Text("Mis incidentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val ready = state == IncidentsUiState.Success || state == IncidentsUiState.Empty
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                StatusCard(if (ready) "$incidentsUnderReview" else "—", "En revisión", Modifier.weight(1f))
+                StatusCard(if (ready) "$incidentsUnderReview" else "—", "Por revisar", Modifier.weight(1f))
                 StatusCard(if (ready) "$incidentsInViewOf" else "—", "En atención", Modifier.weight(1f))
-                StatusCard(if (ready) "$solvedIncidents" else "—", "Resueltos", Modifier.weight(1f))
+                StatusCard(if (ready) "$solvedIncidents" else "—", "Finalizados", Modifier.weight(1f))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Mis reportes recientes", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onReportsClick) { Text("Ver todos") }
-            }
-            if (state == IncidentsUiState.Empty) {
-                EmptyStateView(
-                    icon = Icons.AutoMirrored.Filled.Assignment,
-                    title = "Todavía no has registrado incidentes.",
-                    subtitle = "Crea tu primer reporte para que la ciudad pueda atenderlo.",
-                    actionLabel = "Crear primer reporte",
-                    onAction = onCreateReportClick
-                )
-            } else {
-                IncidentLoadState(state, onRetry, "Todavía no has registrado incidentes.")
-            }
-            if (state == IncidentsUiState.Success) recentIncidents.forEach { incident ->
-                IncidentCard(incident) { onIncidentClick(incident.id) }
+            Text("Por revisar incluye nuevos y en revisión. Finalizados incluye resueltos y cerrados.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mis reportes recientes", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = onReportsClick) { Text("Ver todos") }
+                }
+                if (state == IncidentsUiState.Empty) {
+                    EmptyStateView(
+                        icon = Icons.AutoMirrored.Filled.Assignment,
+                        title = "Todavía no has registrado incidentes.",
+                        subtitle = "Crea tu primer reporte para que la ciudad pueda atenderlo.",
+                        actionLabel = "Crear primer reporte",
+                        onAction = onCreateReportClick
+                    )
+                } else if (state != IncidentsUiState.Success) {
+                    IncidentLoadState(state, onRetry, "Todavía no has registrado incidentes.")
+                }
+                if (state == IncidentsUiState.Success) recentIncidents.forEach { incident ->
+                    IncidentCard(incident) { onIncidentClick(incident.id) }
+                }
             }
             OutlinedCard(onClick = onMapClick, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(Spacing.page), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
                     Icon(Icons.Default.Map, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(32.dp))
                     Column {
                         Text("Mapa de incidentes", style = MaterialTheme.typography.titleMedium)
-                        Text("Consultar disponibilidad", style = MaterialTheme.typography.bodySmall)
+                        Text("Explora los reportes de la comunidad.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -104,7 +108,7 @@ fun HomeScreen(
 
 @Composable
 private fun StatusCard(value: String, label: String, modifier: Modifier) {
-    val tone = incidentStatusTone(if (label == "Resueltos") "Resuelto" else label)
+    val tone = incidentStatusTone(when (label) { "Finalizados" -> "Resuelto"; "Por revisar" -> "En revisión"; else -> label })
     Card(modifier, colors = CardDefaults.cardColors(containerColor = tone.container, contentColor = tone.content), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.small)) {

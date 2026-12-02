@@ -16,5 +16,8 @@ interface ProfileRepository {
 
     suspend fun changePassword(currentPassword: String, newPassword: String)
 
+    suspend fun downloadAvatar(expectedUserId: String): okhttp3.ResponseBody =
+        throw UnsupportedOperationException("Avatar download unavailable")
+
     suspend fun uploadAvatar(file: File, mimeType: String): UserProfile
 }

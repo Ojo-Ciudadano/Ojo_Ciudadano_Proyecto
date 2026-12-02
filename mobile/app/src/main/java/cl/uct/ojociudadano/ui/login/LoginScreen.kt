@@ -1,7 +1,5 @@
 package cl.uct.ojociudadano.ui.login
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -129,7 +127,7 @@ private fun LoginScreenContent(
     val passwordFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isLoading = authState is AuthUiState.Loading
+    val isLoading = authState is AuthUiState.Loading || authState is AuthUiState.Success
 
     fun attemptLogin() {
         if (isLoading) return
@@ -168,12 +166,11 @@ private fun LoginScreenContent(
             )
         }
 
-        AnimatedVisibility(registrationSucceeded) {
+        if (registrationSucceeded) {
             CitizenMessage("Cuenta creada. Inicia sesión con tus credenciales.")
         }
 
-        AnimatedContent(targetState = authState, label = "login_status") { currentState ->
-        when (val authState = currentState) {
+        when (authState) {
             AuthUiState.Idle -> Unit
             AuthUiState.Loading -> Unit
 
@@ -188,8 +185,6 @@ private fun LoginScreenContent(
                 CitizenMessage(authState.error.message, isError = true,
                     modifier = Modifier.testTag(LoginTestTags.AUTH_ERROR_MESSAGE))
             }
-        }
-
         }
 
         OutlinedTextField(

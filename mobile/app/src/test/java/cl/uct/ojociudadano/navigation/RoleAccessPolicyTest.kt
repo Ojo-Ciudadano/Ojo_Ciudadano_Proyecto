@@ -17,7 +17,7 @@ class RoleAccessPolicyTest {
         AppRoutes.CREATE_REPORT, AppRoutes.NOTIFICATIONS, AppRoutes.MAP,
         AppRoutes.MAP_INCIDENT, "map?incidentId=test-id", "map?incidentId=id%2Fencoded",
         AppRoutes.PROFILE)
-    private val adminRoutes = listOf(AppRoutes.ADMIN, AppRoutes.ADMIN_USERS, AppRoutes.ADMIN_INCIDENTS,
+    private val adminRoutes = listOf(AppRoutes.ADMIN, AppRoutes.ADMIN_STATISTICS, AppRoutes.ADMIN_USERS, AppRoutes.ADMIN_INCIDENTS,
         AppRoutes.ADMIN_INCIDENT_DETAIL, "admin/incidents/test-id", "admin/incidents/id%2Fencoded",
         AppRoutes.ADMIN_COMING_SOON, AppRoutes.PROFILE) + AdminFutureSection.entries.map { it.route }
     private val routes = (citizenRoutes + adminRoutes).distinct() + listOf(AppRoutes.ROLE_UNAVAILABLE,

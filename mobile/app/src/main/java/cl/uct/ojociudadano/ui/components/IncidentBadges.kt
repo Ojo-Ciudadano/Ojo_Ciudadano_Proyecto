@@ -1,6 +1,15 @@
 package cl.uct.ojociudadano.ui.components
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,7 +23,23 @@ import cl.uct.ojociudadano.ui.theme.incidentStatusTone
 /** Informational chips have no empty click action or misleading button semantics. */
 @Composable
 fun IncidentStatusBadge(name: String) {
-    IncidentBadge("Estado: ${name.ifBlank { "No disponible" }}", incidentStatusTone(name))
+    val label = incidentStatusLabel(name)
+    val tone = incidentStatusTone(if (label == "Estado no disponible") null else name)
+    val icon = when (name) {
+        "Nuevo" -> Icons.Outlined.AddCircleOutline
+        "En revisión" -> Icons.Outlined.Search
+        "En atención" -> Icons.Outlined.Build
+        "Resuelto" -> Icons.Outlined.CheckCircleOutline
+        "Cerrado" -> Icons.Outlined.Lock
+        else -> Icons.AutoMirrored.Outlined.HelpOutline
+    }
+    Surface(shape = RoundedCornerShape(20.dp), color = tone.container, contentColor = tone.content) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(if (label == "Estado no disponible") label else "Estado: $label", style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 @Composable

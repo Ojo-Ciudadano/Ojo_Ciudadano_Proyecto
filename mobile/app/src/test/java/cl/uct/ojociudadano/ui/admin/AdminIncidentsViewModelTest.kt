@@ -373,6 +373,60 @@ class AdminIncidentsViewModelTest {
         assertFalse(model.state.value.listing.isRefreshing)
     }
 
+    @Test fun `open scope filters the full snapshot before presentation and preserves query and search`() = runTest {
+        val repository = Repository().apply {
+            rows = (1..25).map { incident.copy(id = "closed-$it", status = IncidentStatus("closed", "Cerrado", 5)) } +
+                listOf(incident.copy(id = "open"), incident.copy(id = "resolved", status = IncidentStatus("resolved", "Resuelto", 4)),
+                    incident.copy(id = "unknown", status = IncidentStatus("", "", 0)))
+        }
+        val model = viewModel(repository, FakeCategoryRepository())
+        runCurrent()
+        model.selectScope(AdminIncidentScope.OPEN)
+        runCurrent()
+        assertEquals(listOf("open"), model.state.value.listing.incidents.map { it.id })
+        assertFalse(model.state.value.listing.canLoadMore)
+        assertEquals(1, repository.calls)
+        model.selectScope(AdminIncidentScope.FINISHED)
+        runCurrent()
+        assertEquals(20, model.state.value.listing.incidents.size)
+        assertTrue(model.state.value.listing.incidents.all { it.status.name in listOf("Resuelto", "Cerrado") })
+        model.loadNextPage()
+        runCurrent()
+        assertEquals(26, model.state.value.listing.incidents.size)
+        assertTrue(model.state.value.listing.incidents.none { it.id == "unknown" })
+        model.selectScope(AdminIncidentScope.OPEN)
+        model.selectComuna("Temuco")
+        runCurrent()
+        assertEquals(IncidentFilters(comuna = "Temuco"), repository.requestedFilters.last())
+        assertEquals(listOf("open"), model.state.value.listing.incidents.map { it.id })
+        model.changeSearch("inexistente")
+        advanceTimeBy(SEARCH_DEBOUNCE_MS)
+        runCurrent()
+        assertEquals(IncidentsUiState.Empty, model.state.value.listing.status)
+        model.clearSearch()
+        model.clearFilters()
+        runCurrent()
+        assertEquals(AdminIncidentScope.ALL, model.state.value.scope)
+        assertEquals(20, model.state.value.listing.incidents.size)
+    }
+
+    @Test fun `scope change after failed refresh fetches again instead of presenting stale data as current`() = runTest {
+        val repository = Repository()
+        val model = viewModel(repository, FakeCategoryRepository())
+        runCurrent()
+        repository.failure = IOException("offline")
+        model.refresh()
+        runCurrent()
+        assertTrue(model.state.value.listing.status is IncidentsUiState.Error)
+        repository.failure = null
+        repository.rows = listOf(incident.copy(id = "updated", status = IncidentStatus("resolved", "Resuelto", 4)))
+        model.selectScope(AdminIncidentScope.FINISHED)
+        runCurrent()
+        assertEquals(3, repository.calls)
+        assertEquals(listOf("updated"), model.state.value.listing.incidents.map { it.id })
+        assertEquals(IncidentsUiState.Success, model.state.value.listing.status)
+    }
+
     private fun viewModel(repository: IncidentRepository, categories: CategoryRepository) =
         AdminIncidentsViewModel(repository, categories, worker = Dispatchers.Main.immediate)
 

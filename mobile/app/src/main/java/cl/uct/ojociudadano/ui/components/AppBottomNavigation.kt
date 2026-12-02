@@ -12,6 +12,11 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import cl.uct.ojociudadano.navigation.AppRoutes
 import cl.uct.ojociudadano.ui.notifications.NotificationBadge
@@ -43,7 +48,8 @@ fun AppBottomNavigation(
     unreadCount: Int = 0,
     onDestinationClick: (String) -> Unit
 ) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    NavigationBar(modifier = Modifier.heightIn(min = if (largeText) 128.dp else 80.dp), containerColor = MaterialTheme.colorScheme.surface) {
         navigationDestinations.filter { isDestinationAllowed(it.route) }.forEach { destination ->
             val selected = currentRoute == destination.route ||
                 (destination.route == AppRoutes.HOME && currentRoute in setOf(AppRoutes.REPORTS, AppRoutes.INCIDENT_DETAIL))
@@ -66,8 +72,9 @@ fun AppBottomNavigation(
                         )
                     }
                 },
-                label = { Text(destination.label) },
-                alwaysShowLabel = true,
+                label = { Text(if (largeText && destination.route == AppRoutes.CREATE_REPORT) "Crear" else destination.label,
+                    textAlign = TextAlign.Center) },
+                alwaysShowLabel = !largeText,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     selectedTextColor = MaterialTheme.colorScheme.primary,

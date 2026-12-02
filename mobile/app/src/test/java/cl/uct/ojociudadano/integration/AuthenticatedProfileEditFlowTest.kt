@@ -43,6 +43,18 @@ class AuthenticatedProfileEditFlowTest {
 
     @After fun stop() { server.shutdown() }
 
+    @Test fun `avatar uses the existing authenticated endpoint and rejects another user identity`() = runTest {
+        manager.restore()
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/png").setBody("image bytes"))
+        repository.downloadAvatar(user.userId).use { assertEquals("image bytes", it.string()) }
+        val request = server.takeRequest()
+        assertEquals("/api/v1/usuarios/me/avatar", request.path)
+        assertTrue(request.getHeader("Authorization") == "Bearer ${user.accessToken}")
+        val error = runCatching { repository.downloadAvatar("another-user") }.exceptionOrNull()
+        assertTrue(error is SessionRequiredException)
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun `sends only changed fields and synchronizes the confirmed profile without replacing the session`() = runTest {
         manager.restore()
         val identity = manager.requireIdentity()

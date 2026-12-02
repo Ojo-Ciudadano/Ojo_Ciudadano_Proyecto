@@ -28,6 +28,7 @@ import cl.uct.ojociudadano.data.model.CandidateUser
 import cl.uct.ojociudadano.data.model.IncidentAssignment
 import cl.uct.ojociudadano.ui.components.CitizenMessage
 import cl.uct.ojociudadano.ui.reports.incidentDate
+import cl.uct.ojociudadano.ui.reports.IncidentsUiState
 import cl.uct.ojociudadano.ui.theme.Spacing
 
 /** Callbacks owned by the screen so the section stays stateless. */
@@ -36,7 +37,8 @@ data class AdminIncidentAssignmentActions(
     val onDismiss: () -> Unit = {},
     val onSelect: (String) -> Unit = {},
     val onConfirm: () -> Unit = {},
-    val onRetryCandidates: () -> Unit = {}
+    val onRetryCandidates: () -> Unit = {},
+    val onLoadMore: () -> Unit = {}
 )
 
 @Composable
@@ -48,11 +50,16 @@ internal fun AdminIncidentAssignmentSection(
 ) {
     val responsibleName = state.responsibleName
     DetailSection("Responsable", modifier) {
-        if (assignment == null) {
+        if (state.status == IncidentsUiState.Loading || state.synchronizing) {
+            Text("Consultando responsable…")
+        } else if (state.status is IncidentsUiState.Error || state.syncError != null) {
+            Text("No se pudo actualizar la información del responsable.")
+        } else if (assignment == null) {
             Text("Sin responsable asignado.", style = MaterialTheme.typography.bodyMedium)
         } else {
             DetailField("Usuario asignado", responsibleName ?: assignment.assignedUserId)
             DetailField("Asignado el", incidentDate(assignment.assignmentDate))
+            DetailField("Asignado por", assignment.assignedByUserId)
         }
         if (state.assignmentCompleted) {
             CitizenMessage("Responsable actualizado correctamente.")
@@ -116,12 +123,14 @@ private fun AssignmentPickerDialog(
                                     )
                                 }
                             }
-                            if (candidates.total > candidates.users.size) {
-                                Text(
-                                    "Se muestran los primeros ${candidates.users.size} administradores.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Text("${candidates.users.size} de ${candidates.total} administradores", style = MaterialTheme.typography.bodySmall)
+                            candidates.pageError?.let { CitizenMessage(it.message, isError = true) }
+                            if (candidates.loadingMore) {
+                                CircularProgressIndicator(Modifier.size(20.dp))
+                            } else if (candidates.nextPage != null && candidates.pageError?.canRetry != false) {
+                                TextButton(onClick = actions.onLoadMore, enabled = !state.assigning) {
+                                    Text(if (candidates.pageError == null) "Cargar más administradores" else "Reintentar página")
+                                }
                             }
                         }
                     }
@@ -142,7 +151,7 @@ private fun AssignmentPickerDialog(
         confirmButton = {
             TextButton(
                 onClick = actions.onConfirm,
-                enabled = state.selectedCandidateId != null && !state.assigning,
+                enabled = state.selectedCandidate != null && !state.assigning,
                 modifier = Modifier.testTag("admin_assignment_confirm")
             ) {
                 Text(if (state.assigning) "Asignando…" else "Asignar")

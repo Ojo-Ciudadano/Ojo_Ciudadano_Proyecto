@@ -8,17 +8,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import cl.uct.ojociudadano.ui.components.incidentStatusExplanation
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +37,7 @@ import cl.uct.ojociudadano.ui.components.LoadingContent
 import cl.uct.ojociudadano.ui.reports.IncidentLoadState
 import cl.uct.ojociudadano.ui.reports.IncidentsUiState
 import cl.uct.ojociudadano.ui.reports.incidentDate
+import cl.uct.ojociudadano.ui.reports.evidence.IncidentEvidenceGallery
 import cl.uct.ojociudadano.ui.components.IncidentCardSurface
 import cl.uct.ojociudadano.ui.theme.Spacing
 
@@ -69,6 +71,7 @@ fun AdminIncidentDetailScreen(
             onDismiss = model::dismissAssignmentPicker,
             onSelect = model::selectCandidate,
             onConfirm = model::confirmAssignment,
+            onLoadMore = model::loadMoreCandidates,
             onRetryCandidates = model::retryCandidates
         )
     }
@@ -79,6 +82,8 @@ fun AdminIncidentDetailScreen(
         onSelectStatus = model::selectStatus, onObservationChanged = model::editObservation,
         onConfirmChange = model::confirmChange, onCancelChange = model::cancelChange,
         onRetrySynchronization = model::retrySynchronization,
+        onReloadConflict = model::reloadAfterConflict,
+        onRefresh = model::refresh,
         onViewOnMap = onViewOnMap)
 }
 
@@ -96,34 +101,17 @@ fun AdminIncidentDetailContent(
     onConfirmChange: () -> Unit = {},
     onCancelChange: () -> Unit = {},
     onRetrySynchronization: () -> Unit = {},
-    onViewOnMap: ((String) -> Unit)? = null
+    onViewOnMap: ((String) -> Unit)? = null,
+    onRefresh: () -> Unit = {},
+    onReloadConflict: () -> Unit = {}
 ) {
-    if (state.selectedStatus != null && onSelectStatus != null) {
-        AlertDialog(
-            onDismissRequest = { if (!state.busy) onCancelChange() },
-            properties = DialogProperties(dismissOnBackPress = !state.busy, dismissOnClickOutside = !state.busy),
-            title = { Text("Confirmar cambio de estado") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Estado actual: ${state.currentStatus?.name.orEmpty()}")
-                    Text("Nuevo estado: ${state.selectedStatus}")
-                    OutlinedTextField(value = state.observation, onValueChange = onObservationChanged,
-                        label = { Text("Observación obligatoria") }, enabled = !state.busy,
-                        isError = state.validationError != null, modifier = Modifier.fillMaxWidth())
-                    state.validationError?.let { CitizenMessage(it, isError = true) }
-                    state.changeError?.let { CitizenMessage(it, isError = true) }
-                    if (state.submitting) {
-                        LoadingContent(message = "Enviando cambio…", modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = onConfirmChange,
-                    enabled = !state.busy && state.observation.isNotBlank() &&
-                        state.selectedStatus in state.availableTransitions) { Text("Confirmar") }
-            },
-            dismissButton = { TextButton(onClick = onCancelChange, enabled = !state.busy) { Text("Cancelar") } }
-        )
+    var choosingStatus by rememberSaveable { mutableStateOf(false) }
+    if ((choosingStatus || state.selectedStatus != null) && onSelectStatus != null) {
+        AdminStatusChangeDialog(state,
+            onSelect = { choosingStatus = false; onSelectStatus(it) },
+            onObservation = onObservationChanged, onConfirm = onConfirmChange,
+            onDismiss = { choosingStatus = false; onCancelChange() },
+            onReload = { choosingStatus = false; onReloadConflict() })
     }
     Column(modifier.fillMaxSize()) {
         CitizenHeader("Detalle del incidente", subtitle = "Administrador", onBack = onBack)
@@ -142,6 +130,7 @@ fun AdminIncidentDetailContent(
                     }
                 }
                 IncidentsUiState.Success -> state.incident?.let {
+                    TextButton(onClick = onRefresh, enabled = state.canStartAction) { Text("Actualizar detalle") }
                     if (onSelectStatus != null) {
                         state.successMessage?.let { message -> CitizenMessage(message) }
                         state.syncError?.let { message ->
@@ -156,19 +145,28 @@ fun AdminIncidentDetailContent(
                         if (state.selectedStatus == null) state.changeError?.let { message ->
                             CitizenMessage(message, isError = true)
                         }
-                        if (state.availableTransitions.isNotEmpty()) {
-                            DetailSection("Cambiar estado") {
-                                state.availableTransitions.forEach { destination ->
-                                    OutlinedButton(onClick = { onSelectStatus(destination) },
-                                        enabled = state.canStartAction) {
-                                        Text("Cambiar a $destination")
-                                    }
-                                }
-                            }
+                        if (state.changeConflict && state.selectedStatus == null) {
+                            TextButton(onClick = onReloadConflict) { Text("Recargar estado") }
                         }
                     }
                     AdminIncidentInformation(
                         incident = it,
+                        statusContent = {
+                            DetailSection("Estado actual") {
+                                AdminIncidentStatusBadge(it.status.name)
+                                Text(incidentStatusExplanation(it.status.name), style = MaterialTheme.typography.bodyMedium)
+                                if (onSelectStatus != null) {
+                                    if (state.availableTransitions.isNotEmpty()) {
+                                        Button(onClick = { choosingStatus = true }, enabled = state.canStartAction,
+                                            modifier = Modifier.fillMaxWidth()) { Text("Cambiar estado") }
+                                    } else {
+                                        Text(if (it.status.name == "Cerrado") "El reporte está cerrado y no admite más cambios de estado."
+                                            else "No hay cambios disponibles. Actualiza el detalle para consultar el estado vigente.",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        },
                         onViewOnMap = onViewOnMap?.let { callback ->
                             { callback(it.id) }
                         }
@@ -196,6 +194,7 @@ fun AdminIncidentDetailContent(
 @Composable
 private fun AdminIncidentInformation(
     incident: Incident,
+    statusContent: @Composable () -> Unit,
     onViewOnMap: (() -> Unit)? = null
 ) {
     DetailSection("Identificación") {
@@ -206,7 +205,10 @@ private fun AdminIncidentInformation(
         )
         DetailField("Categoría", incident.category.name)
         DetailField("Identificador", incident.id)
-        AdminIncidentStatusBadge(incident.status.name)
+    }
+    statusContent()
+    DetailSection("Evidencias fotográficas") {
+        IncidentEvidenceGallery(incident.evidences, showEmptyMessage = true)
     }
     DetailSection("Descripción") {
         Text(incident.description.ifBlank { "Descripción no disponible" }, style = MaterialTheme.typography.bodyLarge)

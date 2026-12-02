@@ -18,8 +18,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Button
+import androidx.compose.foundation.background
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import cl.uct.ojociudadano.data.media.ProfileAvatar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -35,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -160,46 +165,41 @@ fun ProfileContent(
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(Spacing.page),
-        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
-    ) {
-        CitizenHeader("Mi perfil", onBack = onBack)
-        when (state) {
-            ProfileUiState.Loading -> ProfileLoading()
-            is ProfileUiState.Error -> ProfileError(state, onRetry)
-            is ProfileUiState.Success -> {
-                ProfileIdentity(state.profile)
-                ProfileDetails(state.profile)
-                if (state.changesSaved) {
-                    CitizenMessage(stringResource(R.string.profile_edit_success))
-                }
-                if (onEditProfile != null) {
-                    OutlinedButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.profile_edit_title))
+        Column(Modifier.fillMaxSize()) {
+            CitizenHeader("Mi perfil", onBack = onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Spacing.page),
+                verticalArrangement = Arrangement.spacedBy(Spacing.page)) {
+                when (state) {
+                    ProfileUiState.Loading -> ProfileLoading()
+                    is ProfileUiState.Error -> ProfileError(state, onRetry)
+                    is ProfileUiState.Success -> {
+                        ProfileIdentity(state.profile)
+                        if (state.changesSaved) CitizenMessage(stringResource(R.string.profile_edit_success))
+                        ProfileDetails(state.profile, onEditProfile)
                     }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.page), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Protege el acceso a tu cuenta.", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = { onPasswordChangeResultHandled(); showChangePassword = true },
+                            enabled = passwordChange != PasswordChangeStatus.Submitting, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.change_password_title))
+                        }
+                    }
+                }
+                ThemeSettingsCard(themeMode, onThemeModeChange)
+                HorizontalDivider()
+                Text("Sesión", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                    Text("Cerrar sesión", Modifier.padding(start = 8.dp))
                 }
             }
         }
-        ThemeSettingsCard(themeMode, onThemeModeChange)
-        OutlinedButton(onClick = onEditProfile ?: {}, enabled = onEditProfile != null, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.profile_edit_title))
-        }
-        OutlinedButton(
-            onClick = { onPasswordChangeResultHandled(); showChangePassword = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.change_password_title)) }
-        // La acción de sesión no depende de los datos del perfil: se mantiene
-        // disponible incluso mientras la consulta carga o falla.
-        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
-            Text("Cerrar sesión", modifier = Modifier.padding(start = 8.dp))
-        }
-    }
-    SnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(snackbarHost, modifier = Modifier.align(Alignment.BottomCenter))
     }
     if (showChangePassword) {
         ChangePasswordDialog(
@@ -262,51 +262,48 @@ private fun ProfileError(state: ProfileUiState.Error, onRetry: () -> Unit) {
 
 @Composable
 private fun ProfileIdentity(profile: UserProfile) {
+    var failed by remember(profile.id, profile.avatarUrl) { mutableStateOf(false) }
+    var loading by remember(profile.id, profile.avatarUrl) { mutableStateOf(profile.avatarUrl != null) }
+    var revision by remember(profile.id) { mutableStateOf(0) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.page),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.medium)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    profile.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(profile.email, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    roleLabel(profile.roles),
-                    style = MaterialTheme.typography.labelLarge
-                )
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                Text(profile.name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+                    .mapNotNull { it.firstOrNull() }.joinToString("").uppercase(java.util.Locale.ROOT),
+                    style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                if (profile.avatarUrl != null && !failed) {
+                    AsyncImage(model = ProfileAvatar(profile.id, profile.avatarUrl, revision),
+                        contentDescription = "Foto de perfil de ${profile.name}", contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(80.dp).clip(CircleShape),
+                        onLoading = { loading = true }, onSuccess = { loading = false }, onError = { loading = false; failed = true })
+                }
+                if (loading && !failed) ShimmerBox(Modifier.size(80.dp), shape = CircleShape)
             }
+            Text(profile.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(profile.email, style = MaterialTheme.typography.bodyMedium)
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary) {
+                Text(roleLabel(profile.roles), Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge)
+            }
+            if (failed) TextButton(onClick = { revision++; loading = true; failed = false }) { Text("Reintentar foto") }
         }
     }
 }
 
 @Composable
-private fun ProfileDetails(profile: UserProfile) {
-    Card {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Datos de la cuenta", style = MaterialTheme.typography.titleMedium)
+private fun ProfileDetails(profile: UserProfile, onEdit: (() -> Unit)?) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.fillMaxWidth().padding(Spacing.page), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Datos personales", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             ProfileDetail("Teléfono", profile.phone?.takeIf { it.isNotBlank() } ?: "No registrado")
             ProfileDetail("Miembro desde", profile.registeredAt?.let(::incidentDate) ?: "No disponible")
-            ProfileDetail("Rol", roleLabel(profile.roles))
+            Text("El correo y el rol son información de solo lectura.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (onEdit != null) OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.profile_edit_title))
+            }
         }
     }
 }
@@ -325,12 +322,12 @@ internal fun ProfileDetail(label: String, value: String) {
 
 @Composable
 private fun ThemeSettingsCard(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
-    Card {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = Spacing.medium)
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.medium)
         ) {
+            Text("Preferencias", Modifier.padding(horizontal = Spacing.page), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold)
             Text(
                 stringResource(R.string.app_theme),
                 modifier = Modifier.padding(horizontal = Spacing.page),

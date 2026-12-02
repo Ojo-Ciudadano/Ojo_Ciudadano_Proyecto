@@ -330,7 +330,7 @@ class AdminIncidentDetailViewModelTest {
             assertFalse(model.state.value.changeError.orEmpty().contains("private host"))
             assertEquals("Verificado", model.state.value.observation)
             assertEquals(1, repository.ids.size)
-            if (failure is SessionRequiredException || failure is ApiException.Http && failure.statusCode in setOf(401, 403, 404)) {
+            if (failure is SessionRequiredException || failure is ApiException.Http && failure.statusCode in setOf(401, 403, 404, 409)) {
                 assertTrue(model.state.value.availableTransitions.isEmpty())
                 model.confirmChange()
                 runCurrent()
@@ -724,7 +724,7 @@ class AdminIncidentDetailViewModelTest {
 
     @Test fun `asignacion y prioridad impiden iniciar un cambio de estado simultaneo`() = runTest {
         for (assigning in listOf(true, false)) {
-            val repository = Repository()
+            val repository = Repository().apply { candidatePage = page(listOf(admin)) }
             val model = AdminIncidentDetailViewModel(repository, incident.id)
             runCurrent()
             if (assigning) {
@@ -814,6 +814,122 @@ class AdminIncidentDetailViewModelTest {
         assertEquals(1, repository.changes.size)
     }
 
+    @Test fun `later candidate pages append deduplicate and allow assigning their administrators`() = runTest {
+        val repository = Repository().apply { candidatePage = Paginated(listOf(admin), 1, 100, 2, 2) }
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        assertEquals(2, (model.state.value.candidates as AssignmentCandidates.Ready).nextPage)
+        repository.candidatePage = Paginated(listOf(admin, otherAdmin), 2, 100, 2, 2)
+        val pending = CompletableDeferred<Paginated<CandidateUser>>()
+        repository.candidatePending = pending
+        model.openAssignmentPicker()
+        repeat(3) { model.loadMoreCandidates() }
+        runCurrent()
+        assertEquals(listOf(1, 2), repository.candidatePages)
+        pending.complete(repository.candidatePage)
+        runCurrent()
+        val ready = model.state.value.candidates as AssignmentCandidates.Ready
+        assertEquals(listOf(admin, otherAdmin), ready.users)
+        assertNull(ready.nextPage)
+        model.selectCandidate(otherAdmin.id)
+        model.confirmAssignment()
+        model.confirmAssignment()
+        runCurrent()
+        assertEquals(listOf(incident.id to otherAdmin.id), repository.assignments)
+        assertEquals(otherAdmin.id, model.state.value.incident?.activeAssignment?.assignedUserId)
+    }
+
+    @Test fun `candidate page failure keeps users and retry requests only the failed page`() = runTest {
+        val repository = Repository().apply { candidatePage = Paginated(listOf(admin), 1, 100, 2, 2) }
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        repository.candidateFailure = IOException("private details")
+        model.loadMoreCandidates()
+        runCurrent()
+        val failed = model.state.value.candidates as AssignmentCandidates.Ready
+        assertEquals(listOf(admin), failed.users)
+        assertEquals(2, failed.nextPage)
+        assertTrue(failed.pageError!!.canRetry)
+        repository.candidateFailure = null
+        repository.candidatePage = Paginated(listOf(otherAdmin), 2, 100, 2, 2)
+        model.loadMoreCandidates()
+        runCurrent()
+        assertEquals(listOf(1, 2, 2), repository.candidatePages)
+        assertEquals(listOf(admin, otherAdmin), (model.state.value.candidates as AssignmentCandidates.Ready).users)
+    }
+
+    @Test fun `confirmed assignment and failed history reload are separate and retry never rewrites`() = runTest {
+        val repository = Repository().apply { candidatePage = page(listOf(admin)) }
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        model.openAssignmentPicker()
+        model.selectCandidate(admin.id)
+        repository.historyFailure = IOException("offline")
+        model.confirmAssignment()
+        runCurrent()
+        assertTrue(model.state.value.assignmentCompleted)
+        assertEquals(admin.id, model.state.value.incident?.activeAssignment?.assignedUserId)
+        assertTrue(model.state.value.historyStatus is IncidentsUiState.Error)
+        repository.historyFailure = null
+        repository.historyRows = listOf(history("assignment", "2026-11-05T12:00:00Z"))
+        model.retryHistory()
+        runCurrent()
+        assertEquals(repository.historyRows, model.state.value.history)
+        assertEquals(1, repository.assignments.size)
+    }
+
+    @Test fun `detail refresh cancels older history and exposes newly queried assignment`() = runTest {
+        val repository = Repository()
+        val oldHistory = CompletableDeferred<List<IncidentStateHistory>>()
+        repository.historyPending = oldHistory
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        repository.historyPending = null
+        repository.result = assignedIncident
+        repository.historyRows = listOf(history("fresh", "2026-11-05T12:00:00Z"))
+        model.refresh()
+        runCurrent()
+        oldHistory.complete(listOf(history("stale", "2026-11-01T12:00:00Z")))
+        runCurrent()
+        assertEquals(assignedIncident, model.state.value.incident)
+        assertEquals(listOf("fresh"), model.state.value.history.map { it.id })
+        assertTrue(repository.assignments.isEmpty())
+    }
+
+    @Test fun `conflict requires a read before another write and reload never repeats patch`() = runTest {
+        val repository = Repository().apply { updateFailure = http(409) }
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        model.selectStatus("En atención")
+        model.editObservation("Inspección realizada")
+        model.confirmChange()
+        runCurrent()
+        assertTrue(model.state.value.changeConflict)
+        assertTrue(model.state.value.availableTransitions.isEmpty())
+        model.confirmChange()
+        runCurrent()
+        assertEquals(1, repository.changes.size)
+        repository.updateFailure = null
+        repository.result = incident.copy(status = incident.status.copy(name = "Resuelto"))
+        model.reloadAfterConflict()
+        runCurrent()
+        assertFalse(model.state.value.changeConflict)
+        assertEquals(listOf("En atención", "Cerrado"), model.state.value.availableTransitions)
+        assertEquals(1, repository.changes.size)
+    }
+
+    @Test fun `changing permitted destination preserves the observation before confirmation`() = runTest {
+        val repository = Repository().apply { result = incident.copy(status = incident.status.copy(name = "Resuelto")) }
+        val model = AdminIncidentDetailViewModel(repository, incident.id)
+        runCurrent()
+        model.selectStatus("En atención")
+        model.editObservation("Revisamos la resolución")
+        model.selectStatus("Cerrado")
+        assertEquals("Cerrado", model.state.value.selectedStatus)
+        assertEquals("Revisamos la resolución", model.state.value.observation)
+        assertTrue(repository.changes.isEmpty())
+    }
+
     private class Repository : IncidentRepository {
         val ids = mutableListOf<String>()
         val historyIds = mutableListOf<String>()
@@ -829,6 +945,8 @@ class AdminIncidentDetailViewModelTest {
         var candidatePage: Paginated<CandidateUser> = Paginated(emptyList(), 1, 100, 0, 0)
         var candidateFailure: Exception? = null
         var candidateCalls = 0
+        val candidatePages = mutableListOf<Int?>()
+        var candidatePending: CompletableDeferred<Paginated<CandidateUser>>? = null
         var assignFailure: Exception? = null
         var assignPending: CompletableDeferred<IncidentAssignment>? = null
         val assignments = mutableListOf<Pair<String, String>>()
@@ -868,8 +986,9 @@ class AdminIncidentDetailViewModelTest {
 
         override suspend fun getCandidates(page: Int?, limit: Int?): Paginated<CandidateUser> {
             candidateCalls += 1
+            candidatePages += page
             candidateFailure?.let { throw it }
-            return candidatePage
+            return candidatePending?.await() ?: candidatePage
         }
 
         override suspend fun updateStatus(incidentId: String, status: String, observation: String): Incident {

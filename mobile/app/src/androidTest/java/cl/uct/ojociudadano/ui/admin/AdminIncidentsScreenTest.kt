@@ -101,7 +101,7 @@ class AdminIncidentsScreenTest {
                 AdminIncidentsContent(AdminIncidentsState(IncidentListState(IncidentsUiState.Success, listOf(row))), {}, {})
             }
         }
-        compose.onNodeWithText("Fecha no disponible").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Creación: Fecha no disponible").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("ID: ${row.id}").performScrollTo().assertIsDisplayed()
     }
 
@@ -123,6 +123,23 @@ class AdminIncidentsScreenTest {
             assertEquals(1, refreshes)
             assertEquals(filters, state.value.filters)
         }
+    }
+
+    @Test fun openScopeHasExplicitDefinitionsAndKeepsDetailNavigationInDarkTheme() {
+        val state = mutableStateOf(AdminIncidentsState(
+            listing = IncidentListState(IncidentsUiState.Success, listOf(incident))))
+        var selected: String? = null
+        compose.setContent {
+            OjoCiudadanoTheme(darkTheme = true) {
+                AdminIncidentsContent(state.value, {}, {},
+                    onScopeSelected = { state.value = state.value.copy(scope = it) },
+                    onIncidentSelected = { selected = it })
+            }
+        }
+        compose.onNodeWithText("Abiertos").performClick()
+        compose.onNodeWithText("Abiertos: Nuevo, En revisión y En atención.").assertIsDisplayed()
+        compose.onNodeWithText(incident.title).performClick()
+        assertEquals(incident.id, selected)
     }
 
     private val incident = Incident(

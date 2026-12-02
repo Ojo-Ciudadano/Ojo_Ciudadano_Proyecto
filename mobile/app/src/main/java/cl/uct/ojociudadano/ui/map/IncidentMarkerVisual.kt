@@ -17,7 +17,7 @@ enum class IncidentMarkerStatus(val backendName: String, val legendLabel: String
     IN_ATTENTION("En atención", "En atención"),
     RESOLVED("Resuelto", "Resuelto"),
     CLOSED("Cerrado", "Cerrado"),
-    UNKNOWN("", "Sin estado");
+    UNKNOWN("", "Estado no disponible");
 
     companion object {
         /** Estados que se muestran en la leyenda del mapa, en orden de avance. */

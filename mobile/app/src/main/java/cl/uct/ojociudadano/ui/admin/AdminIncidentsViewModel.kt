@@ -9,6 +9,7 @@ import cl.uct.ojociudadano.data.model.IncidentFilters
 import cl.uct.ojociudadano.data.model.IncidentStatus
 import cl.uct.ojociudadano.data.repository.CategoryRepository
 import cl.uct.ojociudadano.data.repository.IncidentRepository
+import cl.uct.ojociudadano.ui.reports.IncidentsUiState
 import cl.uct.ojociudadano.ui.reports.IncidentListPager
 import cl.uct.ojociudadano.ui.reports.IncidentListState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,7 +29,8 @@ data class AdminIncidentsState(
     val availableStates: List<IncidentStatus> = emptyList(),
     val availableCommunes: List<String> = emptyList(),
     val categories: List<Category> = emptyList(),
-    val categoriesFailed: Boolean = false
+    val categoriesFailed: Boolean = false,
+    val scope: AdminIncidentScope = AdminIncidentScope.ALL
 )
 
 class AdminIncidentsViewModel(
@@ -91,7 +93,19 @@ class AdminIncidentsViewModel(
 
     fun retryNextPage() = pager.retryNextPage()
 
-    fun clearFilters() = applyFilters(IncidentFilters())
+    fun selectScope(scope: AdminIncidentScope) {
+        if (_state.value.scope == scope) return
+        val failed = _state.value.listing.status is IncidentsUiState.Error
+        _state.update { it.copy(scope = scope) }
+        // A cached response retained after a failed refresh must not become current via a local filter.
+        if (failed) queryIncidents(refresh = false, replaceQuery = true)
+        pager.applyLocalFilter { rows -> rows.filter { scope.includes(it.status.name) } }
+    }
+
+    fun clearFilters() {
+        applyFilters(IncidentFilters())
+        selectScope(AdminIncidentScope.ALL)
+    }
 
     fun selectEstado(estadoId: String?) = applyFilters(_state.value.filters.copy(estadoId = estadoId))
 

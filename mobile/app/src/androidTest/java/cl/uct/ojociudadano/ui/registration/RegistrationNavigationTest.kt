@@ -61,6 +61,48 @@ class RegistrationNavigationTest {
         compose.onNodeWithTag("citizen_home").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, repository.logins); assertEquals(1, storage.saves) }
     }
+    @Test fun failedLoginThenRegistrationDoesNotKeepOldErrorAndFirstValidLoginWorks() {
+        repository.rejectLogin = true
+        showGate()
+        compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).performTextInput("ana@example.invalid")
+        compose.onNodeWithTag(LoginTestTags.PASSWORD_FIELD).performTextInput("123456")
+        compose.onNodeWithTag(LoginTestTags.SUBMIT_BUTTON).performScrollTo().performClick()
+        compose.onNodeWithTag(LoginTestTags.AUTH_ERROR_MESSAGE).assertIsDisplayed()
+        openRegistration()
+        fillForm()
+        compose.onNodeWithTag("register_submit").performScrollTo().performClick()
+        compose.onNodeWithText("Cuenta creada. Inicia sesión con tus credenciales.").assertIsDisplayed()
+        compose.onNodeWithTag(LoginTestTags.AUTH_ERROR_MESSAGE).assertDoesNotExist()
+        repository.rejectLogin = false
+        compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).performTextClearance()
+        compose.onNodeWithTag(LoginTestTags.PASSWORD_FIELD).performTextClearance()
+        compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).performTextInput("ana@example.invalid")
+        compose.onNodeWithTag(LoginTestTags.PASSWORD_FIELD).performTextInput("123456")
+        compose.onNodeWithTag(LoginTestTags.SUBMIT_BUTTON).performScrollTo().performClick()
+        compose.waitUntil(5_000) { manager.state.value is SessionState.Authenticated }
+        compose.onNodeWithTag("citizen_home").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, repository.registrations)
+            assertEquals(2, repository.logins)
+            assertEquals(1, storage.saves)
+        }
+    }
+
+    @Test fun registrationNoticeIsRemovedWhenANewLoginFails() {
+        showGate()
+        openRegistration()
+        fillForm()
+        compose.onNodeWithTag("register_submit").performScrollTo().performClick()
+        compose.onNodeWithText("Cuenta creada. Inicia sesión con tus credenciales.").assertIsDisplayed()
+        repository.rejectLogin = true
+        compose.onNodeWithTag(LoginTestTags.EMAIL_FIELD).performTextInput("ana@example.invalid")
+        compose.onNodeWithTag(LoginTestTags.PASSWORD_FIELD).performTextInput("invalid")
+        compose.onNodeWithTag(LoginTestTags.SUBMIT_BUTTON).performScrollTo().performClick()
+        compose.onNodeWithTag(LoginTestTags.AUTH_ERROR_MESSAGE).assertIsDisplayed()
+        compose.onNodeWithText("Cuenta creada. Inicia sesión con tus credenciales.").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, storage.saves) }
+    }
+
     @Test fun explicitAndSystemBackReturnToLoginWithoutRequests() {
         showGate()
         openRegistration()
@@ -99,6 +141,7 @@ class RegistrationNavigationTest {
     private class Repository : AuthRepository {
         var registrations = 0
         var logins = 0
+        var rejectLogin = false
         var release: CompletableDeferred<Unit>? = null
         override suspend fun register(input: RegistrationInput): RegisteredUser {
             registrations++
@@ -107,6 +150,7 @@ class RegistrationNavigationTest {
         }
         override suspend fun login(email: String, password: String): AuthenticatedSession {
             logins++
+            if (rejectLogin) throw cl.uct.ojociudadano.data.remote.error.ApiException.Http(401, emptyList(), null, null)
             val payload = Base64.getUrlEncoder().withoutPadding().encodeToString("""{"exp":4102444800}""".toByteArray())
             return AuthenticatedSession("header.$payload.signature", "Bearer", "id", email, "Ana", listOf("CIUDADANO"))
         }
