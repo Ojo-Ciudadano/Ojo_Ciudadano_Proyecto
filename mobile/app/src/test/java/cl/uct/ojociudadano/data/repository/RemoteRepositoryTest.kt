@@ -1,5 +1,7 @@
 package cl.uct.ojociudadano.data.repository
 
+import okhttp3.MultipartBody
+import cl.uct.ojociudadano.data.remote.dto.AvatarUploadResponseDto
 import cl.uct.ojociudadano.data.model.CreateIncidentInput
 import cl.uct.ojociudadano.data.model.CreateIncidentLocationInput
 import cl.uct.ojociudadano.data.media.CompressedEvidence
@@ -505,6 +507,11 @@ class RemoteRepositoryTest {
         private val notifications: List<NotificationDto> = emptyList(),
         private val loginResponse: LoginResponseDto = sampleLoginResponse()
     ) : ApiService {
+        override suspend fun uploadMyAvatar(
+            avatar: MultipartBody.Part,
+            expectedSession: TokenSnapshot
+        ): AvatarUploadResponseDto = throw UnsupportedOperationException()
+
         override suspend fun updateIncidentStatus(incidentId: String, request: cl.uct.ojociudadano.data.remote.dto.UpdateIncidentStatusRequestDto, expectedSession: cl.uct.ojociudadano.data.session.TokenSnapshot?): cl.uct.ojociudadano.data.remote.dto.IncidentDto = error("Unused")
 
         override suspend fun register(request: RegisterRequestDto): RegisterResponseDto =

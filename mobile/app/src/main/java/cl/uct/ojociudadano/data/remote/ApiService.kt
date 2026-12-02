@@ -36,6 +36,7 @@ import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdatePasswordResponseDto
 import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleRequestDto
 import cl.uct.ojociudadano.data.remote.dto.UpdateUserRoleResponseDto
+import cl.uct.ojociudadano.data.remote.dto.AvatarUploadResponseDto
 
 interface ApiService {
 
@@ -166,6 +167,13 @@ interface ApiService {
         @Body request: UpdatePasswordRequestDto,
         @Tag expectedSession: TokenSnapshot
     ): UpdatePasswordResponseDto
+
+    @Multipart
+    @POST("api/v1/usuarios/me/avatar")
+    suspend fun uploadMyAvatar(
+        @Part avatar: MultipartBody.Part,
+        @Tag expectedSession: TokenSnapshot
+    ): AvatarUploadResponseDto
 
     @GET("api/v1/incidentes/{id}/historial")
     suspend fun getIncidentHistory(

@@ -2,6 +2,7 @@ package cl.uct.ojociudadano.data.repository
 
 import cl.uct.ojociudadano.data.model.UserProfile
 import cl.uct.ojociudadano.data.session.SessionIdentity
+import java.io.File
 
 /**
  * Acceso al perfil del usuario autenticado. La identidad (y por lo tanto el
@@ -14,4 +15,6 @@ interface ProfileRepository {
     suspend fun updateProfile(expectedIdentity: SessionIdentity, name: String?, phone: String?): UserProfile
 
     suspend fun changePassword(currentPassword: String, newPassword: String)
+
+    suspend fun uploadAvatar(file: File, mimeType: String): UserProfile
 }
