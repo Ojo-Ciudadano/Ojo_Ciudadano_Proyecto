@@ -28,7 +28,7 @@ const REGION_REPORTE = 'La Araucanía'
 const COMUNAS_DISPONIBLES =
   REGIONES_COMUNAS.find((region) => region.nombre === REGION_REPORTE)?.comunas ?? []
 
-const TIEMPO_ESPERA_GEOCODIFICACION_MS = 700
+const TIEMPO_ESPERA_GEOCODIFICACION_MS = 1000
 
 function mensajeErrorEnvio(error: unknown): string {
   const codigo =
@@ -110,6 +110,8 @@ export function NuevoIncidentePage() {
   const esManual = modoUbicacion === 'manual'
 
   const [coordenadasManuales, setCoordenadasManuales] = useState<CoordenadasReporte | null>(null)
+  const [origenCoordenadasManuales, setOrigenCoordenadasManuales] = useState<'geocodificacion' | 'mapa' | null>(null)
+  const esSeleccionMapa = origenCoordenadasManuales === 'mapa'
   const [geocodificandoDireccion, setGeocodificandoDireccion] = useState(false)
   const [errorGeocodificacion, setErrorGeocodificacion] = useState<string | null>(null)
   const [ultimaDireccionGeocodificada, setUltimaDireccionGeocodificada] = useState('')
@@ -141,13 +143,18 @@ export function NuevoIncidentePage() {
   const coordenadas = esManual ? coordenadasManuales : coordenadasGps
   const gpsPendiente = !esManual && (obteniendoUbicacion || geocodificandoInversa)
   const manualPendiente = esManual && geocodificandoDireccion
+  const permiteComunaManualGps =
+    !esManual &&
+    Boolean(coordenadasGps) &&
+    !geocodificandoInversa &&
+    Boolean(errorGeocodificacionInversa)
 
   const ubicacionValida = esManual
     ? comunaValida &&
       esPuntoManualValido(coordenadasManuales) &&
       !geocodificandoDireccion &&
       !errorGeocodificacion
-    : comunaValida && sonCoordenadasValidas(coordenadasGps)
+    : comunaValida && sonCoordenadasValidas(coordenadasGps) && !geocodificandoInversa
 
   const formularioCompleto =
     Boolean(titulo.trim()) &&
@@ -168,9 +175,21 @@ export function NuevoIncidentePage() {
 
   function limpiarUbicacionManual() {
     setCoordenadasManuales(null)
+    setOrigenCoordenadasManuales(null)
     setErrorGeocodificacion(null)
     setUltimaDireccionGeocodificada('')
     setGeocodificandoDireccion(false)
+  }
+
+  function manejarSeleccionMapa(punto: CoordenadasReporte) {
+    if (!esManual || ocupado) return
+    setCoordenadasManuales(punto)
+    setOrigenCoordenadasManuales('mapa')
+    setErrorGeocodificacion(null)
+    setGeocodificandoDireccion(false)
+    setUltimaDireccionGeocodificada(
+      `${ubicacionDescriptiva.comuna.trim()}|${ubicacionDescriptiva.direccionReferencia.trim()}`,
+    )
   }
 
   function limpiarUbicacionGps() {
@@ -205,12 +224,14 @@ export function NuevoIncidentePage() {
 
   useEffect(() => {
     if (!esManual) return
+    if (esSeleccionMapa) return
 
     const direccion = ubicacionDescriptiva.direccionReferencia.trim()
     const comuna = ubicacionDescriptiva.comuna.trim()
 
     if (!direccion || !comuna || !COMUNAS_DISPONIBLES.includes(comuna)) {
       setCoordenadasManuales(null)
+      setOrigenCoordenadasManuales(null)
       setErrorGeocodificacion(null)
       setUltimaDireccionGeocodificada('')
       setGeocodificandoDireccion(false)
@@ -230,23 +251,25 @@ export function NuevoIncidentePage() {
         if (controller.signal.aborted) return
 
         if (!esPuntoManualValido(resultado.coordenadas)) {
+          setGeocodificandoDireccion(false)
           setCoordenadasManuales(null)
+          setOrigenCoordenadasManuales(null)
           setErrorGeocodificacion(
-            'La dirección se encontró fuera de los límites admitidos para La Araucanía. Revisa la dirección ingresada.',
+            'La dirección se encontró fuera de los límites admitidos para La Araucanía. Revisa la dirección o selecciona el punto en el mapa.',
           )
           return
         }
 
+        setGeocodificandoDireccion(false)
         setCoordenadasManuales(resultado.coordenadas)
+        setOrigenCoordenadasManuales('geocodificacion')
         setUltimaDireccionGeocodificada(clave)
       } catch (fallo: unknown) {
         if (controller.signal.aborted) return
+        setGeocodificandoDireccion(false)
         setCoordenadasManuales(null)
+        setOrigenCoordenadasManuales(null)
         setErrorGeocodificacion(mensajeErrorGeocodificacion(fallo))
-      } finally {
-        if (!controller.signal.aborted) {
-          setGeocodificandoDireccion(false)
-        }
       }
     }, TIEMPO_ESPERA_GEOCODIFICACION_MS)
 
@@ -256,6 +279,7 @@ export function NuevoIncidentePage() {
     }
   }, [
     esManual,
+    esSeleccionMapa,
     ubicacionDescriptiva.direccionReferencia,
     ubicacionDescriptiva.comuna,
     ultimaDireccionGeocodificada,
@@ -365,12 +389,11 @@ export function NuevoIncidentePage() {
         setError('Espera a que se obtenga tu ubicación actual.')
         return
       }
-      if (errorGeocodificacionInversa) {
-        setError(errorGeocodificacionInversa)
-        return
-      }
       if (!COMUNAS_DISPONIBLES.includes(comunaSeleccionada)) {
-        setError('No se pudo determinar una comuna válida para tu ubicación actual.')
+        setError(
+          errorGeocodificacionInversa ||
+            'No se pudo determinar una comuna válida para tu ubicación actual. Selecciónala manualmente o cambia al modo manual.',
+        )
         return
       }
       if (!sonCoordenadasValidas(coordenadasGps)) {
@@ -722,7 +745,7 @@ export function NuevoIncidentePage() {
             <div className="nuevo-reporte-ubicacion">
               <div className="nuevo-reporte-campo">
                 <label htmlFor="reporte-region">Región</label>
-                <input id="reporte-region" value={REGION_REPORTE} readOnly disabled={!esManual && modoUbicacion === 'gps'} />
+                <input id="reporte-region" value={REGION_REPORTE} readOnly disabled={!esManual} />
               </div>
 
               <div className="nuevo-reporte-campo">
@@ -730,12 +753,17 @@ export function NuevoIncidentePage() {
                 <select
                   id="reporte-comuna"
                   value={comunaSeleccionada}
-                  disabled={!esManual}
+                  disabled={!esManual && !permiteComunaManualGps}
                   onChange={(event) => {
                     const comuna = event.target.value
                     setUbicacionDescriptiva((actual) => ({ ...actual, comuna }))
-                    if (esManual) {
+                    if (esManual && origenCoordenadasManuales !== 'mapa') {
+                      setCoordenadasManuales(null)
+                      setOrigenCoordenadasManuales(null)
+                      setErrorGeocodificacion(null)
                       setUltimaDireccionGeocodificada('')
+                    } else if (!esManual && COMUNAS_DISPONIBLES.includes(comuna)) {
+                      setErrorGeocodificacionInversa(null)
                     }
                   }}
                   required
@@ -748,7 +776,11 @@ export function NuevoIncidentePage() {
                   ))}
                 </select>
                 {!esManual && (
-                  <p>La comuna se completa automáticamente cuando usas tu ubicación actual.</p>
+                  <p>
+                    {permiteComunaManualGps
+                      ? 'No se pudo detectar tu comuna automáticamente. Selecciónala manualmente para continuar.'
+                      : 'La comuna se completa automáticamente cuando usas tu ubicación actual.'}
+                  </p>
                 )}
               </div>
 
@@ -760,7 +792,10 @@ export function NuevoIncidentePage() {
                   onChange={(event) => {
                     const direccionReferencia = event.target.value
                     setUbicacionDescriptiva((actual) => ({ ...actual, direccionReferencia }))
-                    if (esManual) {
+                    if (esManual && origenCoordenadasManuales !== 'mapa') {
+                      setCoordenadasManuales(null)
+                      setOrigenCoordenadasManuales(null)
+                      setErrorGeocodificacion(null)
                       setUltimaDireccionGeocodificada('')
                     }
                   }}
@@ -784,10 +819,12 @@ export function NuevoIncidentePage() {
 
             <MapaUbicacionManual
               coordenadas={coordenadasMapa}
-              titulo={esManual ? 'Ubicación de la dirección ingresada' : 'Ubicación actual'}
+              alSeleccionar={esManual ? manejarSeleccionMapa : undefined}
+              disabled={ocupado}
+              titulo={esManual ? 'Ubicación en el mapa' : 'Ubicación actual'}
               descripcion={
                 esManual
-                  ? 'El mapa muestra la ubicación correspondiente a la dirección ingresada. Si cambias la dirección o comuna, el marcador se actualizará.'
+                  ? 'Escribe la dirección para ubicarla automáticamente o haz clic en el mapa para fijar el punto exacto.'
                   : 'El mapa muestra tu ubicación GPS actual como referencia visual.'
               }
             />

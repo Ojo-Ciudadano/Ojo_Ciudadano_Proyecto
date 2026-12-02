@@ -359,7 +359,7 @@ describe('Ubicación manual por dirección (#338)', () => {
     completarCamposBase()
     setearValor('reporte-comuna', 'Temuco')
     setearValor('reporte-direccion', 'Av. Alemania 0123')
-    await esperar(900)
+    await esperar(1150)
 
     coordenadasEsperadas = DIRECCION_MANUAL
     await enviarFormulario()
@@ -385,7 +385,7 @@ describe('Ubicación manual por dirección (#338)', () => {
     completarCamposBase()
     setearValor('reporte-comuna', 'Temuco')
     setearValor('reporte-direccion', 'Dirección inexistente 99999')
-    await esperar(800)
+    await esperar(1150)
     await esperarTexto('No se encontró la dirección ingresada')
 
     await enviarFormulario()

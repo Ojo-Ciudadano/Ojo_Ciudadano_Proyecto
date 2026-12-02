@@ -53,7 +53,7 @@ export function resolverComunaAraucania(
     (item) =>
       normalizado === `comuna de ${item.normalizada}` ||
       normalizado.includes(item.normalizada) ||
-      item.normalizada.includes(normalizado),
+      (normalizado.length >= 4 && item.normalizada.includes(normalizado)),
   )
 
   return contiene?.comuna
