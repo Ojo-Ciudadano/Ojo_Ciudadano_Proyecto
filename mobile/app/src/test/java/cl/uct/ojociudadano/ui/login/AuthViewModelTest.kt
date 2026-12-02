@@ -210,7 +210,15 @@ class AuthViewModelTest {
 
         viewModel.login("ciudadano@ojociudadano.cl", "password-not-stored")
 
-        assertEquals(AuthUiState.Error(AuthError.Unexpected), viewModel.uiState.value)
+        assertEquals(AuthUiState.Error(AuthError.SessionPersistence), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `session validation failure remains an invalid response rather than storage error`() {
+        val vm = AuthViewModel(FakeAuthRepository(onLogin = { sampleSession }),
+            FakeSessionManager(establishFailure = IllegalArgumentException("invalid session")))
+        vm.login("ciudadano@example.invalid", "password-not-stored")
+        assertEquals(AuthUiState.Error(AuthError.InvalidServerResponse), vm.uiState.value)
     }
 
     @Test
@@ -259,6 +267,22 @@ class AuthViewModelTest {
 
         releaseLogin.complete(Unit)
         assertEquals(AuthUiState.Success(sampleSession), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `opening registration clears a previous login error`() {
+        val vm = errorViewModel(ApiException.Network(IOException("offline")))
+        vm.clearForRegistration()
+        assertEquals(AuthUiState.Idle, vm.uiState.value)
+    }
+
+    @Test
+    fun `successful login ignores a queued second submit`() {
+        val repository = FakeAuthRepository(onLogin = { sampleSession })
+        val vm = AuthViewModel(repository, FakeSessionManager())
+        repeat(2) { vm.login("ciudadano@example.invalid", "password-not-stored") }
+        assertEquals(1, repository.loginCredentials.size)
+        assertEquals(AuthUiState.Success(sampleSession), vm.uiState.value)
     }
 
     private fun errorViewModel(error: Throwable): AuthViewModel {

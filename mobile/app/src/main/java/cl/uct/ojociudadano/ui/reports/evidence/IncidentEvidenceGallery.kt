@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ import coil3.compose.AsyncImage
 import cl.uct.ojociudadano.ui.components.ShimmerBox
 import cl.uct.ojociudadano.ui.theme.Spacing
 
-private val CompactPhotoSize = 112.dp
+private val CompactPhotoSize = 96.dp
 
 /** Evidencias que pueden mostrarse como fotografía. */
 internal fun List<Evidence>.photoEvidences(): List<Evidence> =
@@ -81,6 +82,8 @@ fun IncidentEvidenceGallery(
         return
     }
 
+    // Keep the error message and its retry target usable when the system enlarges text.
+    val compactSize = maxOf(CompactPhotoSize, 72.dp * LocalDensity.current.fontScale)
     LazyRow(
         modifier = modifier.testTag(IncidentEvidenceTestTags.GALLERY),
         horizontalArrangement = Arrangement.spacedBy(Spacing.small)
@@ -91,7 +94,7 @@ fun IncidentEvidenceGallery(
                 position = index + 1,
                 total = photos.size,
                 compact = true,
-                modifier = Modifier.size(CompactPhotoSize)
+                modifier = Modifier.size(compactSize)
             )
         }
     }

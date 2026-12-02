@@ -507,6 +507,8 @@ class RemoteRepositoryTest {
         private val notifications: List<NotificationDto> = emptyList(),
         private val loginResponse: LoginResponseDto = sampleLoginResponse()
     ) : ApiService {
+        override suspend fun downloadMyAvatar(expectedSession: TokenSnapshot): ResponseBody = error("Unused")
+
         override suspend fun uploadMyAvatar(
             avatar: MultipartBody.Part,
             expectedSession: TokenSnapshot

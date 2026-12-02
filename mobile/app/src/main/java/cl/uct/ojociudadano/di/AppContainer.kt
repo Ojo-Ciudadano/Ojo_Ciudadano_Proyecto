@@ -212,6 +212,10 @@ class AppContainer(
         ImageLoader.Builder(appContext)
             .components {
                 add(EvidenceImageFetcher.Factory(incidentRepository))
+                add(cl.uct.ojociudadano.data.media.ProfileAvatarFetcher.Factory(profileRepository))
+                add(cl.uct.ojociudadano.data.media.ProfileAvatarKeyer {
+                    SessionImageCacheInvalidator.scopeOf(sessionManager.state.value).orEmpty()
+                })
                 add(AvatarImageFetcher.Factory(baseUrl, sessionManager))
                 add(
                     EvidenceImageKeyer {

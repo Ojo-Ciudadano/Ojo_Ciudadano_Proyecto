@@ -52,6 +52,12 @@ class RemoteProfileRepository(
         }
     }
 
+    override suspend fun downloadAvatar(expectedUserId: String): okhttp3.ResponseBody =
+        withCurrentIdentity { identity ->
+            if (identity.userId != expectedUserId) throw SessionRequiredException()
+            apiService.downloadMyAvatar(identity.token)
+        }
+
     override suspend fun uploadAvatar(file: File, mimeType: String): String =
         withCurrentIdentity { identity ->
             val part = AvatarMultipartFactory.create(file, mimeType)
@@ -66,6 +72,7 @@ class RemoteProfileRepository(
         val result = executeApiCall { block(identity) }
         // A late response must not be published into another user's session.
         if (runCatching { sessionManager.requireIdentity() }.getOrNull() != identity) {
+            (result as? okhttp3.ResponseBody)?.close()
             throw SessionRequiredException()
         }
         return result

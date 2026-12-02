@@ -13,6 +13,7 @@ fun LoginRoute(
     modifier: Modifier = Modifier,
     onRegister: (() -> Unit)? = null,
     registrationSucceeded: Boolean = false,
+    onLoginAttempt: () -> Unit = {},
     onDismissExpiration: (() -> Unit)? = null
 ) {
     val authState by viewModel.uiState.collectAsState()
@@ -22,7 +23,10 @@ fun LoginRoute(
     }
 
     LoginScreen(
-        onLogin = viewModel::login,
+        onLogin = { credentials ->
+            onLoginAttempt()
+            viewModel.login(credentials)
+        },
         authState = authState,
         modifier = modifier,
         onRegister = onRegister,

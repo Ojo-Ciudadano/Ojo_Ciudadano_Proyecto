@@ -15,6 +15,8 @@ import cl.uct.ojociudadano.ui.reports.incidentMessage
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +30,12 @@ internal val ADMIN_PRIORITY_LEVELS = 1..5
 /** Administradores habilitados para ser responsables; [Ready] con lista vacía es un estado válido. */
 sealed interface AssignmentCandidates {
     data object Loading : AssignmentCandidates
-    data class Ready(val users: List<CandidateUser>, val total: Int) : AssignmentCandidates
+    data class Ready(
+        val users: List<CandidateUser>, val total: Int,
+        val nextPage: Int? = null,
+        val loadingMore: Boolean = false,
+        val pageError: AssignmentFailure? = null
+    ) : AssignmentCandidates
     data class Failed(val message: String, val canRetry: Boolean) : AssignmentCandidates
 }
 
@@ -52,6 +59,7 @@ data class AdminIncidentDetailState(
     val submitting: Boolean = false,
     val synchronizing: Boolean = false,
     val changeError: String? = null,
+    val changeConflict: Boolean = false,
     val successMessage: String? = null,
     val syncError: String? = null,
     val actionsBlocked: Boolean = false,
@@ -66,11 +74,11 @@ data class AdminIncidentDetailState(
     val priorityUpdated: Boolean = false
 ) {
     val currentStatus get() = incident?.status
-    val availableTransitions get() = if (actionsBlocked || syncError != null) emptyList()
+    val availableTransitions get() = if (actionsBlocked || syncError != null || changeConflict) emptyList()
         else IncidentStatusTransitions.availableFrom(currentStatus?.name.orEmpty())
     val busy get() = submitting || synchronizing || savingPriority || assigning
     val canMutate get() = status is IncidentsUiState.Success && incident != null &&
-        !busy && !actionsBlocked && syncError == null
+        !busy && !actionsBlocked && syncError == null && !changeConflict
     val canStartAction get() = canMutate && selectedStatus == null && !pickerVisible && !priorityDialogVisible
     val currentPriority get() = incident?.priorityLevel
 
@@ -139,7 +147,7 @@ class AdminIncidentDetailViewModel(
         val incidentId = current.incidentId
         val candidateId = current.selectedCandidateId
         if (!current.canMutate || current.selectedStatus != null || current.priorityDialogVisible ||
-            incidentId == null || candidateId == null) return
+            incidentId == null || candidateId == null || current.selectedCandidate == null || !current.pickerVisible) return
         if (assignmentJob?.isActive == true) return
         _state.update { it.copy(assigning = true, assignmentError = null) }
         assignmentJob = viewModelScope.launch {
@@ -155,6 +163,9 @@ class AdminIncidentDetailViewModel(
                         incident = it.incident?.copy(activeAssignment = confirmed)
                     )
                 }
+                historyJob?.cancel()
+                historyJob = null
+                loadHistory(incidentId)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -171,6 +182,12 @@ class AdminIncidentDetailViewModel(
         }
     }
 
+    fun refresh() {
+        val current = _state.value
+        if (current.busy || current.pickerVisible || current.priorityDialogVisible || current.selectedStatus != null) return
+        load()
+    }
+
     fun retry() {
         if (_state.value.canRetry) load()
     }
@@ -184,8 +201,9 @@ class AdminIncidentDetailViewModel(
 
     fun selectStatus(destination: String) {
         val current = _state.value
-        if (!current.canStartAction || destination !in current.availableTransitions) return
-        _state.value = current.copy(selectedStatus = destination, observation = "", validationError = null,
+        if (!current.canMutate || current.pickerVisible || current.priorityDialogVisible || destination !in current.availableTransitions) return
+        _state.value = current.copy(selectedStatus = destination,
+            observation = if (current.selectedStatus == null) "" else current.observation, validationError = null,
             changeError = null, successMessage = null)
     }
 
@@ -223,6 +241,7 @@ class AdminIncidentDetailViewModel(
                 throw exception
             } catch (exception: Exception) {
                 _state.value = _state.value.copy(submitting = false, changeError = exception.statusChangeMessage(),
+                    changeConflict = exception is ApiException.Http && exception.statusCode == 409,
                     actionsBlocked = exception is SessionRequiredException ||
                         (exception is ApiException.Http && exception.statusCode in setOf(401, 403, 404)))
                 return@launch
@@ -233,6 +252,12 @@ class AdminIncidentDetailViewModel(
             loadHistory(incident.id)
             synchronize()
         }
+    }
+
+    fun reloadAfterConflict() {
+        if (_state.value.busy || !_state.value.changeConflict) return
+        _state.value = _state.value.copy(selectedStatus = null, observation = "")
+        load()
     }
 
     fun retrySynchronization() {
@@ -342,6 +367,10 @@ class AdminIncidentDetailViewModel(
             return
         }
         val incidentId = id ?: return
+        historyJob?.cancel()
+        historyJob = null
+        candidatesJob?.cancel()
+        candidatesJob = null
         _state.value = AdminIncidentDetailState(incidentId)
         loadDetail(incidentId)
         loadHistory(incidentId)
@@ -356,12 +385,14 @@ class AdminIncidentDetailViewModel(
             }
             try {
                 val incident = repository.getIncidentById(incidentId)
+                currentCoroutineContext().ensureActive()
                 _state.update {
                     it.copy(status = IncidentsUiState.Success, incident = incident)
                 }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                currentCoroutineContext().ensureActive()
                 _state.update {
                     it.copy(
                         status = IncidentsUiState.Error(exception.incidentMessage()),
@@ -390,6 +421,7 @@ class AdminIncidentDetailViewModel(
             }
             try {
                 val ordered = repository.getIncidentHistory(incidentId).sortedWith(historyOrder)
+                currentCoroutineContext().ensureActive()
                 _state.update {
                     it.copy(
                         historyStatus = if (ordered.isEmpty()) {
@@ -403,6 +435,7 @@ class AdminIncidentDetailViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                currentCoroutineContext().ensureActive()
                 _state.update {
                     it.copy(
                         historyStatus = IncidentsUiState.Error(exception.incidentMessage()),
@@ -414,24 +447,32 @@ class AdminIncidentDetailViewModel(
         }
     }
 
-    private fun loadCandidates() {
+    fun loadMoreCandidates() {
+        val current = _state.value.candidates as? AssignmentCandidates.Ready ?: return
+        if (_state.value.assigning || current.loadingMore || current.nextPage == null || current.pageError?.canRetry == false) return
+        loadCandidates(current.nextPage)
+    }
+
+    private fun loadCandidates(requestedPage: Int = 1) {
         if (candidatesJob?.isActive == true) return
+        val previous = (_state.value.candidates as? AssignmentCandidates.Ready)?.takeIf { requestedPage > 1 }
+        _state.update { it.copy(candidates = previous?.copy(loadingMore = true, pageError = null)
+            ?: AssignmentCandidates.Loading) }
         candidatesJob = viewModelScope.launch {
-            _state.update { it.copy(candidates = AssignmentCandidates.Loading) }
             try {
-                val page = repository.getCandidates(page = 1, limit = CANDIDATE_PAGE_SIZE)
-                _state.update { it.copy(candidates = AssignmentCandidates.Ready(page.items, page.total)) }
+                val page = repository.getCandidates(page = requestedPage, limit = CANDIDATE_PAGE_SIZE)
+                currentCoroutineContext().ensureActive()
+                check(page.page == requestedPage && page.totalPages >= 0 && page.total >= 0)
+                val users = (previous?.users.orEmpty() + page.items).distinctBy { it.id }
+                _state.update { it.copy(candidates = AssignmentCandidates.Ready(users, page.total,
+                    nextPage = (page.page + 1).takeIf { page.page < page.totalPages })) }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _state.update {
-                    it.copy(
-                        candidates = AssignmentCandidates.Failed(
-                            exception.candidateMessage(),
-                            exception.isRetryable()
-                        )
-                    )
-                }
+                currentCoroutineContext().ensureActive()
+                val failure = AssignmentFailure(exception.candidateMessage(), exception.isRetryable())
+                _state.update { it.copy(candidates = previous?.copy(loadingMore = false, pageError = failure)
+                    ?: AssignmentCandidates.Failed(failure.message, failure.canRetry)) }
             }
         }
     }

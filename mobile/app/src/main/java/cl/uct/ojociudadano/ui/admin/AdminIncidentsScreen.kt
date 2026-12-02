@@ -1,5 +1,10 @@
 package cl.uct.ojociudadano.ui.admin
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +27,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +80,7 @@ fun AdminIncidentsScreen(
         onBack = onBack,
         onRetry = model::loadIncidents,
         onIncidentSelected = onIncidentSelected,
+        onScopeSelected = model::selectScope,
         onEstadoSelected = model::selectEstado,
         onComunaSelected = model::selectComuna,
         onCategoriaSelected = model::selectCategoria,
@@ -101,69 +110,76 @@ fun AdminIncidentsContent(
     onSearchChanged: (String) -> Unit = {},
     onClearSearch: () -> Unit = {},
     onNextPage: () -> Unit = {},
-    onRetryPage: () -> Unit = {}
+    onRetryPage: () -> Unit = {},
+    onScopeSelected: (AdminIncidentScope) -> Unit = {}
 ) {
-    Column(modifier.fillMaxSize()) {
-        CitizenHeader(title = "Incidentes", subtitle = "Administrador", onBack = onBack)
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "Listado de incidentes",
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            IncidentSearchField(state.listing.searchText, onSearchChanged, onClearSearch)
-            AdminIncidentFilterBar(
-                state = state,
-                onEstadoSelected = onEstadoSelected,
-                onComunaSelected = onComunaSelected,
-                onCategoriaSelected = onCategoriaSelected,
-                onClearFilters = onClearFilters,
-                onRetryCategories = onRetryCategories
-            )
-        }
-        IncidentListing(
-            state = state.listing,
-            onRefresh = onRefresh,
-            onRetry = onRetry,
-            onNextPage = onNextPage,
-            onRetryPage = onRetryPage,
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium),
-            emptyMessage = if (state.filters.isEmpty) "Aún no hay incidentes para mostrar."
-                else "No hay incidentes que coincidan con los filtros seleccionados.",
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("admin_refresh"),
-            emptyState = {
-                val searching = state.listing.searchText.isNotBlank()
-                val filtering = searching || !state.filters.isEmpty
-                EmptyStateView(
-                    icon = when {
-                        searching -> Icons.Filled.SearchOff
-                        filtering -> Icons.Filled.FilterAltOff
-                        else -> Icons.Filled.Inbox
-                    },
-                    title = when {
-                        searching -> "No se encontraron incidentes con esta búsqueda."
-                        !state.filters.isEmpty -> "No hay incidentes que coincidan con los filtros seleccionados."
-                        else -> "Aún no hay incidentes para mostrar."
-                    },
-                    subtitle = when {
-                        searching -> "Prueba con otras palabras o restablece la búsqueda para ver todo el listado."
-                        filtering -> "Ajusta o restablece los filtros activos para ampliar los resultados."
-                        else -> "Los reportes aparecerán aquí cuando la ciudadanía empiece a enviarlos."
-                    },
-                    actionLabel = if (filtering) "Restablecer filtros" else null,
-                    onAction = if (filtering) {
-                        {
-                            onClearSearch()
-                            onClearFilters()
-                        }
-                    } else {
-                        null
-                    }
-                )
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxSize().testTag("admin_incidents")) {
+        val filterHeight = maxHeight * 0.45f
+        Column(Modifier.fillMaxSize()) {
+            CitizenHeader(title = "Incidentes", subtitle = "Administrador", onBack = onBack)
+            Column(Modifier.heightIn(max = filterHeight).verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AdminScopeSelector(state.scope, onScopeSelected)
+                Text(state.scope.explanation, style = MaterialTheme.typography.bodySmall)
+                IncidentSearchField(state.listing.searchText, onSearchChanged, onClearSearch)
+                TextButton(onClick = { filtersExpanded = !filtersExpanded }) {
+                    Text(if (filtersExpanded) "Ocultar filtros" else if (!state.filters.isEmpty) "Filtros activos · Ver opciones" else "Filtrar por estado, categoría o comuna")
+                }
+                if (filtersExpanded) {
+                    AdminIncidentFilterBar(
+                        state = state,
+                        onEstadoSelected = onEstadoSelected,
+                        onComunaSelected = onComunaSelected,
+                        onCategoriaSelected = onCategoriaSelected,
+                        onClearFilters = onClearFilters,
+                        onRetryCategories = onRetryCategories
+                    )
+                }
             }
-        ) { incident -> AdminIncidentCard(incident, onIncidentSelected) }
+            IncidentListing(
+                state = state.listing,
+                onRefresh = onRefresh,
+                onRetry = onRetry,
+                onNextPage = onNextPage,
+                onRetryPage = onRetryPage,
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.medium),
+                emptyMessage = if (state.filters.isEmpty && state.scope == AdminIncidentScope.ALL) "Aún no hay incidentes para mostrar."
+                    else "No hay incidentes que coincidan con los filtros seleccionados.",
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("admin_refresh"),
+                emptyState = {
+                    val searching = state.listing.searchText.isNotBlank()
+                    val filtering = searching || !state.filters.isEmpty || state.scope != AdminIncidentScope.ALL
+                    EmptyStateView(
+                        icon = when {
+                            searching -> Icons.Filled.SearchOff
+                            filtering -> Icons.Filled.FilterAltOff
+                            else -> Icons.Filled.Inbox
+                        },
+                        title = when {
+                            searching -> "No se encontraron incidentes con esta búsqueda."
+                            !state.filters.isEmpty || state.scope != AdminIncidentScope.ALL -> "No hay incidentes que coincidan con los filtros seleccionados."
+                            else -> "Aún no hay incidentes para mostrar."
+                        },
+                        subtitle = when {
+                            searching -> "Prueba con otras palabras o restablece la búsqueda para ver todo el listado."
+                            filtering -> "Ajusta o restablece los filtros activos para ampliar los resultados."
+                            else -> "Los reportes aparecerán aquí cuando la ciudadanía empiece a enviarlos."
+                        },
+                        actionLabel = if (filtering) "Restablecer filtros" else null,
+                        onAction = if (filtering) {
+                            {
+                                onClearSearch()
+                                onClearFilters()
+                            }
+                        } else {
+                            null
+                        }
+                    )
+                }
+            ) { incident -> AdminIncidentCard(incident, onIncidentSelected) }
+        }
     }
 }
 
@@ -200,7 +216,7 @@ private fun AdminIncidentCard(incident: Incident, onIncidentSelected: ((String) 
                 Text(location, style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                incidentDate(incident.createdAt),
+                "Creación: ${incidentDate(incident.createdAt)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

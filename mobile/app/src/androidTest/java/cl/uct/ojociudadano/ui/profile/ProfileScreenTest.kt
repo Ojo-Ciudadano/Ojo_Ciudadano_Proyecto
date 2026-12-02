@@ -39,7 +39,7 @@ class ProfileScreenTest {
             }
         }
         compose.onNodeWithText("Cargando tu perfil…").assertIsDisplayed()
-        compose.onNodeWithText("Cerrar sesión").assertIsDisplayed()
+        compose.onNodeWithText("Cerrar sesión").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(profile.name).assertDoesNotExist()
     }
 
@@ -55,7 +55,7 @@ class ProfileScreenTest {
         compose.onNodeWithText("Ana Ciudadana").assertIsDisplayed()
         compose.onNodeWithText("ana@example.invalid").assertIsDisplayed()
         compose.onNodeWithText("+56911111111").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Datos de la cuenta").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Datos personales").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Cerrar sesión").performScrollTo().assertIsDisplayed()
     }
 

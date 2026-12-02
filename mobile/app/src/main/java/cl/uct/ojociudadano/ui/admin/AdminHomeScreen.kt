@@ -38,7 +38,7 @@ fun AdminHomeScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
     onUserManagementClick: () -> Unit = {},
-    onFutureSectionClick: (AdminFutureSection) -> Unit = {}
+    onStatisticsClick: () -> Unit = {}
 ) {
     Column(modifier.fillMaxSize()) {
         CitizenHeader(title = "Ojo Ciudadano", subtitle = "Administrador") {
@@ -80,16 +80,12 @@ fun AdminHomeScreen(
                 onClick = onUserManagementClick,
                 icon = AdminFutureSection.USERS.icon
             )
-            Text("En futuras versiones", style = MaterialTheme.typography.titleMedium)
-            AdminFutureSection.entries.filter { it != AdminFutureSection.USERS }.forEach { section ->
-                AdminNavigationCard(
-                    title = section.title,
-                    description = section.description,
-                    onClick = { onFutureSectionClick(section) },
-                    icon = section.icon,
-                    comingSoon = true
-                )
-            }
+            AdminNavigationCard(
+                title = "Estadísticas",
+                description = "Resumen de todos los incidentes por estado, categoría y comuna.",
+                onClick = onStatisticsClick,
+                icon = AdminFutureSection.STATISTICS.icon
+            )
         }
     }
 }

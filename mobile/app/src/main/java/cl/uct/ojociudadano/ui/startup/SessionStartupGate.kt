@@ -104,12 +104,14 @@ private fun LoginNavigation(
             LoginRoute(
                 viewModel = authViewModel,
                 onRegister = {
+                    authViewModel.clearForRegistration()
                     registrationSucceeded = false
                     if (navController.navigateIfAllowed(sessionManager, AppRoutes.REGISTER)) {
                         dismissExpiration?.invoke()
                     }
                 },
                 registrationSucceeded = registrationSucceeded,
+                onLoginAttempt = { registrationSucceeded = false },
                 onDismissExpiration = dismissExpiration
             )
         },

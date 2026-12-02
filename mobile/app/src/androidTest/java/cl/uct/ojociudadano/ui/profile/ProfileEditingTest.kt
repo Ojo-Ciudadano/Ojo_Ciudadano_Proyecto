@@ -124,6 +124,8 @@ class ProfileEditingTest {
         var saveCount = 0
         val response = CompletableDeferred<UserProfile>()
 
+        override suspend fun uploadAvatar(file: java.io.File, mimeType: String): UserProfile = error("Unused in profile editing tests")
+
         override suspend fun getProfile() = original
 
         override suspend fun uploadAvatar(file: File, mimeType: String): String =

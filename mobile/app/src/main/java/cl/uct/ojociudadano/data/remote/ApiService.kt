@@ -168,6 +168,10 @@ interface ApiService {
         @Tag expectedSession: TokenSnapshot
     ): UpdatePasswordResponseDto
 
+    @Streaming
+    @GET("api/v1/usuarios/me/avatar")
+    suspend fun downloadMyAvatar(@Tag expectedSession: TokenSnapshot): ResponseBody
+
     @Multipart
     @POST("api/v1/usuarios/me/avatar")
     suspend fun uploadMyAvatar(

@@ -44,6 +44,7 @@ import cl.uct.ojociudadano.ui.reports.ReportsScreen
 
 object AppRoutes {
     const val ADMIN = "admin"
+    const val ADMIN_STATISTICS = "admin/statistics"
     const val ADMIN_USERS = "admin/users"
     const val ADMIN_INCIDENTS = "admin/incidents"
     const val ADMIN_INCIDENT_DETAIL = "admin/incidents/{id}"
@@ -215,8 +216,13 @@ fun AppNavigation(
                     onUserManagementClick = { navigate(AppRoutes.ADMIN_USERS) },
                     onProfileClick = { navigate(AppRoutes.PROFILE) },
                     onLogout = onLogout,
-                    onFutureSectionClick = { navigate(it.route) }
+                    onStatisticsClick = { navigate(AppRoutes.ADMIN_STATISTICS) }
                 )
+            }
+            protectedComposable(sessionManager, navController, AppRoutes.ADMIN_STATISTICS) {
+                cl.uct.ojociudadano.ui.admin.AdminStatisticsScreen(onBack = {
+                    if (!navController.popBackStack(AppRoutes.ADMIN, false)) navigate(AppRoutes.ADMIN)
+                })
             }
             protectedComposable(sessionManager, navController, AppRoutes.ADMIN_USERS) {
                 AdminUsersScreen(sessionManager = sessionManager) {

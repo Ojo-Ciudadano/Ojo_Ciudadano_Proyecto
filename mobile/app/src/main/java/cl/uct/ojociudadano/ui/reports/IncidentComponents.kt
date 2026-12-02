@@ -29,15 +29,15 @@ fun incidentDate(value: String): String = runCatching {
 fun IncidentCard(incident: Incident, onClick: () -> Unit) {
     IncidentCardSurface(Modifier.clickable(onClick = onClick, role = androidx.compose.ui.semantics.Role.Button)) {
         Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-            IncidentEvidenceGallery(incident.evidences, compact = true)
+            IncidentStatusBadge(incident.status.name)
             Text(incident.category.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(incident.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(incident.description, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(incident.description, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(incident.location.referenceAddress, incident.location.commune).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(incidentDate(incident.createdAt), style = MaterialTheme.typography.labelMedium)
-            IncidentStatusBadge(incident.status.name)
             IncidentPriorityBadge(incident.priorityLevel)
+            IncidentEvidenceGallery(incident.evidences, compact = true)
             Text("Ver detalle", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
@@ -45,6 +45,7 @@ fun IncidentCard(incident: Incident, onClick: () -> Unit) {
 
 @Composable
 fun IncidentLoadState(state: IncidentsUiState, onRetry: () -> Unit, emptyMessage: String = "No hay incidentes en esta sección.") {
+    if (state == IncidentsUiState.Success) return
     Column(Modifier.fillMaxWidth().padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state) {
             IncidentsUiState.Loading -> {
