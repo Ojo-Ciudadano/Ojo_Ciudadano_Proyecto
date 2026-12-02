@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -7,9 +7,11 @@ import {
 } from '@nestjs/swagger';
 import { CategoriaDetalleResponseDto } from '../../application/dto/incidente-detalle-response.dto';
 import { CategoriasService } from '../../application/services/categorias.service';
+import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 
 @ApiTags('Categorías')
 @ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('categorias')
 export class CategoriasController {
   constructor(private readonly categoriasService: CategoriasService) {}

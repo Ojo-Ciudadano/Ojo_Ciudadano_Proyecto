@@ -75,7 +75,15 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
     it('envia POST /notificaciones al microservicio de Notificaciones con usuarioId, incidenteId y mensaje', async () => {
       fetchMock.mockResolvedValue({ ok: true, status: 201 });
       const config = {
-        get: jest.fn().mockReturnValue('http://notificaciones-svc:3003/'),
+        get: jest.fn((key: string) => {
+          if (key === 'NOTIFICACIONES_SERVICE_URL') {
+            return 'http://notificaciones-svc:3003/';
+          }
+          if (key === 'INTERNAL_SERVICE_TOKEN') {
+            return 'token-interno-prueba';
+          }
+          return undefined;
+        }),
       } as unknown as ConfigService;
       const client = new IncidentesNotificacionesClient(config);
 
@@ -94,13 +102,17 @@ describe('Generacion y persistencia de notificaciones de incidentes (#113)', () 
         'http://notificaciones-svc:3003/notificaciones',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'x-internal-service-token': 'token-interno-prueba',
+          },
           body: JSON.stringify({
             usuarioId: USUARIO_REPORTA_ID,
             incidenteId: INCIDENTE_ID,
             mensaje:
               'Tu incidente "Bache profundo" cambió de estado de "Nuevo" a "En revisión". Observación: Inspección programada',
           }),
+          signal: expect.any(AbortSignal),
         },
       );
     });

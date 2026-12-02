@@ -33,6 +33,7 @@ import {
 } from '@nestjs/swagger';
 
 import { AuthGuard } from '@nestjs/passport';
+import { InternalServiceGuard } from '../../infrastructure/security/internal-service.guard';
 
 import { AvatarUploadResponseDto } from '../../application/dto/avatar-response.dto';
 import {
@@ -290,6 +291,7 @@ export class UsuariosController {
 
   // Endpoint interno: destinatarios para notificaciones de nuevos incidentes.
   @Get('destinatarios-notificacion/:excluirId')
+  @UseGuards(InternalServiceGuard)
   @ApiExcludeEndpoint()
   async listarDestinatariosNotificacion(
     @Param('excluirId', ParseUUIDPipe) excluirId: string,

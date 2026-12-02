@@ -14,6 +14,7 @@ import { ACCESS_TOKEN_GENERATOR } from './application/ports/access-token-generat
 import { AVATARES_STORAGE } from './application/ports/avatares-storage.port';
 import { JwtStrategy } from './infrastructure/security/jwt.strategy';
 import { RolesGuard } from './infrastructure/security/roles.guard';
+import { InternalServiceGuard } from './infrastructure/security/internal-service.guard';
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
 import { PrismaUsuariosRepository } from './infrastructure/persistence/repositories/prisma-usuarios.repository';
 import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
@@ -63,6 +64,7 @@ import { AvatarStorageService } from './infrastructure/storage/avatar-storage.se
     },
     JwtStrategy,
     RolesGuard,
+    InternalServiceGuard,
   ],
 })
 export class AuthUsuariosModule {}

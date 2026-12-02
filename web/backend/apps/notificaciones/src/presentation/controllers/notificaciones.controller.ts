@@ -35,6 +35,7 @@ import {
   JwtAuthGuard,
   UsuarioAutenticado,
 } from '../../infrastructure/security/jwt-auth.guard';
+import { InternalServiceGuard } from '../../infrastructure/security/internal-service.guard';
 
 @ApiTags('Notificaciones')
 @Controller()
@@ -81,8 +82,9 @@ export class NotificacionesController {
     );
   }
 
-  // Issue #113: crear una notificacion
+  // Issue #113: crear una notificacion (uso interno entre microservicios)
   @Post('notificaciones')
+  @UseGuards(InternalServiceGuard)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Registrar una nueva notificación para un usuario',
@@ -103,6 +105,7 @@ export class NotificacionesController {
   }
 
   @Post('notificaciones/masivas')
+  @UseGuards(InternalServiceGuard)
   @HttpCode(HttpStatus.CREATED)
   @ApiExcludeEndpoint()
   async crearMasivas(

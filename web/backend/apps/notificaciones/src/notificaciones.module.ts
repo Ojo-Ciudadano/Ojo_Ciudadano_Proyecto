@@ -8,6 +8,7 @@ import { NOTIFICACIONES_REPOSITORY } from './application/ports/notificaciones.re
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
 import { PrismaNotificacionesRepository } from './infrastructure/persistence/repositories/prisma-notificaciones.repository';
 import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
+import { InternalServiceGuard } from './infrastructure/security/internal-service.guard';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { JwtAuthGuard } from './infrastructure/security/jwt-auth.guard';
   providers: [
     NotificacionesService,
     JwtAuthGuard,
+    InternalServiceGuard,
     PrismaNotificacionesRepository,
     {
       provide: NOTIFICACIONES_REPOSITORY,

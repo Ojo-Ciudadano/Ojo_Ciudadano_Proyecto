@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   ValidationPipe,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -47,6 +48,15 @@ describe('NotificacionesService y Controller (#113)', () => {
             useValue: notificacionesRepository,
           },
           {
+            provide: ConfigService,
+            useValue: {
+              get: (key: string) =>
+                key === 'INTERNAL_SERVICE_TOKEN'
+                  ? 'token-interno-test'
+                  : undefined,
+            },
+          },
+          {
             provide: JwtService,
             useValue: {
               verifyAsync: jest.fn().mockResolvedValue({
@@ -82,9 +92,23 @@ describe('NotificacionesService y Controller (#113)', () => {
     }
   });
 
+  it('POST /notificaciones rechaza con 401 si no incluye token interno de microservicio', async () => {
+    await request(app.getHttpServer())
+      .post('/notificaciones')
+      .send({
+        usuarioId: USUARIO_ID,
+        incidenteId: INCIDENTE_ID,
+        mensaje: 'Intento sin token interno',
+      })
+      .expect(401);
+
+    expect(notificacionesRepository.crear).not.toHaveBeenCalled();
+  });
+
   it('POST /notificaciones persiste la notificacion en la base de datos con fecha, usuarioId e incidenteId', async () => {
     const respuesta = await request(app.getHttpServer())
       .post('/notificaciones')
+      .set('x-internal-service-token', 'token-interno-test')
       .send({
         usuarioId: USUARIO_ID,
         incidenteId: INCIDENTE_ID,
@@ -115,6 +139,7 @@ describe('NotificacionesService y Controller (#113)', () => {
   it('rechaza con 400 si usuarioId o incidenteId no son UUID validos', async () => {
     await request(app.getHttpServer())
       .post('/notificaciones')
+      .set('x-internal-service-token', 'token-interno-test')
       .send({
         usuarioId: 'no-uuid',
         incidenteId: INCIDENTE_ID,

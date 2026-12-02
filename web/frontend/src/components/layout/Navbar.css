@@ -40,6 +40,8 @@
 
 .ws-sidebar-bottom {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
   padding-bottom: 12px;
   background: var(--blue-dark);
 }

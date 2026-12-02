@@ -126,6 +126,7 @@ function ContenidoInicioAdministrador() {
           categorias={categorias}
           onChange={cambiarFiltros}
           onLimpiar={limpiarTodo}
+          hayFiltrosExternos={Boolean(termino)}
           defaultExpanded
           disabled={cargando}
           titulo="Filtros"

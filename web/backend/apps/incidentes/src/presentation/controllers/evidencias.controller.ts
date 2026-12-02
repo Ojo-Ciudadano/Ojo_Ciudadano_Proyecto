@@ -10,6 +10,7 @@ import {
   Res,
   StreamableFile,
   UploadedFiles,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
@@ -32,9 +33,11 @@ import {
   MAX_UPLOAD_PAYLOAD_BYTES,
 } from '../../application/services/evidencias.service';
 import type { UploadedEvidenceFile } from '../../application/services/evidencias.service';
+import { JwtAuthGuard } from '../../infrastructure/security/jwt-auth.guard';
 
 @ApiTags('Evidencias')
 @ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller()
 export class EvidenciasController {
   constructor(private readonly evidenciasService: EvidenciasService) {}
