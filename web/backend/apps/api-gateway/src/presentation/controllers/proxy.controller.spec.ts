@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { ProxyController } from './proxy.controller';
@@ -262,5 +263,12 @@ describe('ProxyController', () => {
 
     expectForwarded(req);
     expect(service.forward).toHaveBeenCalledTimes(1);
+  });
+
+  it('handleRutaInternaUsuariosBloqueada debe rechazar con 404 sin reenviar al microservicio', () => {
+    expect(() => controller.handleRutaInternaUsuariosBloqueada()).toThrow(
+      NotFoundException,
+    );
+    expect(service.forward).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,10 @@ import type {
   IncidentesNotificacionesPort,
   NuevoIncidenteEvento,
 } from '../../application/ports/incidentes-notificaciones.port';
+import { buildInternalServiceHeaders } from '../security/internal-service-token';
+
+const NOTIFICACIONES_FETCH_TIMEOUT_MS = 3_000;
+const NOTIFICACIONES_BATCH_SIZE = 500;
 
 export type {
   AsignacionIncidenteEvento,
@@ -157,36 +161,43 @@ export class IncidentesNotificacionesClient
     const mensaje = construirMensajeNuevoIncidente(evento);
     const baseUrl = this.getBaseUrl().replace(/\/+$/, '');
     const url = `${baseUrl}/notificaciones/masivas`;
+    const headers = {
+      'content-type': 'application/json',
+      ...buildInternalServiceHeaders(this.configService),
+    };
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          usuarioIds,
-          incidenteId: evento.incidenteId,
-          mensaje,
-        }),
-      });
+    let todosOk = true;
+    for (let i = 0; i < usuarioIds.length; i += NOTIFICACIONES_BATCH_SIZE) {
+      const lote = usuarioIds.slice(i, i + NOTIFICACIONES_BATCH_SIZE);
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            usuarioIds: lote,
+            incidenteId: evento.incidenteId,
+            mensaje,
+          }),
+          signal: AbortSignal.timeout(NOTIFICACIONES_FETCH_TIMEOUT_MS),
+        });
 
-      if (!response.ok) {
-        this.logger.warn(
-          `El microservicio de notificaciones respondio con estado ${response.status} al registrar notificaciones para nuevo incidente ${evento.incidenteId}`,
+        if (!response.ok) {
+          this.logger.warn(
+            `El microservicio de notificaciones respondio con estado ${response.status} al registrar notificaciones para nuevo incidente ${evento.incidenteId}`,
+          );
+          todosOk = false;
+        }
+      } catch (error) {
+        const detalle =
+          error instanceof Error ? error.message : 'Error desconocido';
+        this.logger.error(
+          `Fallo controlado al enviar notificaciones masivas a ${url} para incidente ${evento.incidenteId}: ${detalle}`,
         );
-        return false;
+        todosOk = false;
       }
-
-      return true;
-    } catch (error) {
-      const detalle =
-        error instanceof Error ? error.message : 'Error desconocido';
-      this.logger.error(
-        `Fallo controlado al enviar notificaciones masivas a ${url} para incidente ${evento.incidenteId}: ${detalle}`,
-      );
-      return false;
     }
+
+    return todosOk;
   }
 
   async enviarNotificacion(
@@ -200,8 +211,10 @@ export class IncidentesNotificacionesClient
         method: 'POST',
         headers: {
           'content-type': 'application/json',
+          ...buildInternalServiceHeaders(this.configService),
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(NOTIFICACIONES_FETCH_TIMEOUT_MS),
       });
 
       if (!response.ok) {

@@ -8,6 +8,7 @@ import type {
   AuthUsuariosPort,
   UsuarioConRoles,
 } from '../../application/ports/auth-usuarios.port';
+import { buildInternalServiceHeaders } from '../security/internal-service-token';
 
 @Injectable()
 export class AuthUsuariosClient implements AuthUsuariosPort {
@@ -18,10 +19,9 @@ export class AuthUsuariosClient implements AuthUsuariosPort {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
   ) {
-    this.authServiceUrl = this.configService.get<string>(
-      'AUTH_SERVICE_URL',
-      'http://localhost:3001',
-    );
+    this.authServiceUrl = this.configService
+      .get<string>('AUTH_SERVICE_URL', 'http://localhost:3001')
+      .replace(/\/+$/, '');
   }
 
   async obtenerUsuarioConRoles(usuarioId: string, authHeader?: string): Promise<UsuarioConRoles> {
@@ -65,8 +65,11 @@ export class AuthUsuariosClient implements AuthUsuariosPort {
     );
 
     try {
+      const internalHeaders = buildInternalServiceHeaders(this.configService);
       const response = await firstValueFrom(
-        this.httpService.get<string[]>(url),
+        this.httpService.get<string[]>(url, {
+          headers: internalHeaders,
+        }),
       );
 
       return Array.isArray(response.data)
