@@ -30,6 +30,15 @@ export class PerfilUsuarioDto {
   telefono: string | null;
 
   @ApiProperty({
+    description:
+      'Ruta relativa a /api/v1 del avatar del usuario autenticado (null si no tiene avatar)',
+    type: String,
+    nullable: true,
+    example: '/usuarios/me/avatar',
+  })
+  avatar: string | null;
+
+  @ApiProperty({
     description: 'Fecha de registro de la cuenta (ISO 8601)',
     example: '2026-10-15T12:00:00.000Z',
   })

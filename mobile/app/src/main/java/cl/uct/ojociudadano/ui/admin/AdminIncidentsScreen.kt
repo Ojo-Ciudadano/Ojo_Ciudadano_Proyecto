@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.uct.ojociudadano.OjoCiudadanoApplication
 import cl.uct.ojociudadano.data.model.Incident
 import cl.uct.ojociudadano.ui.components.CitizenHeader
+import cl.uct.ojociudadano.ui.components.EmptyStateView
 import cl.uct.ojociudadano.ui.reports.IncidentListing
 import cl.uct.ojociudadano.ui.reports.IncidentSearchField
 import cl.uct.ojociudadano.ui.reports.incidentDate
@@ -127,7 +132,37 @@ fun AdminIncidentsContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.medium),
             emptyMessage = if (state.filters.isEmpty) "Aún no hay incidentes para mostrar."
                 else "No hay incidentes que coincidan con los filtros seleccionados.",
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("admin_refresh")
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("admin_refresh"),
+            emptyState = {
+                val searching = state.listing.searchText.isNotBlank()
+                val filtering = searching || !state.filters.isEmpty
+                EmptyStateView(
+                    icon = when {
+                        searching -> Icons.Filled.SearchOff
+                        filtering -> Icons.Filled.FilterAltOff
+                        else -> Icons.Filled.Inbox
+                    },
+                    title = when {
+                        searching -> "No se encontraron incidentes con esta búsqueda."
+                        !state.filters.isEmpty -> "No hay incidentes que coincidan con los filtros seleccionados."
+                        else -> "Aún no hay incidentes para mostrar."
+                    },
+                    subtitle = when {
+                        searching -> "Prueba con otras palabras o restablece la búsqueda para ver todo el listado."
+                        filtering -> "Ajusta o restablece los filtros activos para ampliar los resultados."
+                        else -> "Los reportes aparecerán aquí cuando la ciudadanía empiece a enviarlos."
+                    },
+                    actionLabel = if (filtering) "Restablecer filtros" else null,
+                    onAction = if (filtering) {
+                        {
+                            onClearSearch()
+                            onClearFilters()
+                        }
+                    } else {
+                        null
+                    }
+                )
+            }
         ) { incident -> AdminIncidentCard(incident, onIncidentSelected) }
     }
 }

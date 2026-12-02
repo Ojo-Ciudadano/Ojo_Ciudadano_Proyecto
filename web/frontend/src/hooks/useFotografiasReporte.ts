@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   mensajeErrorFotografia,
   subirFotografiaReporte,
@@ -8,6 +8,8 @@ import {
   type FotografiaReporte,
 } from '../types/fotografiaReporte'
 
+const MAX_CARGAS_SIMULTANEAS = 3
+
 export function useFotografiasReporte() {
   const [fotografias, setFotografias] = useState<FotografiaReporte[]>([])
   const [erroresSeleccion, setErroresSeleccion] = useState<string[]>([])
@@ -15,23 +17,28 @@ export function useFotografiasReporte() {
 
   const fotografiasRef = useRef<FotografiaReporte[]>([])
   const seleccionBloqueada = useRef(false)
-  const subidaActiva = useRef(false)
+  const loteActivo = useRef<symbol | null>(null)
   const incidenteAsociado = useRef<string | null>(null)
   const montado = useRef(true)
+
+  const descartarSeleccion = useCallback(() => {
+    loteActivo.current = null
+    const descartadas = fotografiasRef.current
+    fotografiasRef.current = []
+
+    for (const fotografia of descartadas) {
+      URL.revokeObjectURL(fotografia.urlPrevisualizacion)
+    }
+  }, [])
 
   useEffect(() => {
     montado.current = true
 
     return () => {
       montado.current = false
-
-      for (const fotografia of fotografiasRef.current) {
-        URL.revokeObjectURL(fotografia.urlPrevisualizacion)
-      }
-
-      fotografiasRef.current = []
+      descartarSeleccion()
     }
-  }, [])
+  }, [descartarSeleccion])
 
   function actualizarFotografias(nuevas: FotografiaReporte[]) {
     fotografiasRef.current = nuevas
@@ -46,13 +53,13 @@ export function useFotografiasReporte() {
   }
 
   function desbloquearSeleccion() {
-    if (!incidenteAsociado.current && !subidaActiva.current) {
+    if (!incidenteAsociado.current && !loteActivo.current) {
       seleccionBloqueada.current = false
     }
   }
 
   function agregarFotografias(archivos: FileList | File[]) {
-    if (seleccionBloqueada.current || subidaActiva.current) return
+    if (!montado.current || seleccionBloqueada.current || loteActivo.current) return
 
     const nuevas: FotografiaReporte[] = []
     const errores: string[] = []
@@ -91,7 +98,7 @@ export function useFotografiasReporte() {
   }
 
   function quitarFotografia(id: string) {
-    if (seleccionBloqueada.current || subidaActiva.current) return
+    if (!montado.current || seleccionBloqueada.current || loteActivo.current) return
 
     const fotografia = fotografiasRef.current.find(
       (actual) => actual.id === id,
@@ -126,7 +133,7 @@ export function useFotografiasReporte() {
       throw new Error('Falta el identificador del incidente creado.')
     }
 
-    if (subidaActiva.current) return null
+    if (!montado.current || loteActivo.current) return null
 
     if (
       incidenteAsociado.current &&
@@ -139,7 +146,8 @@ export function useFotografiasReporte() {
 
     incidenteAsociado.current = identificador
     seleccionBloqueada.current = true
-    subidaActiva.current = true
+    const lote = Symbol('subida de fotografías')
+    loteActivo.current = lote
     setSubiendo(true)
 
     // Las fotografías confirmadas quedan fuera de los reintentos.
@@ -149,9 +157,13 @@ export function useFotografiasReporte() {
         fotografia.estado === 'fallida',
     )
 
-    try {
-      for (const fotografia of pendientes) {
-        if (!montado.current) return null
+    const sigueVigente = () => montado.current && loteActivo.current === lote
+    let siguiente = 0
+
+    async function procesarCola() {
+      while (sigueVigente() && siguiente < pendientes.length) {
+        const fotografia = pendientes[siguiente]
+        siguiente += 1
 
         actualizarEstado(fotografia.id, {
           estado: 'subiendo',
@@ -164,14 +176,14 @@ export function useFotografiasReporte() {
             fotografia.archivo,
           )
 
-          if (!montado.current) return null
+          if (!sigueVigente()) return
 
           actualizarEstado(fotografia.id, {
             estado: 'confirmada',
             error: null,
           })
         } catch (error: unknown) {
-          if (!montado.current) return null
+          if (!sigueVigente()) return
 
           actualizarEstado(fotografia.id, {
             estado: 'fallida',
@@ -179,6 +191,12 @@ export function useFotografiasReporte() {
           })
         }
       }
+    }
+
+    try {
+      const cupos = Math.min(MAX_CARGAS_SIMULTANEAS, pendientes.length)
+      await Promise.all(Array.from({ length: cupos }, procesarCola))
+      if (!sigueVigente()) return null
 
       const actuales = fotografiasRef.current
 
@@ -192,23 +210,20 @@ export function useFotografiasReporte() {
         ).length,
       }
     } finally {
-      subidaActiva.current = false
-
-      if (montado.current) {
+      if (sigueVigente()) {
+        loteActivo.current = null
         setSubiendo(false)
       }
     }
   }
 
   function limpiarFotografias() {
-    if (subidaActiva.current) return
+    if (!montado.current) return
 
-    for (const fotografia of fotografiasRef.current) {
-      URL.revokeObjectURL(fotografia.urlPrevisualizacion)
-    }
-
-    actualizarFotografias([])
+    descartarSeleccion()
+    setFotografias(fotografiasRef.current)
     setErroresSeleccion([])
+    setSubiendo(false)
 
     // Si ya existe un incidente, la selección permanece cerrada.
     seleccionBloqueada.current = incidenteAsociado.current !== null

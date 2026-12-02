@@ -6,6 +6,7 @@ import TestRenderer, { act } from 'react-test-renderer'
 import type { AxiosAdapter, AxiosResponse } from 'axios'
 
 import { AuthProvider, useAuth } from '../contexts/AuthContext'
+import { NotificationProvider } from '../components/notifications/NotificationProvider'
 import { useNotificaciones } from '../hooks/useNotificaciones'
 import { apiClient, startNewSession } from '../services/api'
 import type { User } from '../types'
@@ -96,9 +97,13 @@ async function montar() {
   await act(async () => {
     renderer = TestRenderer.create(
       createElement(
-        AuthProvider,
+        NotificationProvider,
         null,
-        createElement(Observador),
+        createElement(
+          AuthProvider,
+          null,
+          createElement(Observador),
+        ),
       ),
     )
   })

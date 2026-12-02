@@ -1,8 +1,5 @@
 package cl.uct.ojociudadano.navigation
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import android.net.Uri
 import cl.uct.ojociudadano.ui.reports.IncidentDetailScreen
@@ -183,10 +180,30 @@ fun AppNavigation(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            enterTransition = { fadeIn(tween(180)) },
-            exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(180)) },
-            popExitTransition = { fadeOut(tween(120)) },
+            enterTransition = {
+                navigationEnterTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            },
+            exitTransition = {
+                navigationExitTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            },
+            popEnterTransition = {
+                navigationPopEnterTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            },
+            popExitTransition = {
+                navigationPopExitTransition(
+                    fromRoute = initialState.destination.route,
+                    toRoute = targetState.destination.route
+                )
+            },
             modifier = Modifier.padding(innerPadding)
         ) {
             protectedComposable(sessionManager, navController, AppRoutes.ADMIN) {

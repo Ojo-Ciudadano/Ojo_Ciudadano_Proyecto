@@ -18,7 +18,7 @@
 
 .usuarios-header p {
   font-size: 15px;
-  color: #64748b;
+  color: var(--color-text-muted);
 }
 
 .usuarios-card {
@@ -56,28 +56,36 @@
 
 .usuarios-tabla {
   width: 100%;
+  min-width: 36rem;
   border-collapse: collapse;
   text-align: left;
 }
 
 .usuarios-tabla th {
-  padding: 16px 20px;
+  padding: 16px clamp(10px, 1.25vw, 20px);
   background: #f8fafc;
   color: #475569;
   font-size: 13px;
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .usuarios-tabla td {
-  padding: 17px 20px;
+  padding: 17px clamp(10px, 1.25vw, 20px);
   border-top: 1px solid #f1f5f9;
   color: #334155;
   font-size: 14px;
 }
 
+.usuarios-tabla td:nth-child(-n + 2) {
+  overflow-wrap: anywhere;
+}
+
 .usuarios-tabla tbody tr:hover {
   background: #f8fafc;
+}
+
+.usuarios-tabla td:has(.usuarios-cambiar-rol) {
+  min-width: 9rem;
 }
 
 .usuarios-roles {
@@ -197,10 +205,6 @@
     flex-direction: column;
     align-items: flex-start;
   }
-
-  .usuarios-tabla {
-    min-width: 750px;
-  }
 }
 
 
@@ -208,16 +212,20 @@
 
 .usuarios-cambiar-rol {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .usuarios-select {
-  min-width: 145px;
-  width: auto;
   min-height: var(--control-height);
   padding: 9px 10px;
   font-size: var(--text-sm);
+}
+
+.usuarios-cambiar-rol > .usuarios-select {
+  width: auto;
+  max-width: 100%;
 }
 
 .usuarios-select:focus-visible {
@@ -303,11 +311,76 @@
 }
 
 @media (max-width: 768px) {
-  .usuarios-tabla {
-    min-width: 1050px;
-  }
-
   .usuarios-modal {
     padding: 22px;
+  }
+}
+/* Issue #345: búsqueda y filtros de usuarios */
+
+.usuarios-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.usuarios-busqueda,
+.usuarios-filtro-rol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usuarios-busqueda {
+  flex: 1;
+  min-width: 220px;
+}
+
+.usuarios-filtro-rol {
+  min-width: 180px;
+}
+
+.usuarios-busqueda label,
+.usuarios-filtro-rol label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.usuarios-input-busqueda,
+.usuarios-select-filtro {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 9px 12px;
+  font-size: var(--text-sm);
+}
+
+.usuarios-input-busqueda:focus-visible,
+.usuarios-select-filtro:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.usuarios-btn-limpiar {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .usuarios-filtros {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .usuarios-busqueda,
+  .usuarios-filtro-rol {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .usuarios-btn-limpiar {
+    width: 100%;
   }
 }

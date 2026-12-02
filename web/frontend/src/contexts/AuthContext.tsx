@@ -32,6 +32,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<User>
   logout: () => Promise<void>
   refreshProfile: () => Promise<User | null>
+  syncUserProfile: (profile: User) => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -165,6 +166,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  // Sincronizar cambios de perfil en memoria y localStorage sin activar carga global ni cerrar sesión
+  const syncUserProfile = useCallback((profile: User) => {
+    if (!localStorage.getItem('access_token')) {
+      return
+    }
+
+    setUser((actual) => {
+      const roles =
+        Array.isArray(profile.roles) && profile.roles.length > 0
+          ? profile.roles
+          : (actual?.roles ?? [])
+
+      if (!hasKnownRole(roles)) {
+        return actual
+      }
+
+      const actualizado: User = {
+        ...(actual ?? {}),
+        ...profile,
+        roles,
+      }
+
+      localStorage.setItem('user', JSON.stringify(actualizado))
+      return actualizado
+    })
+  }, [])
+
   // Cerrar sesión
   const logout = useCallback(async () => {
     await authService.logout()
@@ -203,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     refreshProfile,
+    syncUserProfile,
   }
 
   return React.createElement(

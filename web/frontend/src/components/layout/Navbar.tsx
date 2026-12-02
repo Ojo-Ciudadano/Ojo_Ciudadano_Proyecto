@@ -1,9 +1,17 @@
-import { Link as RouterLink, useNavigate, useLocation } from 'react-router-dom'
+import {
+  Link as RouterLink,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { getVisibleNavigation } from '../../config/navigation'
 import './Navbar.css'
 
-export function Navbar() {
+interface NavbarProps {
+  noLeidas: number
+}
+
+export function Navbar({ noLeidas }: NavbarProps) {
   const { user, isAuthenticated, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -16,13 +24,21 @@ export function Navbar() {
   const userRoles = Array.isArray(user?.roles) ? user.roles : []
   const mainNavItems = getVisibleNavigation(userRoles, 'main')
   const adminNavItems = getVisibleNavigation(userRoles, 'admin')
-  const roleLabel = isAdmin ? 'Administrador' : userRoles.includes('CIUDADANO') ? 'Ciudadano' : 'Sin rol válido'
+  const roleLabel = isAdmin
+    ? 'Administrador'
+    : userRoles.includes('CIUDADANO')
+      ? 'Ciudadano'
+      : 'Sin rol válido'
 
   const isActivePath = (path: string) => {
     if (path === '/') {
       return location.pathname === '/'
     }
-    return location.pathname === path || location.pathname.startsWith(`${path}/`)
+
+    return (
+      location.pathname === path ||
+      location.pathname.startsWith(`${path}/`)
+    )
   }
 
   return (
@@ -42,15 +58,26 @@ export function Navbar() {
             to={item.path}
             className={`ws-nav-item ${isActivePath(item.path) ? 'active' : ''}`}
           >
-            {item.label}
+            <span>{item.label}</span>
+
+            {item.path === '/notificaciones' && noLeidas > 0 && (
+              <span
+                className="ws-notification-badge"
+                aria-label={`${noLeidas} notificaciones sin leer`}
+              >
+                {noLeidas > 99 ? '99+' : noLeidas}
+              </span>
+            )}
           </RouterLink>
         ))}
       </nav>
 
-      {/* Sección exclusiva de Administración gobernada por NAVIGATION_RULES (#130) */}
       {isAuthenticated && adminNavItems.length > 0 && (
         <div className="ws-admin-section">
-          <div className="ws-section-label">Administración</div>
+          <div className="ws-section-label">
+            Administración
+          </div>
+
           {adminNavItems.map((item) => (
             <RouterLink
               key={item.path}
@@ -63,15 +90,22 @@ export function Navbar() {
         </div>
       )}
 
-      <div className="ws-user">
+      <RouterLink
+        to="/perfil"
+        className={`ws-user ${isActivePath('/perfil') ? 'active' : ''}`}
+        aria-label="Ir a mi perfil"
+      >
         <div className="avatar">
-          {user?.nombre ? user.nombre.charAt(0).toUpperCase() : 'U'}
+          {user?.nombre
+            ? user.nombre.charAt(0).toUpperCase()
+            : 'U'}
         </div>
+
         <div>
           <strong>{user?.nombre || 'Usuario'}</strong>
           <span>{roleLabel}</span>
         </div>
-      </div>
+      </RouterLink>
 
       <button className="web-logout" onClick={handleLogout}>
         Cerrar sesión

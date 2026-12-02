@@ -40,7 +40,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'bearer',
     )
     .addTag('Auth', 'Registro de ciudadanos e inicio de sesión con emisión de JWT (#315)')
-    .addTag('Usuarios', 'Perfil propio (/usuarios/me), listado paginado y gestión de roles (#118, #121, #122)')
+    .addTag('Usuarios', 'Perfil propio (/usuarios/me, edición, contraseña y avatar), listado paginado y gestión de roles (#118, #121, #122, #325)')
     .addTag('Incidentes', 'Reporte, filtros, detalle ampliado, estados, historial, prioridad y asignación (#117, #119, #120, #123, #124, #125, #314, #315)')
     .addTag('Evidencias', 'Subida multipart/form-data, consulta de metadata y descarga binaria de fotografías (#86, #106)')
     .addTag('Categorías', 'Catálogo de categorías de incidentes y prioridad base')
@@ -204,7 +204,15 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     },
     PerfilUsuarioDto: {
       type: 'object',
-      required: ['id', 'nombre', 'email', 'telefono', 'fechaRegistro', 'roles'],
+      required: [
+        'id',
+        'nombre',
+        'email',
+        'telefono',
+        'avatar',
+        'fechaRegistro',
+        'roles',
+      ],
       properties: {
         id: {
           type: 'string',
@@ -221,6 +229,13 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
           type: 'string',
           nullable: true,
           example: '+56987654321',
+        },
+        avatar: {
+          type: 'string',
+          nullable: true,
+          description:
+            'Ruta relativa a /api/v1 del avatar del usuario autenticado (null si no tiene avatar)',
+          example: '/usuarios/me/avatar',
         },
         fechaRegistro: {
           type: 'string',
@@ -301,6 +316,79 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
           type: 'array',
           items: { $ref: '#/components/schemas/RoleEnum' },
           example: ['ADMIN'],
+        },
+      },
+    },
+    UpdatePerfilRequestDto: {
+      type: 'object',
+      description:
+        'Campos editables del perfil propio (#325). Debe enviarse al menos uno de los dos campos; el correo y el rol no son editables.',
+      properties: {
+        nombre: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 120,
+          description: 'Nombre completo del usuario (no vacío tras recortar espacios).',
+          example: 'Camila Soto Riquelme',
+        },
+        telefono: {
+          type: 'string',
+          nullable: true,
+          pattern: '^\\+?[0-9\\s\\-()]{7,20}$',
+          description:
+            'Teléfono de contacto (7 a 20 caracteres numéricos válidos). Enviar null o cadena vacía para eliminar el teléfono guardado.',
+          example: '+56987654321',
+        },
+      },
+    },
+    UpdatePasswordRequestDto: {
+      type: 'object',
+      required: ['passwordActual', 'nuevaPassword'],
+      properties: {
+        passwordActual: {
+          type: 'string',
+          description: 'Contraseña actual de la cuenta autenticada.',
+          example: 'ClaveActual123!',
+        },
+        nuevaPassword: {
+          type: 'string',
+          minLength: 6,
+          maxLength: 128,
+          description:
+            'Nueva contraseña (entre 6 y 128 caracteres, distinta a la actual).',
+          example: 'NuevaClaveSegura456!',
+        },
+      },
+    },
+    UpdatePasswordResponseDto: {
+      type: 'object',
+      required: ['message'],
+      properties: {
+        message: {
+          type: 'string',
+          example: 'Contraseña actualizada correctamente.',
+        },
+      },
+    },
+    AvatarUploadResponseDto: {
+      type: 'object',
+      required: ['avatar', 'tipoMime', 'tamanoArchivo'],
+      properties: {
+        avatar: {
+          type: 'string',
+          description:
+            'Ruta relativa a /api/v1 para descargar la fotografía de perfil almacenada.',
+          example: '/usuarios/me/avatar',
+        },
+        tipoMime: {
+          type: 'string',
+          enum: ['image/jpeg', 'image/png', 'image/webp'],
+          example: 'image/jpeg',
+        },
+        tamanoArchivo: {
+          type: 'integer',
+          maximum: 5242880,
+          example: 184320,
         },
       },
     },
@@ -867,6 +955,262 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
               'Not Found',
               'Usuario no encontrado.',
               '/api/v1/usuarios/me',
+            ),
+          },
+        },
+      },
+      patch: {
+        tags: ['Usuarios'],
+        security: [{ bearer: [] }],
+        summary: 'Editar nombre y teléfono del usuario autenticado (#325)',
+        description:
+          'Actualiza el nombre y/o teléfono exclusivamente de la cuenta del portador del JWT, conservando el correo, el rol y los demás campos ajenos a la edición. Excluye passwordHash en la respuesta.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdatePerfilRequestDto' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Perfil actualizado correctamente.',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PerfilUsuarioDto' },
+              },
+            },
+          },
+          '400': {
+            description:
+              'Error de validación en nombre/teléfono, cuerpo vacío o campos no permitidos.',
+            ...errorResponse(
+              400,
+              'Bad Request',
+              'El telefono debe tener un formato valido (7 a 20 caracteres numericos)',
+              '/api/v1/usuarios/me',
+            ),
+          },
+          '401': {
+            description: 'Token Bearer JWT ausente, inválido o expirado.',
+            ...errorResponse(
+              401,
+              'Unauthorized',
+              'Se requiere un token Bearer valido',
+              '/api/v1/usuarios/me',
+            ),
+          },
+          '404': {
+            description: 'Usuario no encontrado.',
+            ...errorResponse(
+              404,
+              'Not Found',
+              'Usuario no encontrado.',
+              '/api/v1/usuarios/me',
+            ),
+          },
+        },
+      },
+    },
+    '/api/v1/usuarios/me/password': {
+      patch: {
+        tags: ['Usuarios'],
+        security: [{ bearer: [] }],
+        summary: 'Cambiar la contraseña del usuario autenticado (#325)',
+        description:
+          'Valida la contraseña actual del usuario portador del JWT y almacena el hash de la nueva contraseña. Rechaza con 400 si la contraseña actual no coincide (evitando invalidar la sesión activa con 401).',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdatePasswordRequestDto' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Contraseña actualizada correctamente.',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/UpdatePasswordResponseDto' },
+              },
+            },
+          },
+          '400': {
+            description:
+              'Contraseña actual incorrecta, nueva contraseña igual a la actual o validaciones de longitud incumplidas.',
+            ...errorResponse(
+              400,
+              'Bad Request',
+              'La contraseña actual es incorrecta.',
+              '/api/v1/usuarios/me/password',
+            ),
+          },
+          '401': {
+            description: 'Token Bearer JWT ausente, inválido o expirado.',
+            ...errorResponse(
+              401,
+              'Unauthorized',
+              'Se requiere un token Bearer valido',
+              '/api/v1/usuarios/me/password',
+            ),
+          },
+          '404': {
+            description: 'Usuario no encontrado.',
+            ...errorResponse(
+              404,
+              'Not Found',
+              'Usuario no encontrado.',
+              '/api/v1/usuarios/me/password',
+            ),
+          },
+        },
+      },
+    },
+    '/api/v1/usuarios/me/avatar': {
+      post: {
+        tags: ['Usuarios'],
+        security: [{ bearer: [] }],
+        summary: 'Subir o actualizar el avatar del usuario autenticado (#325)',
+        description:
+          'Recibe una única imagen multipart/form-data (image/jpeg, image/png o image/webp, máx. 5 MB), la guarda en el bucket privado user-avatars en Supabase Storage y actualiza la referencia del usuario conservando la anterior si la carga falla.',
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['avatar'],
+                properties: {
+                  avatar: {
+                    type: 'string',
+                    format: 'binary',
+                    description:
+                      'Imagen de perfil (image/jpeg, image/png o image/webp, máx. 5 MB)',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Avatar almacenado y referencia actualizada correctamente.',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AvatarUploadResponseDto' },
+              },
+            },
+          },
+          '400': {
+            description:
+              'Archivo ausente, múltiple, vacío o formato MIME no permitido.',
+            ...errorResponse(
+              400,
+              'Bad Request',
+              'Tipo de archivo no permitido. Use JPEG, PNG o WebP.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '401': {
+            description: 'Token Bearer JWT ausente, inválido o expirado.',
+            ...errorResponse(
+              401,
+              'Unauthorized',
+              'Se requiere un token Bearer valido',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '404': {
+            description: 'Usuario no encontrado.',
+            ...errorResponse(
+              404,
+              'Not Found',
+              'Usuario no encontrado.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '413': {
+            description: 'La imagen supera el límite máximo permitido de 5 MB.',
+            ...errorResponse(
+              413,
+              'Payload Too Large',
+              'La imagen de avatar supera el tamaño máximo de 5 MB.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '502': {
+            description: 'Fallo al almacenar la imagen en Supabase Storage.',
+            ...errorResponse(
+              502,
+              'Bad Gateway',
+              'No fue posible almacenar la fotografía de perfil.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '503': {
+            description:
+              'Almacenamiento de avatares no disponible temporalmente.',
+            ...errorResponse(
+              503,
+              'Service Unavailable',
+              'El servicio de almacenamiento de avatares no está disponible temporalmente.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+        },
+      },
+      get: {
+        tags: ['Usuarios'],
+        security: [{ bearer: [] }],
+        summary: 'Descargar el avatar del usuario autenticado (#325)',
+        description:
+          'Retorna el archivo binario de la fotografía de perfil almacenada en el bucket privado user-avatars para la cuenta autenticada.',
+        responses: {
+          '200': {
+            description: 'Imagen binaria del avatar.',
+            content: {
+              'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+              'image/png': { schema: { type: 'string', format: 'binary' } },
+              'image/webp': { schema: { type: 'string', format: 'binary' } },
+            },
+          },
+          '401': {
+            description: 'Token Bearer JWT ausente, inválido o expirado.',
+            ...errorResponse(
+              401,
+              'Unauthorized',
+              'Se requiere un token Bearer valido',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '404': {
+            description: 'Usuario no encontrado o sin avatar registrado.',
+            ...errorResponse(
+              404,
+              'Not Found',
+              'El usuario no tiene un avatar registrado.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '502': {
+            description: 'No fue posible recuperar la fotografía desde Storage.',
+            ...errorResponse(
+              502,
+              'Bad Gateway',
+              'No fue posible recuperar la fotografía de perfil.',
+              '/api/v1/usuarios/me/avatar',
+            ),
+          },
+          '503': {
+            description:
+              'Almacenamiento de avatares no disponible temporalmente.',
+            ...errorResponse(
+              503,
+              'Service Unavailable',
+              'El servicio de almacenamiento de avatares no está disponible temporalmente.',
+              '/api/v1/usuarios/me/avatar',
             ),
           },
         },

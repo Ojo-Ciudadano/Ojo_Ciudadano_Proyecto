@@ -14,5 +14,6 @@ model Notificacion {
   mensaje      String
   leido        Boolean  @default(false)
   fecha        DateTime @default(now())
+  @@index([usuarioId])
   @@map("notificacion")
 }

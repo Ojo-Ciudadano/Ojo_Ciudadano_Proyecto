@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect, useId, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useNotification } from '../../components/notifications/NotificationProvider'
@@ -12,7 +12,14 @@ interface LoginLocationState {
   registeredEmail?: string
 }
 
+// Chromium aplica el text-transform de las etiquetas a su nombre implícito.
+const ETIQUETA_CORREO = 'Correo'
+const ETIQUETA_CONTRASENA = 'Contraseña'
+
 export function LoginPage() {
+  const formularioId = useId()
+  const correoId = `${formularioId}-correo`
+  const contrasenaId = `${formularioId}-contrasena`
   const location = useLocation()
   const locationState = location.state as LoginLocationState | null
   const [email, setEmail] = useState(
@@ -82,8 +89,10 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit}>
           <div className="field">
-            <label>Correo</label>
+            <label htmlFor={correoId}>{ETIQUETA_CORREO}</label>
             <input
+              id={correoId}
+              aria-label={ETIQUETA_CORREO}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -92,8 +101,10 @@ export function LoginPage() {
           </div>
 
           <div className="field">
-            <label>Contraseña</label>
+            <label htmlFor={contrasenaId}>{ETIQUETA_CONTRASENA}</label>
             <input
+              id={contrasenaId}
+              aria-label={ETIQUETA_CONTRASENA}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -4,6 +4,8 @@ import { afterEach, describe, it } from 'node:test'
 import { AxiosHeaders } from 'axios'
 import { createElement } from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
+import { AuthProvider } from '../contexts/AuthContext'
+import { useInicioCiudadano } from '../hooks/useInicioCiudadano'
 import { MemoryRouter } from 'react-router-dom'
 import {
   apiClient,
@@ -28,7 +30,7 @@ const cssHooks = registerHooks({
 const { IncidentFilterBar } = await import(
   '../components/incidentes/IncidentFilterBar'
 )
-const { IncidentesPage } = await import(
+const { IncidentesPage, FiltrosIncidentesCiudadano } = await import(
   '../pages/incidentes/IncidentesPage'
 )
 
@@ -275,5 +277,68 @@ describe('Filtros de la tabla administrativa (#317)', () => {
       select('incident-filter-bar-categoria').props.value,
       '',
     )
+  })
+})
+
+
+function ListadoCiudadanoPrueba() {
+  const estado = useInicioCiudadano()
+  return estado.sesionDisponible ? createElement(FiltrosIncidentesCiudadano, estado) : null
+}
+
+describe('Filtros del Ciudadano (#318)', () => {
+  afterEach(() => {
+    renderer?.unmount()
+    renderer = undefined
+    apiClient.defaults.adapter = originalAdapter
+    localStorage.clear()
+    resetApiAuthStateForTests()
+    llamadas.length = 0
+  })
+
+  it('combina los cuatro filtros en Todos y Mis reportes, conserva y limpia la selección', async () => {
+    localStorage.setItem('access_token', 'token-ciudadano')
+    apiClient.defaults.adapter = async config => {
+      const params = config.params as Record<string, string> | undefined
+      const perfil = config.url === '/usuarios/me'
+      if (!perfil) {
+        assert.equal(config.url, '/incidentes')
+        llamadas.push({ params })
+      }
+      return {
+        data: perfil ? { id: 'ciudadano-1', nombre: 'Ciudadano', email: 'prueba@example.com', roles: ['CIUDADANO'] }
+          : INCIDENTES.map(incidente => ({ ...incidente, usuarioReportaId: 'ciudadano-1' })),
+        status: 200, statusText: 'OK', headers: new AxiosHeaders(), config,
+      }
+    }
+    await act(async () => {
+      renderer = TestRenderer.create(createElement(AuthProvider, { children: createElement(ListadoCiudadanoPrueba) }))
+    })
+    await esperarCarga()
+    assert.equal(renderer!.root.findAllByType(IncidentFilterBar).length, 1)
+    const campos = [ ['ciudad', 'Temuco'], ['comuna', 'Temuco'], ['estado', 'est-nuevo'], ['categoria', 'cat-alumbrado'] ]
+    for (const [campo, valor] of campos) await cambiarSelect(`incident-filter-bar-${campo}`, valor)
+    const filtros = { ciudad: 'Temuco', comuna: 'Temuco', estadoId: 'est-nuevo', categoriaId: 'cat-alumbrado' }
+    assert.deepEqual(ultimosParams(), filtros)
+    async function vista(nombre: string) {
+      const boton = renderer!.root.findAllByType('button').find(nodo => nodo.children.join('') === nombre)
+      assert.ok(boton)
+      await act(async () => { boton.props.onClick() })
+      await esperarCarga()
+    }
+    await vista('Mis reportes')
+    assert.deepEqual(ultimosParams(), { ...filtros, usuarioReportaId: 'ciudadano-1' })
+    for (const [campo, valor] of campos) assert.equal(select(`incident-filter-bar-${campo}`).props.value, valor)
+    await vista('Todos')
+    assert.deepEqual(ultimosParams(), filtros)
+    await hacerClick('incident-filter-bar-clear')
+    assert.deepEqual(ultimosParams(), {})
+    for (const [campo] of campos) assert.equal(select(`incident-filter-bar-${campo}`).props.value, '')
+    await vista('Mis reportes')
+    for (const [campo, valor] of campos) await cambiarSelect(`incident-filter-bar-${campo}`, valor)
+    assert.deepEqual(ultimosParams(), { ...filtros, usuarioReportaId: 'ciudadano-1' })
+    await hacerClick('incident-filter-bar-clear')
+    assert.deepEqual(ultimosParams(), { usuarioReportaId: 'ciudadano-1' })
+    for (const [campo] of campos) assert.equal(select(`incident-filter-bar-${campo}`).props.value, '')
   })
 })

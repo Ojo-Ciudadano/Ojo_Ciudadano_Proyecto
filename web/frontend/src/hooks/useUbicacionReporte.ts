@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import {
   sonCoordenadasValidas,
@@ -20,6 +21,8 @@ function mensajeErrorUbicacion(error: GeolocationPositionError): string {
 export function useUbicacionReporte() {
   const [coordenadas, setCoordenadas] =
     useState<CoordenadasReporte | null>(null)
+
+
   const [obteniendo, setObteniendo] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,6 +35,16 @@ export function useUbicacionReporte() {
       solicitudActiva.current = false
     }
   }, [])
+
+  function cancelarUbicacion() {
+    // Invalida solicitudes GPS pendientes.
+    numeroSolicitud.current += 1
+    solicitudActiva.current = false
+
+    setCoordenadas(null)
+    setObteniendo(false)
+    setError(null)
+  }
 
   function solicitarUbicacion() {
     if (solicitudActiva.current) return
@@ -55,36 +68,57 @@ export function useUbicacionReporte() {
 
     solicitudActiva.current = true
     const solicitud = ++numeroSolicitud.current
+
     setObteniendo(true)
+
+    function procesarPosicion(
+      posicion: GeolocationPosition,
+    ) {
+      if (solicitud !== numeroSolicitud.current) return
+
+      const ubicacion: CoordenadasReporte = {
+        latitud: posicion.coords.latitude,
+        longitud: posicion.coords.longitude,
+      }
+
+      try {
+        if (!sonCoordenadasValidas(ubicacion)) {
+          setError(
+            'El navegador devolvió coordenadas inválidas. Solicita nuevamente tu ubicación.',
+          )
+          return
+        }
+
+        setCoordenadas(ubicacion)
+        setError(null)
+      } catch {
+        if (solicitud !== numeroSolicitud.current) return
+
+        setCoordenadas(null)
+
+        setError(
+          'No se pudo obtener tu ubicación. Vuelve a intentarlo.',
+        )
+      } finally {
+        // Una solicitud antigua no debe modificar una nueva.
+        if (solicitud === numeroSolicitud.current) {
+          solicitudActiva.current = false
+          setObteniendo(false)
+        }
+      }
+    }
 
     try {
       navigator.geolocation.getCurrentPosition(
         (posicion) => {
-          if (solicitud !== numeroSolicitud.current) return
-
-          const ubicacion: CoordenadasReporte = {
-            latitud: posicion.coords.latitude,
-            longitud: posicion.coords.longitude,
-          }
-
-          if (sonCoordenadasValidas(ubicacion)) {
-            setCoordenadas(ubicacion)
-            setError(null)
-          } else {
-            setCoordenadas(null)
-            setError(
-              'El navegador devolvió coordenadas inválidas. Solicita nuevamente tu ubicación.',
-            )
-          }
-
-          solicitudActiva.current = false
-          setObteniendo(false)
+          procesarPosicion(posicion)
         },
         (fallo) => {
           if (solicitud !== numeroSolicitud.current) return
 
           setCoordenadas(null)
           setError(mensajeErrorUbicacion(fallo))
+
           solicitudActiva.current = false
           setObteniendo(false)
         },
@@ -98,9 +132,11 @@ export function useUbicacionReporte() {
       if (solicitud !== numeroSolicitud.current) return
 
       setCoordenadas(null)
+
       setError(
         'No se pudo solicitar tu ubicación. Revisa los permisos del navegador y vuelve a intentarlo.',
       )
+
       solicitudActiva.current = false
       setObteniendo(false)
     }
@@ -111,5 +147,6 @@ export function useUbicacionReporte() {
     obteniendo,
     error,
     solicitarUbicacion,
+    cancelarUbicacion,
   }
 }
