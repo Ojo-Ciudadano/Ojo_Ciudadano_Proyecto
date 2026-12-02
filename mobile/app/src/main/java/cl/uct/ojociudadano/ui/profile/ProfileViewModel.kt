@@ -1,5 +1,9 @@
 package cl.uct.ojociudadano.ui.profile
 
+import java.io.File
+import cl.uct.ojociudadano.data.model.EvidenceUploadConstraints
+import cl.uct.ojociudadano.data.media.PassthroughEvidenceImageCompressor
+import cl.uct.ojociudadano.data.media.EvidenceImageCompressor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -17,6 +21,7 @@ import cl.uct.ojociudadano.data.session.SessionRequiredException
 import cl.uct.ojociudadano.data.session.requireIdentity
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,7 +39,9 @@ import kotlin.coroutines.cancellation.CancellationException
 class ProfileViewModel(
     private val repository: ProfileRepository,
     private val sessionManager: SessionManager,
-    internal val avatarPhotoStore: EvidencePhotoFileStore? = null
+    internal val avatarPhotoStore: EvidencePhotoFileStore? = null,
+    private val avatarImageCompressor: EvidenceImageCompressor =
+        PassthroughEvidenceImageCompressor
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -95,6 +102,8 @@ class ProfileViewModel(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                ensureActive()
+                if (currentIdentity() != identity) return@launch
                 _state.value = ProfileUiState.Error(
                     message = exception.profileMessage(),
                     canRetry = exception.isProfileRetryable()
@@ -148,6 +157,7 @@ class ProfileViewModel(
         _avatarChange.value = preparing
         avatarPreparationJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             var photo = captured
+            var preparedFile: File? = null
             var retained = false
             try {
                 val preview = withContext(Dispatchers.IO) {
@@ -155,13 +165,20 @@ class ProfileViewModel(
                     val file = store.file(candidate.fileName)
                         ?: throw IOException("Archivo temporal inaccesible")
                     val detectedMime = if (captured != null) {
-                        AvatarMultipartFactory.validateSize(file)
                         ImageContentInspector.inspect(file).mimeType
                     } else {
                         candidate.mimeType
                     }
-                    val mimeType = AvatarMultipartFactory.validate(file, detectedMime)
-                    ProfileAvatarChange.Preview(file, mimeType)
+                    require(file.length() <= EvidenceUploadConstraints.MAX_SOURCE_FILE_SIZE_BYTES) {
+                        "La foto original supera los 20 MB"
+                    }
+                    val prepared = avatarImageCompressor.compress(file, detectedMime)
+                    if (prepared.isTemporary) {
+                        preparedFile = prepared.file
+                        store.delete(candidate.fileName)
+                    }
+                    val mimeType = AvatarMultipartFactory.validate(prepared.file, prepared.mimeType)
+                    ProfileAvatarChange.Preview(prepared.file, mimeType)
                 }
                 if (currentIdentity() == identity && _avatarChange.value == preparing) {
                     _avatarChange.value = preview
@@ -174,7 +191,10 @@ class ProfileViewModel(
                     _avatarChange.value = ProfileAvatarChange.Idle(exception.avatarSelectionError())
                 }
             } finally {
-                if (!retained) photo?.let { store.delete(it.fileName) }
+                if (!retained) {
+                    photo?.let { store.delete(it.fileName) }
+                    preparedFile?.delete()
+                }
             }
         }
     }
@@ -210,7 +230,12 @@ class ProfileViewModel(
                 val message = if (exception is IllegalArgumentException) {
                     exception.avatarSelectionError()
                 } else {
-                    "No se pudo actualizar la foto de perfil. Intenta nuevamente."
+                    when (exception) {
+                        is ApiException.Http -> "El servidor no confirmó la foto de perfil (HTTP ${exception.statusCode}). " +
+                            "Se conserva la foto anterior."
+                        is ApiException.Network -> "No se recibió la confirmación de la foto de perfil. Revisa tu conexión."
+                        else -> "No se pudo interpretar la confirmación de la foto de perfil."
+                    }
                 }
                 _avatarChange.value = preview.copy(error = message)
             }
@@ -239,9 +264,10 @@ class ProfileViewModel(
         ) return
         if (!validatePasswordChange(currentPassword, newPassword, confirmation).isValid) return
 
+        val identity = currentIdentity() ?: return
         _passwordChange.value = PasswordChangeStatus.Submitting
         passwordChangeJob = viewModelScope.launch {
-            _passwordChange.value = try {
+            val result = try {
                 repository.changePassword(currentPassword, newPassword)
                 PasswordChangeStatus.Success
             } catch (exception: CancellationException) {
@@ -249,6 +275,8 @@ class ProfileViewModel(
             } catch (exception: Exception) {
                 exception.toPasswordChangeStatus()
             }
+            ensureActive()
+            if (currentIdentity() == identity) _passwordChange.value = result
         }
     }
 
@@ -326,21 +354,23 @@ class ProfileViewModel(
     class Factory(
         private val repository: ProfileRepository,
         private val sessionManager: SessionManager,
-        private val avatarPhotoStore: EvidencePhotoFileStore
+        private val avatarPhotoStore: EvidencePhotoFileStore,
+        private val avatarImageCompressor: EvidenceImageCompressor =
+            PassthroughEvidenceImageCompressor
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
                 "Unsupported ViewModel: ${modelClass.name}"
             }
-            return ProfileViewModel(repository, sessionManager, avatarPhotoStore) as T
+            return ProfileViewModel(repository, sessionManager, avatarPhotoStore, avatarImageCompressor) as T
         }
     }
 }
 
 private fun Exception.avatarSelectionError(): String = when (this) {
     is PhotoImportException -> if (failure == PhotoImportFailure.FILE_TOO_LARGE) {
-        "La foto debe pesar como máximo 5 MB."
+        "La foto original debe pesar como máximo 20 MB; se optimizará antes de subirla."
     } else {
         "No se pudo leer la foto. Elige una imagen JPEG, PNG o WebP."
     }

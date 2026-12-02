@@ -473,6 +473,30 @@ class RemoteRepositoryTest {
     }
 
     @Test
+    fun `local compression IO failure is a confirmed preparation error and sends no HTTP request`() = runTest {
+        val apiService = FakeApiService()
+        val compressor = object : EvidenceImageCompressor {
+            override suspend fun compress(file: File, mimeType: String): CompressedEvidence {
+                throw java.io.IOException("cache unavailable")
+            }
+        }
+        val repository = RemoteIncidentRepository(apiService, testSessionManager(), compressor)
+        val source = File.createTempFile("local-evidence", ".jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        try {
+            val failure = runCatching {
+                repository.uploadEvidence("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", source, "image/jpeg")
+            }.exceptionOrNull()
+            assertTrue(failure is cl.uct.ojociudadano.data.media.EvidenceImageException)
+            assertTrue(failure is IllegalArgumentException)
+            assertTrue(failure?.cause is java.io.IOException)
+            assertNull(apiService.lastUploadPart)
+            assertTrue(source.exists())
+        } finally {
+            source.delete()
+        }
+    }
+
+    @Test
     fun `uploadEvidence rejects an oversized source before compressing`() = runTest {
         val apiService = FakeApiService()
         var compressed = false

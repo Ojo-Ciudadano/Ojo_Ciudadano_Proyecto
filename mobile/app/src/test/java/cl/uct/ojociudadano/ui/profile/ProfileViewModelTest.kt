@@ -242,6 +242,42 @@ class ProfileViewModelTest {
         assertEquals(PasswordChangeStatus.Success, model.passwordChange.value)
     }
 
+    @Test fun `late failed profile request cannot hide the new account profile`() = runTest {
+        val pending = CompletableDeferred<Unit>()
+        val repository = Repository().apply {
+            this.pending = pending
+            ignoreCancellation = true
+        }
+        val manager = authenticated()
+        val model = ProfileViewModel(repository, manager)
+        runCurrent()
+        repository.pending = null
+        repository.profile = profile(otherCitizenId)
+        manager.establish(testSession(otherCitizenId))
+        runCurrent()
+        pending.completeExceptionally(IOException("old profile failure"))
+        runCurrent()
+        assertEquals(otherCitizenId, (model.state.value as ProfileUiState.Success).profile.id)
+    }
+
+    @Test fun `late password success cannot publish in a replacement session`() = runTest {
+        val pending = CompletableDeferred<Unit>()
+        val repository = Repository().apply {
+            passwordPending = pending
+            ignoreCancellation = true
+        }
+        val manager = authenticated()
+        val model = ProfileViewModel(repository, manager)
+        runCurrent()
+        model.changePassword("anterior", "abcdef", "abcdef")
+        runCurrent()
+        manager.establish(testSession(otherCitizenId))
+        runCurrent()
+        pending.complete(Unit)
+        runCurrent()
+        assertEquals(PasswordChangeStatus.Idle, model.passwordChange.value)
+    }
+
     private class Repository : ProfileRepository {
         var profile: UserProfile = profile("a0000000-0000-4000-8000-000000000001")
         var failure: Throwable? = null
@@ -251,6 +287,12 @@ class ProfileViewModelTest {
         var passwordCalls = 0
         var passwordPending: CompletableDeferred<Unit>? = null
         var passwordFailure: Exception? = null
+        var ignoreCancellation = false
+        private suspend fun waitFor(pending: CompletableDeferred<Unit>?) {
+            if (ignoreCancellation) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                pending?.await()
+            } else pending?.await()
+        }
 
         override suspend fun uploadAvatar(file: File, mimeType: String): String =
             throw UnsupportedOperationException()
@@ -266,13 +308,13 @@ class ProfileViewModelTest {
 
         override suspend fun changePassword(currentPassword: String, newPassword: String) {
             passwordCalls++
-            passwordPending?.await()
+            waitFor(passwordPending)
             passwordFailure?.let { throw it }
         }
 
         override suspend fun getProfile(): UserProfile {
             calls++
-            pending?.await()
+            waitFor(pending)
             failure?.let { throw it }
             return profile
         }

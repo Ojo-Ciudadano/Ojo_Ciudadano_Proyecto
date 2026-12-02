@@ -61,10 +61,22 @@ class RemoteProfileRepository(
     override suspend fun uploadAvatar(file: File, mimeType: String): String =
         withCurrentIdentity { identity ->
             val part = AvatarMultipartFactory.create(file, mimeType)
-            apiService.uploadMyAvatar(
+            val response = apiService.uploadMyAvatar(
                 avatar = part,
                 expectedSession = identity.token
-            ).avatar
+            )
+            // Gson puede omitir campos no anulables sin rechazar el JSON.
+            // Un HTTP exitoso sin confirmación utilizable conserva la foto anterior.
+            val reference: String? = response.avatar
+            val mimeType: String? = response.tipoMime
+            check(!reference.isNullOrBlank()) { "Falta la referencia del avatar confirmado" }
+            check(mimeType in setOf("image/jpeg", "image/png", "image/webp")) {
+                "El MIME del avatar confirmado no es válido"
+            }
+            check(response.tamanoArchivo in 1..AvatarMultipartFactory.MAX_FILE_SIZE_BYTES) {
+                "El tamaño del avatar confirmado no es válido"
+            }
+            reference
         }
 
     private suspend fun <T> withCurrentIdentity(block: suspend (SessionIdentity) -> T): T {

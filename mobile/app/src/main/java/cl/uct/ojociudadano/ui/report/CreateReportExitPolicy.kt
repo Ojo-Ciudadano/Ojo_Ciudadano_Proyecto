@@ -92,12 +92,12 @@ object CreateReportExitPolicy {
 
         if (pendingEvidenceCount == 1) {
             append(
-                "queda 1 fotografía sin subir. Si sales ahora, se descartará " +
+                "queda 1 fotografía pendiente de confirmar o enviar. Si sales ahora, se descartará " +
                     "y no podrás reintentarla."
             )
         } else {
             append(
-                "quedan $pendingEvidenceCount fotografías sin subir. Si sales " +
+                "quedan $pendingEvidenceCount fotografías pendientes de confirmar o enviar. Si sales " +
                     "ahora, se descartarán y no podrás reintentarlas."
             )
         }

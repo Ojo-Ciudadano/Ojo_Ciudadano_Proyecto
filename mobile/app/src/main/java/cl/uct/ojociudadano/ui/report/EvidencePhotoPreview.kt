@@ -185,13 +185,15 @@ private fun EvidenceUploadBadge(
         EvidenceUploadStatus.COMPLETED -> MaterialTheme.colorScheme.primary
         EvidenceUploadStatus.ERROR -> MaterialTheme.colorScheme.error
         EvidenceUploadStatus.UPLOADING,
-        EvidenceUploadStatus.PENDING -> EvidenceScrim
+        EvidenceUploadStatus.PENDING,
+        EvidenceUploadStatus.UNCERTAIN -> EvidenceScrim
     }
     val contentColor = when (status) {
         EvidenceUploadStatus.COMPLETED -> MaterialTheme.colorScheme.onPrimary
         EvidenceUploadStatus.ERROR -> MaterialTheme.colorScheme.onError
         EvidenceUploadStatus.UPLOADING,
-        EvidenceUploadStatus.PENDING -> OnEvidenceCanvas
+        EvidenceUploadStatus.PENDING,
+        EvidenceUploadStatus.UNCERTAIN -> OnEvidenceCanvas
     }
 
     Text(
@@ -210,7 +212,8 @@ private val EvidenceUploadStatus.label: String
         EvidenceUploadStatus.PENDING -> "Pendiente"
         EvidenceUploadStatus.UPLOADING -> "Subiendo…"
         EvidenceUploadStatus.COMPLETED -> "Subida"
-        EvidenceUploadStatus.ERROR -> "Error"
+        EvidenceUploadStatus.ERROR -> "Rechazada"
+        EvidenceUploadStatus.UNCERTAIN -> "Sin confirmar"
     }
 
 /**

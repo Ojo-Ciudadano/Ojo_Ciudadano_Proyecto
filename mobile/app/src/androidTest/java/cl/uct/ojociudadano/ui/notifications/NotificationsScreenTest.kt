@@ -288,8 +288,11 @@ class NotificationsScreenTest {
             }
         }
 
-        compose.onNodeWithTag(NotificationsTestTags.unreadIndicator("u")).assertIsDisplayed()
-        compose.onNodeWithTag(NotificationsTestTags.unreadIndicator("r")).assertDoesNotExist()
+        val indicator = compose.onNodeWithTag(NotificationsTestTags.unreadIndicator("u"), useUnmergedTree = true)
+        val bounds = indicator.fetchSemanticsNode().boundsInRoot
+        assertTrue("El indicador debe ocupar espacio visible: $bounds", bounds.width > 0 && bounds.height > 0)
+        indicator.assertIsDisplayed()
+        compose.onNodeWithTag(NotificationsTestTags.unreadIndicator("r"), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag(NotificationsTestTags.markRead("r")).assertDoesNotExist()
 
         compose.onNodeWithTag(NotificationsTestTags.markRead("u")).performClick()

@@ -261,6 +261,50 @@ class ReportsViewModelTest {
         assertEquals(IncidentScope.MINE, model.scope.value)
     }
 
+    @Test fun `older detail success cannot replace a newer refresh`() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<Incident>()
+        val repository = FakeIncidents().apply { pendingDetail = pending }
+        val model = IncidentDetailViewModel(repository, "selected-id")
+        repository.pendingDetail = null
+        repository.failure = ApiException.Http(404, emptyList(), null, null)
+        model.load()
+        pending.complete(incident.copy(id = "stale"))
+        assertNull(model.state.value.incident)
+        assertTrue(model.state.value.status is IncidentsUiState.Error)
+    }
+
+    @Test fun `older detail error cannot replace a newer successful refresh`() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<Incident>()
+        val repository = FakeIncidents().apply { pendingDetail = pending }
+        val model = IncidentDetailViewModel(repository, "selected-id")
+        repository.pendingDetail = null
+        model.load()
+        pending.completeExceptionally(java.io.IOException("old request failed"))
+        assertEquals("selected-id", model.state.value.incident?.id)
+        assertEquals(IncidentsUiState.Success, model.state.value.status)
+    }
+
+    @Test fun `older home response cannot replace a newer refresh`() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<List<Incident>>()
+        val repository = FakeIncidents().apply { pendingMine = pending }
+        val model = HomeViewModel(repository)
+        repository.pendingMine = null
+        model.loadIncidents()
+        pending.complete(listOf(incident.copy(id = "stale")))
+        assertEquals(listOf(incident), model.incidents.value)
+    }
+
+    @Test fun `older home error cannot remove a newer successful refresh`() = runTest {
+        val pending = kotlinx.coroutines.CompletableDeferred<List<Incident>>()
+        val repository = FakeIncidents().apply { pendingMine = pending }
+        val model = HomeViewModel(repository)
+        repository.pendingMine = null
+        model.loadIncidents()
+        pending.completeExceptionally(java.io.IOException("old request failed"))
+        assertEquals(listOf(incident), model.incidents.value)
+        assertEquals(IncidentsUiState.Success, model.uiState.value)
+    }
+
     private fun viewModel(repository: IncidentRepository) = ReportsViewModel(
         repository,
         object : CategoryRepository {
@@ -276,10 +320,15 @@ class ReportsViewModelTest {
         override suspend fun getEvidencesByIncident(incidenteId: String): List<cl.uct.ojociudadano.domain.model.Evidence> = error("Unused")
         override suspend fun getEvidenceById(id: String): cl.uct.ojociudadano.domain.model.Evidence = error("Unused")
         override suspend fun downloadEvidenceFile(id: String): okhttp3.ResponseBody = error("Unused")
+        var pendingMine: kotlinx.coroutines.CompletableDeferred<List<Incident>>? = null
+        var pendingDetail: kotlinx.coroutines.CompletableDeferred<Incident>? = null
         var userQueryCount = 0
         var failure: Exception? = null
         override suspend fun getCurrentUserIncidents(): List<Incident> {
             userQueryCount++
+            pendingMine?.let { pending ->
+                return kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { pending.await() }
+            }
             failure?.let { throw it }
             return incidents
         }
@@ -298,6 +347,9 @@ class ReportsViewModelTest {
         var detailQueryCount = 0
         override suspend fun getIncidentById(id: String): Incident {
             detailQueryCount++
+            pendingDetail?.let { pending ->
+                return kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { pending.await() }
+            }
             failure?.let { throw it }
             return incident.copy(id = id)
         }

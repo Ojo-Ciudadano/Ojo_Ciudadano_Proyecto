@@ -111,7 +111,6 @@ fun CreateReportScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var showFinishConfirmation by rememberSaveable { mutableStateOf(false) }
-    var showRetryConfirmation by rememberSaveable { mutableStateOf(false) }
     val canEditForm = submissionState.canEditForm
     val isSubmitEnabled = !submissionState.isInProgress &&
         submissionState !is CreateReportSubmissionState.Success &&
@@ -246,7 +245,7 @@ fun CreateReportScreen(
                 val failedState =
                     submissionState as? CreateReportSubmissionState.EvidenceUploadFailed
                 if (failedState?.hasUncertainEvidence == true) {
-                    showRetryConfirmation = true
+                    onConfirmRetry()
                 } else {
                     onCreateReportClick()
                 }
@@ -276,6 +275,7 @@ fun CreateReportScreen(
                 )
                 OutlinedButton(
                     onClick = { showFinishConfirmation = true },
+                    enabled = !submissionState.isReconciling,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -296,29 +296,6 @@ fun CreateReportScreen(
     }
 
     val partialState = submissionState as? CreateReportSubmissionState.EvidenceUploadFailed
-
-    if (showRetryConfirmation && partialState?.hasUncertainEvidence == true) {
-        AlertDialog(
-            onDismissRequest = { showRetryConfirmation = false },
-            title = { Text("Reintentar evidencias") },
-            text = { Text(EvidenceUploadErrors.UNCERTAIN_RETRY_WARNING) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showRetryConfirmation = false
-                        onConfirmRetry()
-                    }
-                ) {
-                    Text("Reintentar de todas formas")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRetryConfirmation = false }) {
-                    Text("Cancelar")
-                }
-            }
-        )
-    }
 
     if (showFinishConfirmation && partialState != null) {
         AlertDialog(
@@ -421,8 +398,11 @@ private fun submitButtonLabel(
     CreateReportSubmissionState.CreatingIncident -> "Creando reporte..."
     is CreateReportSubmissionState.UploadingEvidence ->
         "Subiendo evidencias (${submissionState.processed}/${submissionState.total})..."
-    is CreateReportSubmissionState.EvidenceUploadFailed ->
-        "Reintentar evidencias (${submissionState.failedEvidenceCount})"
+    is CreateReportSubmissionState.EvidenceUploadFailed -> when {
+        submissionState.isReconciling -> "Consultando evidencias…"
+        submissionState.hasUncertainEvidence -> "Consultar evidencias"
+        else -> "Consultar y reintentar evidencias (${submissionState.failedEvidenceCount})"
+    }
     is CreateReportSubmissionState.Success -> "Reporte creado"
     else -> "Crear reporte"
 }
@@ -704,7 +684,7 @@ fun CreateReportScreen(
         onRemovePhoto = viewModel::onRemovePhoto,
         onPhotoPreviewError = viewModel::onPhotoPreviewError,
         onCreateReportClick = viewModel::createReport,
-        onConfirmRetry = viewModel::confirmRetryAfterPossibleDuplicate,
+        onConfirmRetry = viewModel::checkPendingEvidence,
         onFinishWithoutPendingEvidence = viewModel::finishWithoutPendingEvidence,
         modifier = modifier,
         onBack = onBack,

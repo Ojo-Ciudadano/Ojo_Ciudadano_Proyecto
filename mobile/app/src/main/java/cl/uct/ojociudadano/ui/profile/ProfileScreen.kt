@@ -1,5 +1,7 @@
 package cl.uct.ojociudadano.ui.profile
 
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +92,8 @@ fun ProfileScreen(
             ProfileViewModel.Factory(
                 application.container.profileRepository,
                 sessionManager,
-                application.container.avatarPhotoStore
+                application.container.avatarPhotoStore,
+                application.container.avatarImageCompressor
             )
         }
     )
@@ -330,6 +333,7 @@ private fun ProfileError(state: ProfileUiState.Error, onRetry: () -> Unit) {
 @Composable
 private fun ProfileIdentity(state: ProfileUiState.Success, avatarBusy: Boolean) {
     val profile = state.profile
+    val context = LocalContext.current
     var failed by remember(profile.id, profile.avatarUrl, state.avatarRevision) { mutableStateOf(false) }
     var loading by remember(profile.id, profile.avatarUrl, state.avatarRevision) { mutableStateOf(profile.avatarUrl != null) }
     var revision by remember(profile.id) { mutableStateOf(0) }
@@ -341,7 +345,11 @@ private fun ProfileIdentity(state: ProfileUiState.Success, avatarBusy: Boolean) 
                     .mapNotNull { it.firstOrNull() }.joinToString("").uppercase(java.util.Locale.ROOT),
                     style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                 if (profile.avatarUrl != null && !failed) {
-                    AsyncImage(model = ProfileAvatar(profile.id, profile.avatarUrl, state.avatarRevision.toInt() + revision),
+                    AsyncImage(model = ImageRequest.Builder(context)
+                        .data(ProfileAvatar(profile.id, profile.avatarUrl, state.avatarRevision.toInt() + revision))
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .diskCachePolicy(CachePolicy.DISABLED)
+                        .build(),
                         contentDescription = "Foto de perfil de ${profile.name}", contentScale = ContentScale.Crop,
                         modifier = Modifier.size(80.dp).clip(CircleShape),
                         onLoading = { loading = true }, onSuccess = { loading = false }, onError = { loading = false; failed = true })
